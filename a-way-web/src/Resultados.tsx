@@ -87,19 +87,6 @@ type VistaCobros = {
   totalCobrado: number
 }
 
-function reloj(ahora: Date) {
-  return ahora.toLocaleString('es-EC', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
-}
-
 function textoGol(valor: number | null) {
   return valor == null ? '' : String(valor)
 }
@@ -186,7 +173,6 @@ function silbatoRojo(partido: Partido) {
 }
 
 export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Profile; editionId: string; leagueId: string }) {
-  const [ahora, setAhora] = useState(() => new Date())
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState('')
   const [fecha, setFecha] = useState<string | null>(null)
@@ -316,11 +302,6 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
 
   const puedeCualquierFecha = profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
   const esAsistente = profile.memberships.some((item) => item.role === 'ASISTENTE')
-
-  useEffect(() => {
-    const relojId = window.setInterval(() => setAhora(new Date()), 1000)
-    return () => window.clearInterval(relojId)
-  }, [])
 
   useEffect(() => {
     if (!menuPago && !menuCobro) return
@@ -493,7 +474,6 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
   return (
     <section className="catalog">
       <div className="reloj-descargas">
-        <p className="reloj">{reloj(ahora)}</p>
         <span className="reloj-botones">
           <BotonDescargarImagen leagueId={leagueId} tipo="RESULTADOS" fecha={fecha} etiqueta="DESCARGAR RESULTADOS" resultados={panel?.partidos ?? []} />
           <button type="button" className="con-icono descarga-pdf" disabled={!fecha || ocupado} onClick={() => void descargarAmonestados()}>

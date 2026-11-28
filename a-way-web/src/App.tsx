@@ -285,6 +285,19 @@ function IconoMenu({ nombre }: { nombre: string }) {
   )
 }
 
+function reloj(ahora: Date) {
+  return ahora.toLocaleString('es-EC', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+}
+
 function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [checkingSession, setCheckingSession] = useState(true)
@@ -303,6 +316,7 @@ function App() {
   const [leagueId, setLeagueId] = useState('')
   const [editionId, setEditionId] = useState('')
   const [scopeVersion, setScopeVersion] = useState(0)
+  const [ahora, setAhora] = useState(() => new Date())
 
   function abrirSeccion(id: SectionId, equipo?: { categoryId: string; teamId: string }) {
     if (id === 'jugadores') {
@@ -477,6 +491,11 @@ function App() {
       setSubmitting(false)
     }
   }
+
+  useEffect(() => {
+    const relojId = window.setInterval(() => setAhora(new Date()), 1000)
+    return () => window.clearInterval(relojId)
+  }, [])
 
   useEffect(() => () => {
     if (cierreMenu.current != null) {
@@ -729,6 +748,7 @@ function App() {
               ))}
             </select>
           </label>
+          <span className="reloj">{reloj(ahora)}</span>
           <span className="session-usuario">
             <FotoSesion hasFoto={profile.hasFoto} />
             {profile.displayName}
@@ -738,8 +758,11 @@ function App() {
           </button>
           </div>
         </header>
-        <main className={section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'cambio-clave' ? 'workspace estrecho' : 'workspace'}>
-        <h1>{current.label}</h1>
+        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'cambio-clave' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}`}>
+        <h1>
+          <IconoMenu nombre={current.label} />
+          {current.label}
+        </h1>
         {section !== 'inicio' && <p>{current.summary}</p>}
         {section === 'inicio' && (
           <>

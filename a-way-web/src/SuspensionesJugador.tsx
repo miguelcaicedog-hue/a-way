@@ -39,19 +39,6 @@ type Detalle = {
   suspensiones: Suspension[]
 }
 
-function reloj(ahora: Date) {
-  return ahora.toLocaleString('es-EC', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
-}
-
 function fecha(valor: string | null) {
   if (!valor) return ''
   const [anio, mes, dia] = valor.split('-')
@@ -78,7 +65,6 @@ function Foto({ jugador }: { jugador: Jugador }) {
 }
 
 export function SuspensionesJugadorScreen({ editionId, leagueId }: { editionId: string; leagueId: string }) {
-  const [ahora, setAhora] = useState(() => new Date())
   const [categories, setCategories] = useState<Category[]>([])
   const [teams, setTeams] = useState<Team[]>([])
   const [categoryId, setCategoryId] = useState('')
@@ -88,11 +74,6 @@ export function SuspensionesJugadorScreen({ editionId, leagueId }: { editionId: 
   const [panel, setPanel] = useState<Panel | null>(null)
   const [jugadorId, setJugadorId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const id = window.setInterval(() => setAhora(new Date()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
 
   useEffect(() => {
     if (!editionId) return
@@ -139,7 +120,6 @@ export function SuspensionesJugadorScreen({ editionId, leagueId }: { editionId: 
 
   return (
     <section className="catalog">
-      <p className="reloj">{reloj(ahora)}</p>
       {panel && (
         <p className="jornada-proxima">
           {panel.jornadaProxima

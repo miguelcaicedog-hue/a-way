@@ -407,8 +407,40 @@ button:disabled {
 }
 
 .workspace h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   font-size: 2rem;
   margin: 0 0 0.5rem;
+}
+
+.workspace h1 .menu-icono {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.workspace.inicio {
+  position: relative;
+  isolation: isolate;
+}
+
+.workspace.inicio::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: 15.5rem;
+  width: min(63rem, calc(1.05 * (100vw - 15.5rem)));
+  aspect-ratio: 1536 / 1024;
+  background-image: url("/plantillas/fondo_camino_estadio.jpeg");
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 100%;
+  transform: translateY(24%);
+  opacity: 0.16;
+  pointer-events: none;
 }
 
 .accesos-titulo {
@@ -740,6 +772,12 @@ button.foto-jugador {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.session .reloj {
+  align-self: center;
+  color: white;
+  padding: 0 80px;
 }
 
 .workspace {

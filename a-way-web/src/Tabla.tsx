@@ -33,32 +33,13 @@ type Tabla = {
   grupos: GrupoTabla[]
 }
 
-function reloj(ahora: Date) {
-  return ahora.toLocaleString('es-EC', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
-}
-
 export function TablaScreen({ editionId, leagueId }: { editionId: string; leagueId: string }) {
-  const [ahora, setAhora] = useState(() => new Date())
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState('')
   const [fecha, setFecha] = useState<string | null>(null)
   const [tabla, setTabla] = useState<Tabla | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
-
-  useEffect(() => {
-    const relojId = window.setInterval(() => setAhora(new Date()), 1000)
-    return () => window.clearInterval(relojId)
-  }, [])
 
   useEffect(() => {
     setCategories([])
@@ -155,7 +136,6 @@ export function TablaScreen({ editionId, leagueId }: { editionId: string; league
 
   return (
     <section className="catalog">
-      <p className="reloj">{reloj(ahora)}</p>
       {error && <p className="down">{error}</p>}
       {!editionId && <p>Selecciona una edición.</p>}
       {editionId && categories.length === 0 && <p>Esta edición no tiene categorías.</p>}

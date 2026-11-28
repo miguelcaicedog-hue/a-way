@@ -41,19 +41,6 @@ type Panel = {
 
 const TAMANO = 10
 
-function reloj(ahora: Date) {
-  return ahora.toLocaleString('es-EC', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
-}
-
 function etiqueta(goleador: Goleador) {
   return goleador.alias.trim() || goleador.nombre
 }
@@ -73,7 +60,6 @@ function Foto({ goleador }: { goleador: Goleador }) {
 }
 
 export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; leagueId: string }) {
-  const [ahora, setAhora] = useState(() => new Date())
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState('')
   const [fecha, setFecha] = useState<string | null>(null)
@@ -88,11 +74,6 @@ export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; l
   const [descargando, setDescargando] = useState(false)
   const [menuPdf, setMenuPdf] = useState(false)
   const menuPdfRef = useRef<HTMLSpanElement>(null)
-
-  useEffect(() => {
-    const relojId = window.setInterval(() => setAhora(new Date()), 1000)
-    return () => window.clearInterval(relojId)
-  }, [])
 
   useEffect(() => {
     setCategories([])
@@ -247,7 +228,6 @@ export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; l
 
   return (
     <section className="catalog">
-      <p className="reloj">{reloj(ahora)}</p>
       {error && <p className="down">{error}</p>}
       {!editionId && <p>Selecciona una edición.</p>}
       {editionId && categories.length === 0 && <p>Esta edición no tiene categorías.</p>}
