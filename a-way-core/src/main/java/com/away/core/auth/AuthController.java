@@ -37,13 +37,16 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final AppUserRepository users;
+    private final UsuarioService usuarios;
     private final int sessionTimeoutMinutes;
 
     public AuthController(AuthenticationManager authenticationManager,
                           AppUserRepository users,
+                          UsuarioService usuarios,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
         this.authenticationManager = authenticationManager;
         this.users = users;
+        this.usuarios = usuarios;
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
     }
 
@@ -101,6 +104,15 @@ public class AuthController {
                 .body(user.getFoto());
     }
 
+    @PostMapping("/foto")
+    public UserProfile cambiarFoto(Principal principal, @RequestBody FotoRequest request) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        usuarios.cambiarFotoPropia(request.getFotoBase64(), request.getFotoContentType());
+        return profile(principal.getName());
+    }
+
     private UserProfile profile(String username) {
         AppUser user = users.findWithMembershipsByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
@@ -112,6 +124,27 @@ public class AuthController {
                 .collect(Collectors.toList());
         return new UserProfile(user.getUsername(), user.getDisplayName(), user.isMaster(),
                 user.getFoto() != null && user.getFoto().length > 0, sessionTimeoutMinutes, memberships);
+    }
+
+    public static class FotoRequest {
+        private String fotoBase64;
+        private String fotoContentType;
+
+        public String getFotoBase64() {
+            return fotoBase64;
+        }
+
+        public void setFotoBase64(String fotoBase64) {
+            this.fotoBase64 = fotoBase64;
+        }
+
+        public String getFotoContentType() {
+            return fotoContentType;
+        }
+
+        public void setFotoContentType(String fotoContentType) {
+            this.fotoContentType = fotoContentType;
+        }
     }
 
     public static class LoginRequest {

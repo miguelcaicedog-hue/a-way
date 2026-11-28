@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import logoSistema from './assets/logo-sistema.png'
 import './App.css'
 import { api } from './api'
@@ -139,12 +139,85 @@ function accesosUsados(usuario: string, staff: boolean) {
   return elegidas.slice(0, 5)
 }
 
-function FotoSesion({ hasFoto }: { hasFoto?: boolean }) {
+function FotoSesion({ hasFoto, onActualizada }: { hasFoto?: boolean; onActualizada: (profile: Profile) => void }) {
   const [falla, setFalla] = useState(false)
-  if (!hasFoto || falla) {
-    return <span className="session-foto vacio" aria-hidden="true" />
+  const [abierta, setAbierta] = useState(false)
+  const [marca, setMarca] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const caja = useRef<HTMLSpanElement>(null)
+  const archivo = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!abierta) return
+    function cerrar(event: MouseEvent) {
+      if (!caja.current?.contains(event.target as Node)) {
+        setAbierta(false)
+      }
+    }
+    document.addEventListener('mousedown', cerrar)
+    return () => document.removeEventListener('mousedown', cerrar)
+  }, [abierta])
+
+  async function onFoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (file.size > 1_500_000) {
+      setError('La foto debe pesar menos de 1.5 MB')
+      setAbierta(true)
+      return
+    }
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
+      reader.onerror = () => reject(new Error('La foto no se pudo leer'))
+      reader.readAsDataURL(file)
+    })
+    const declared = (file.type || dataUrl.slice(5, dataUrl.indexOf(';')) || '').toLowerCase()
+    const type = declared === 'image/jpg' || declared === 'image/pjpeg' ? 'image/jpeg' : declared
+    try {
+      onActualizada(await api<Profile>('/api/auth/foto', {
+        method: 'POST',
+        body: JSON.stringify({ fotoBase64: dataUrl, fotoContentType: type }),
+      }))
+      setFalla(false)
+      setMarca((value) => value + 1)
+      setError(null)
+      setAbierta(false)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo guardar la foto')
+      setAbierta(true)
+    }
   }
-  return <img className="session-foto" alt="" src="/api/auth/foto" onError={() => setFalla(true)} />
+
+  return (
+    <span className={abierta ? 'session-foto-caja abierta' : 'session-foto-caja'} ref={caja}>
+      <button
+        type="button"
+        className="session-foto-boton"
+        aria-label="Foto de usuario"
+        aria-expanded={abierta}
+        onClick={() => setAbierta((value) => !value)}
+      >
+        {!hasFoto || falla
+          ? <span className="session-foto vacio" aria-hidden="true" />
+          : <img className="session-foto" alt="" src={`/api/auth/foto?v=${marca}`} onError={() => setFalla(true)} />}
+      </button>
+      {abierta && (
+        <span className="session-foto-opciones">
+          <button type="button" onClick={() => archivo.current?.click()}>Cambiar foto</button>
+          {error && <span className="session-foto-error">{error}</span>}
+        </span>
+      )}
+      <input
+        ref={archivo}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        hidden
+        onChange={(event) => { void onFoto(event) }}
+      />
+    </span>
+  )
 }
 
 function IconoMenu({ nombre }: { nombre: string }) {
@@ -750,7 +823,7 @@ function App() {
           </label>
           <span className="reloj">{reloj(ahora)}</span>
           <span className="session-usuario">
-            <FotoSesion hasFoto={profile.hasFoto} />
+            <FotoSesion hasFoto={profile.hasFoto} onActualizada={setProfile} />
             {profile.displayName}
           </span>
           <button type="button" onClick={onLogout}>

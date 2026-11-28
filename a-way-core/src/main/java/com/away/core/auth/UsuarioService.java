@@ -104,6 +104,21 @@ public class UsuarioService {
                 user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0);
     }
 
+    @Transactional
+    public void cambiarFotoPropia(String fotoBase64, String fotoContentType) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        AppUser user = users.findWithMembershipsByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (fotoBase64 == null || fotoBase64.trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona una foto");
+        }
+        user.setFoto(leerFoto(fotoBase64, fotoContentType));
+        user.setFotoContentType(tipoImagen(fotoContentType, fotoBase64));
+        user.setFechaModificacion(OffsetDateTime.now());
+        user.setUsuarioModificacion(username);
+        users.save(user);
+    }
+
     @Transactional(readOnly = true)
     public AppUser foto(UUID id) {
         exigirMaster();
