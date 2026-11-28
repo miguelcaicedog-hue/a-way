@@ -353,6 +353,15 @@ button:disabled {
   border: 2px solid #3ddc6a;
   background: #0e2a4a;
   box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+  transform-origin: center;
+  transition: transform 0.15s ease;
+}
+
+.session-foto:hover {
+  transform: scale(3);
+  z-index: 3;
 }
 
 .clave-linea {
