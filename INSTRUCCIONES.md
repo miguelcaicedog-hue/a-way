@@ -48,6 +48,8 @@ docker compose ps
 
 La API debe responder `UP`. La base se crea sola la primera vez y conserva los datos en el volumen `away-pg`.
 
+Para copiar la base y volver a cargarla, sigue [BACKUP.md](BACKUP.md).
+
 ## Detener y volver a cargar
 
 Detiene los contenedores sin borrar la base:
