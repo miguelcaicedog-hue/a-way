@@ -9,7 +9,7 @@ CREATE TABLE app_user (
     CONSTRAINT app_user_username_key UNIQUE (username),
     CONSTRAINT app_user_google_subject_key UNIQUE (google_subject),
     CONSTRAINT app_user_login_present CHECK (password_hash IS NOT NULL OR google_subject IS NOT NULL)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE league (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -18,7 +18,7 @@ CREATE TABLE league (
     valid_until date NOT NULL,
     active boolean NOT NULL DEFAULT true,
     CONSTRAINT league_validity_order CHECK (valid_until >= valid_from)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE league_membership (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -27,7 +27,7 @@ CREATE TABLE league_membership (
     role varchar(20) NOT NULL,
     CONSTRAINT league_membership_role_check CHECK (role IN ('ADMINISTRATIVO', 'ASISTENTE')),
     CONSTRAINT league_membership_user_league_key UNIQUE (user_id, league_id)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE suspension_rule (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -41,7 +41,7 @@ CREATE TABLE suspension_rule (
     CONSTRAINT suspension_rule_threshold_check CHECK (threshold > 0),
     CONSTRAINT suspension_rule_matches_check CHECK (suspension_matches > 0),
     CONSTRAINT suspension_rule_direct_threshold CHECK (scope <> 'DIRECT' OR threshold = 1)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE league_settings (
     league_id uuid PRIMARY KEY REFERENCES league (id),
@@ -50,7 +50,7 @@ CREATE TABLE league_settings (
     fair_play_red_points integer NOT NULL,
     CONSTRAINT league_settings_timing_check CHECK (suspension_timing IN ('NEXT_MATCHDAY', 'FIRST_MATCHDAY_OF_DAY')),
     CONSTRAINT league_settings_points_check CHECK (fair_play_yellow_points >= 0 AND fair_play_red_points >= 0)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE edition (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -60,7 +60,7 @@ CREATE TABLE edition (
     ends_on date NOT NULL,
     CONSTRAINT edition_dates_order CHECK (ends_on >= starts_on),
     CONSTRAINT edition_league_name_key UNIQUE (league_id, name)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE category (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -69,7 +69,7 @@ CREATE TABLE category (
     max_players integer NOT NULL,
     CONSTRAINT category_max_players_check CHECK (max_players > 0),
     CONSTRAINT category_edition_name_key UNIQUE (edition_id, name)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE tiebreaker (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -80,21 +80,21 @@ CREATE TABLE tiebreaker (
     CONSTRAINT tiebreaker_criterion_check CHECK (criterion IN ('GOAL_DIFFERENCE', 'GOALS_FOR', 'FAIR_PLAY')),
     CONSTRAINT tiebreaker_category_order_key UNIQUE (category_id, sort_order),
     CONSTRAINT tiebreaker_category_criterion_key UNIQUE (category_id, criterion)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE team (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     league_id uuid NOT NULL REFERENCES league (id),
     name varchar(160) NOT NULL,
     CONSTRAINT team_league_name_key UNIQUE (league_id, name)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE team_entry (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     team_id uuid NOT NULL REFERENCES team (id),
     category_id uuid NOT NULL REFERENCES category (id),
     CONSTRAINT team_entry_team_category_key UNIQUE (team_id, category_id)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE player (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -108,7 +108,7 @@ CREATE TABLE player (
     CONSTRAINT player_shirt_number_check CHECK (shirt_number > 0),
     CONSTRAINT player_rotation_check CHECK (rotation_degrees IN (0, 90, 180, 270)),
     CONSTRAINT player_entry_number_key UNIQUE (team_entry_id, shirt_number)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE enrollment_import (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -119,7 +119,7 @@ CREATE TABLE enrollment_import (
     status varchar(20) NOT NULL,
     CONSTRAINT enrollment_import_status_check CHECK (status IN ('PENDING', 'ACCEPTED', 'REJECTED')),
     CONSTRAINT enrollment_import_response_key UNIQUE (league_id, external_response_id)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE competition_group (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -129,7 +129,7 @@ CREATE TABLE competition_group (
     CONSTRAINT competition_group_order_check CHECK (sort_order > 0),
     CONSTRAINT competition_group_category_name_key UNIQUE (category_id, name),
     CONSTRAINT competition_group_category_order_key UNIQUE (category_id, sort_order)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE group_team (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -137,7 +137,7 @@ CREATE TABLE group_team (
     team_entry_id uuid NOT NULL REFERENCES team_entry (id),
     CONSTRAINT group_team_entry_key UNIQUE (team_entry_id),
     CONSTRAINT group_team_group_entry_key UNIQUE (group_id, team_entry_id)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE grouping_draw (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -145,7 +145,7 @@ CREATE TABLE grouping_draw (
     method varchar(20) NOT NULL,
     drawn_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT grouping_draw_method_check CHECK (method IN ('MANUAL', 'RANDOM', 'DRAW'))
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE phase (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -163,7 +163,7 @@ CREATE TABLE phase (
     ),
     CONSTRAINT phase_first_is_group CHECK (phase_number > 1 OR kind = 'GROUP'),
     CONSTRAINT phase_category_number_key UNIQUE (category_id, phase_number)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE bracket_slot (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -173,21 +173,21 @@ CREATE TABLE bracket_slot (
     away_group_id uuid NOT NULL REFERENCES competition_group (id),
     away_position integer NOT NULL,
     CONSTRAINT bracket_slot_positions_check CHECK (home_position > 0 AND away_position > 0)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE referee (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     category_id uuid NOT NULL REFERENCES category (id),
     name varchar(160) NOT NULL,
     CONSTRAINT referee_category_name_key UNIQUE (category_id, name)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE field (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     category_id uuid NOT NULL REFERENCES category (id),
     name varchar(160) NOT NULL,
     CONSTRAINT field_category_name_key UNIQUE (category_id, name)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE matchday (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -198,7 +198,7 @@ CREATE TABLE matchday (
     kickoff_time time NOT NULL,
     CONSTRAINT matchday_number_check CHECK (number > 0),
     CONSTRAINT matchday_phase_number_key UNIQUE (phase_id, number)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE match (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -222,7 +222,7 @@ CREATE TABLE match (
         (home_goals IS NULL AND away_goals IS NULL)
         OR (home_goals >= 0 AND away_goals >= 0)
     )
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE field_matchday_referee (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -230,7 +230,7 @@ CREATE TABLE field_matchday_referee (
     matchday_id uuid NOT NULL REFERENCES matchday (id),
     referee_id uuid NOT NULL REFERENCES referee (id),
     CONSTRAINT field_matchday_referee_key UNIQUE (field_id, matchday_id)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE goal (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -238,7 +238,7 @@ CREATE TABLE goal (
     player_id uuid NOT NULL REFERENCES player (id),
     minute integer NOT NULL,
     CONSTRAINT goal_minute_check CHECK (minute >= 0)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE player_card (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -246,7 +246,7 @@ CREATE TABLE player_card (
     player_id uuid NOT NULL REFERENCES player (id),
     color varchar(10) NOT NULL,
     CONSTRAINT player_card_color_check CHECK (color IN ('YELLOW', 'RED'))
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE suspension (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -257,7 +257,7 @@ CREATE TABLE suspension (
     matches_served integer NOT NULL DEFAULT 0,
     starts_matchday_id uuid NOT NULL REFERENCES matchday (id),
     CONSTRAINT suspension_matches_check CHECK (matches_total > 0 AND matches_served >= 0 AND matches_served <= matches_total)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE team_sanction (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -266,7 +266,7 @@ CREATE TABLE team_sanction (
     goals_for_delta integer NOT NULL DEFAULT 0,
     goals_against_delta integer NOT NULL DEFAULT 0,
     reason varchar(240) NOT NULL
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE referee_payment (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -276,7 +276,7 @@ CREATE TABLE referee_payment (
     paid_on date,
     CONSTRAINT referee_payment_amount_check CHECK (amount >= 0),
     CONSTRAINT referee_payment_entry_matchday_key UNIQUE (team_entry_id, matchday_id)
-);
+) TABLESPACE ts_away;
 
 CREATE TABLE card_fine (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -285,21 +285,21 @@ CREATE TABLE card_fine (
     paid_on date,
     CONSTRAINT card_fine_amount_check CHECK (amount >= 0),
     CONSTRAINT card_fine_card_key UNIQUE (player_card_id)
-);
+) TABLESPACE ts_away;
 
-CREATE INDEX league_membership_league_idx ON league_membership (league_id);
-CREATE INDEX suspension_rule_league_idx ON suspension_rule (league_id);
-CREATE INDEX edition_league_idx ON edition (league_id);
-CREATE INDEX category_edition_idx ON category (edition_id);
-CREATE INDEX team_league_idx ON team (league_id);
-CREATE INDEX team_entry_category_idx ON team_entry (category_id);
-CREATE INDEX player_team_entry_idx ON player (team_entry_id);
-CREATE INDEX enrollment_import_category_idx ON enrollment_import (category_id);
-CREATE INDEX matchday_category_date_idx ON matchday (category_id, play_date, number);
-CREATE INDEX match_matchday_idx ON match (matchday_id);
-CREATE INDEX goal_match_idx ON goal (match_id);
-CREATE INDEX player_card_match_idx ON player_card (match_id);
-CREATE INDEX suspension_player_idx ON suspension (player_id);
+CREATE INDEX league_membership_league_idx ON league_membership (league_id) TABLESPACE ts_away;
+CREATE INDEX suspension_rule_league_idx ON suspension_rule (league_id) TABLESPACE ts_away;
+CREATE INDEX edition_league_idx ON edition (league_id) TABLESPACE ts_away;
+CREATE INDEX category_edition_idx ON category (edition_id) TABLESPACE ts_away;
+CREATE INDEX team_league_idx ON team (league_id) TABLESPACE ts_away;
+CREATE INDEX team_entry_category_idx ON team_entry (category_id) TABLESPACE ts_away;
+CREATE INDEX player_team_entry_idx ON player (team_entry_id) TABLESPACE ts_away;
+CREATE INDEX enrollment_import_category_idx ON enrollment_import (category_id) TABLESPACE ts_away;
+CREATE INDEX matchday_category_date_idx ON matchday (category_id, play_date, number) TABLESPACE ts_away;
+CREATE INDEX match_matchday_idx ON match (matchday_id) TABLESPACE ts_away;
+CREATE INDEX goal_match_idx ON goal (match_id) TABLESPACE ts_away;
+CREATE INDEX player_card_match_idx ON player_card (match_id) TABLESPACE ts_away;
+CREATE INDEX suspension_player_idx ON suspension (player_id) TABLESPACE ts_away;
 
 CREATE OR REPLACE FUNCTION team_entry_same_league() RETURNS trigger
 LANGUAGE plpgsql AS $$

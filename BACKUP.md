@@ -2,7 +2,7 @@
 
 Estos comandos se ejecutan en PowerShell desde la raíz del repositorio, con Docker Desktop en marcha y el contenedor `postgres` levantado. La base es `away` y el usuario es `away`.
 
-El volcado es una copia lógica: esquema, datos e historial de Flyway. Las tablas y los índices viven en el tablespace `ts_away`. El archivo lo nombra, pero no crea el tablespace ni guarda su carpeta. En este Postgres `ts_away` ya existe.
+El volcado es una copia lógica: esquema, datos e historial de Flyway. Las tablas y los índices de la aplicación están en el tablespace `ts_away`. El archivo lo nombra, pero no crea el tablespace ni guarda su carpeta. En este Postgres `ts_away` ya existe.
 
 Si se pierde esa carpeta, se pierden los datos que había dentro. Un volcado tomado antes permite volver a crear las tablas al restaurar, siempre que exista de nuevo un tablespace vacío llamado `ts_away`. Sin un volcado anterior, esos datos no se recuperan.
 
