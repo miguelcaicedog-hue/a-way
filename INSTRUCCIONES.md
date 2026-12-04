@@ -135,6 +135,22 @@ Listarla sin abrir una sesión:
 docker compose exec postgres ls /var/lib/postgresql/tablespaces/ts_away
 ```
 
+## Skills
+
+Las skills viven en `.cursor/skills/`. En el chat se invocan con `/nombre`.
+
+| Skill | Qué hace | Cómo usarla |
+| --- | --- | --- |
+| `do_backup_away` | Copia lógica de la base `away` en `backups/away-AAAA-MM-DD-HHmm.dump` | En el chat: `/do_backup_away` |
+
+También se puede ejecutar desde la raíz del repositorio:
+
+```powershell
+powershell -File .cursor/skills/do_backup_away/scripts/backup.ps1
+```
+
+El script levanta solo el contenedor `postgres` si está detenido. No restaura la base ni borra volcados anteriores. La carpeta `backups/` no se sube a git. Para recuperar un volcado, sigue [BACKUP.md](BACKUP.md).
+
 ## Detener y volver a cargar
 
 Detiene los contenedores sin borrar la base:
