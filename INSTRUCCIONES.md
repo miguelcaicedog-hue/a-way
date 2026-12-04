@@ -50,6 +50,91 @@ La API debe responder `UP`. La base se crea sola la primera vez y conserva los d
 
 Para copiar la base y volver a cargarla, sigue [BACKUP.md](BACKUP.md).
 
+## Rutas del proyecto, el volumen y el tablespace
+
+Estos comandos se ejecutan en PowerShell. El contenedor `postgres` tiene que estar en marcha para entrar a las carpetas de dentro.
+
+### Proyecto
+
+La raíz del repositorio, donde está `docker-compose.yml`:
+
+`C:\Users\Usuario\Projects\a-way`
+
+```powershell
+cd C:\Users\Usuario\Projects\a-way
+```
+
+### Volumen `away-pg`
+
+Docker Compose declara el volumen como `away-pg`. El nombre real en Docker es `a-way_away-pg`. Ahí vive el directorio de datos de PostgreSQL (`PGDATA`).
+
+| Dónde | Ruta |
+| --- | --- |
+| Dentro del contenedor | `/var/lib/postgresql/data` |
+| En la VM de Docker Desktop | `/mnt/docker-desktop-disk/data/docker/volumes/a-way_away-pg/_data` |
+| Desde el Explorador de Windows | `\\wsl$\docker-desktop\mnt\docker-desktop-disk\data\docker\volumes\a-way_away-pg\_data` |
+
+Ver el volumen y su punto de montaje:
+
+```powershell
+docker volume inspect a-way_away-pg
+```
+
+Entrar al directorio de datos desde el contenedor:
+
+```powershell
+docker compose exec postgres bash
+cd /var/lib/postgresql/data
+```
+
+Listarlo sin abrir una sesión:
+
+```powershell
+docker compose exec postgres ls /var/lib/postgresql/data
+```
+
+Abrirlo desde Windows:
+
+```powershell
+cd \\wsl$\docker-desktop\mnt\docker-desktop-disk\data\docker\volumes\a-way_away-pg\_data
+```
+
+La misma carpeta desde la distro WSL `docker-desktop`:
+
+```powershell
+wsl -d docker-desktop -- ls /mnt/docker-desktop-disk/data/docker/volumes/a-way_away-pg/_data
+```
+
+### Tablespace `ts_away`
+
+Las tablas y los índices de la aplicación están en el tablespace `ts_away`. Dentro del contenedor su carpeta es:
+
+`/var/lib/postgresql/tablespaces/ts_away`
+
+Esa carpeta vive en el sistema de archivos del contenedor, aparte del volumen `away-pg`. El enlace que PostgreSQL guarda en el directorio de datos apunta hacia ella:
+
+`/var/lib/postgresql/data/pg_tblspc/<oid>` → `/var/lib/postgresql/tablespaces/ts_away`
+
+Consultar la ruta que tiene registrada la base:
+
+```powershell
+docker compose exec -T postgres psql -U away -d away -c "SELECT spcname, pg_tablespace_location(oid) FROM pg_tablespace WHERE spcname = 'ts_away';"
+```
+
+Ver el enlace y entrar a la carpeta:
+
+```powershell
+docker compose exec postgres ls -l /var/lib/postgresql/data/pg_tblspc
+docker compose exec postgres bash
+cd /var/lib/postgresql/tablespaces/ts_away
+```
+
+Listarla sin abrir una sesión:
+
+```powershell
+docker compose exec postgres ls /var/lib/postgresql/tablespaces/ts_away
+```
+
 ## Detener y volver a cargar
 
 Detiene los contenedores sin borrar la base:
