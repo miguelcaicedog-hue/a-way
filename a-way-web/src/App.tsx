@@ -799,27 +799,32 @@ function App() {
           <div className="session">
           <label>
             Liga
-            <select
-              className="league-select"
-              value={leagueId}
-              disabled={!profile.master}
-              onChange={(event) => setLeagueId(event.target.value)}
-            >
-              {leagues.map((league) => (
-                <option key={league.id} value={league.id}>{league.name}</option>
-              ))}
-            </select>
+            <span className="combo-medida">
+              <select
+                value={leagueId}
+                disabled={!profile.master}
+                onChange={(event) => setLeagueId(event.target.value)}
+              >
+                {leagues.map((league) => (
+                  <option key={league.id} value={league.id}>{league.name}</option>
+                ))}
+              </select>
+              <span aria-hidden="true">{leagues.reduce((mayor, league) => league.name.length > mayor.length ? league.name : mayor, 'Liga')}</span>
+            </span>
             {leagues.some((league) => league.id === leagueId && league.hasLogo) && (
               <img className="league-logo" alt="" src={`/api/leagues/${leagueId}/logo?v=${scopeVersion}`} />
             )}
           </label>
           <label>
             Edición
-            <select value={editionId} onChange={(event) => setEditionId(event.target.value)}>
-              {editions.map((edition) => (
-                <option key={edition.id} value={edition.id}>{edition.name}</option>
-              ))}
-            </select>
+            <span className="combo-medida">
+              <select value={editionId} onChange={(event) => setEditionId(event.target.value)}>
+                {editions.map((edition) => (
+                  <option key={edition.id} value={edition.id}>{edition.name}</option>
+                ))}
+              </select>
+              <span aria-hidden="true">{editions.reduce((mayor, edition) => edition.name.length > mayor.length ? edition.name : mayor, 'Edición')}</span>
+            </span>
           </label>
           <span className="reloj">{reloj(ahora)}</span>
           <span className="session-usuario">

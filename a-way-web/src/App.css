@@ -169,8 +169,8 @@ button:disabled {
 }
 
 .sidebar {
-  width: 15.5rem;
-  flex: 0 0 15.5rem;
+  width: 21rem;
+  flex: 0 0 21rem;
   display: flex;
   flex-direction: column;
   align-self: stretch;
@@ -208,6 +208,8 @@ button:disabled {
 }
 
 .brand {
+  display: flex;
+  justify-content: center;
   padding: 20px;
 }
 
@@ -223,9 +225,10 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.1rem;
+  gap: 0.35rem;
   flex: 1 1 auto;
-  padding: 0.25rem 0.45rem 1rem;
+  padding: 0.6rem 0.85rem 1.25rem;
+  font-size: 1.28rem;
 }
 
 .menu-group {
@@ -282,20 +285,20 @@ button:disabled {
   margin: 0;
   background: transparent;
   color: white;
-  border-radius: 6px;
-  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
   white-space: nowrap;
 }
 
 .sidebar nav button {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.7rem;
 }
 
 .menu-icono {
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 1.65rem;
+  height: 1.65rem;
   flex: 0 0 auto;
 }
 
@@ -307,8 +310,9 @@ button:disabled {
 }
 
 .sidebar .menu-tree button {
-  margin-left: 1.45rem;
-  padding-left: 0.9rem;
+  margin-left: 1.7rem;
+  padding-left: 1rem;
+  font-size: 1.12rem;
   color: #9eb0c2;
 }
 
@@ -436,14 +440,31 @@ button:disabled {
 }
 
 .session select {
-  min-width: 8.5rem;
-  max-width: 13rem;
   padding: 0.28rem 0.4rem;
 }
 
-.session select.league-select {
-  width: 24rem;
+.combo-medida {
+  display: inline-grid;
+  align-items: center;
+}
+
+.combo-medida > select,
+.combo-medida > span {
+  grid-area: 1 / 1;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.combo-medida > span {
+  visibility: hidden;
+  padding: 0.28rem 1.8rem 0.28rem 0.4rem;
+}
+
+.session .combo-medida select {
+  width: 100%;
+  min-width: 0;
   max-width: none;
+  box-sizing: border-box;
 }
 
 .session select:disabled {
@@ -453,6 +474,8 @@ button:disabled {
 .session button {
   background: white;
   color: #163a5f;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
 }
 
 .workspace {
@@ -488,8 +511,8 @@ button:disabled {
   top: auto;
   right: auto;
   bottom: 0;
-  left: 15.5rem;
-  width: min(63rem, calc(1.05 * (100vw - 15.5rem)));
+  left: 21rem;
+  width: min(63rem, calc(1.05 * (100vw - 21rem)));
   aspect-ratio: 1536 / 1024;
   background-image: url("/plantillas/fondo_camino_estadio.jpeg");
   background-repeat: no-repeat;
