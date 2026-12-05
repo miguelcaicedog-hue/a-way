@@ -1,83 +1,135 @@
-# Actualizar imágenes, contenedores y aplicación
+# A-WAY
 
-Estas instrucciones se ejecutan desde la raíz del repositorio, donde está `docker-compose.yml`. Hace falta Docker Desktop en ejecución.
+Comandos desde la raíz del repositorio, donde está `docker-compose.yml`.
 
-La aplicación son tres contenedores:
-
-| Servicio | Qué es | Dirección |
+| Pieza | Qué es | Dirección |
 | --- | --- | --- |
-| `postgres` | Base de datos PostgreSQL 16 | `localhost:5432` |
+| `postgres` | Base PostgreSQL 16 | `localhost:5432` |
 | `a-way-core` | API Java | http://localhost:8080/api/health |
-| `a-way-web` | Pantalla web | http://away |
+| Pantalla | Nginx en Docker, o Vite en desarrollo | https://away |
 
-## 1. Actualizar las imágenes
-
-Reconstruye las imágenes de la API y del front con el código actual:
-
-```powershell
-docker compose build
-```
-
-Para reconstruir solo una pieza:
-
-```powershell
-docker compose build a-way-core
-docker compose build a-way-web
-```
-
-## 2. Levantar los contenedores
-
-Sube la base, la API y el front. `--build` vuelve a construir las imágenes antes de arrancar, así que este comando también cubre el paso anterior:
-
-```powershell
-docker compose up --build -d
-```
-
-`-d` los deja corriendo en segundo plano. Sin `-d`, los registros quedan en la terminal y se detienen al cerrarla.
-
-Comprobar que los tres están en marcha:
-
-```powershell
-docker compose ps
-```
-
-## 3. Abrir la aplicación
-
-- Pantalla: http://away
-- Estado de la API: http://localhost:8080/api/health
-
-La API debe responder `UP`. La base se crea sola la primera vez y conserva los datos en el volumen `away-pg`.
-
-La pantalla sale siempre por el puerto 80, en http://away. Ese nombre apunta a esta máquina en el archivo `C:\Windows\System32\drivers\etc\hosts`:
+El nombre `away` apunta a esta máquina en `C:\Windows\System32\drivers\etc\hosts`:
 
 ```
 127.0.0.1 away
 ::1 away
 ```
 
-La API escucha en el 8080 y la base en el 5432. Esos puertos están fijos en `docker-compose.yml`. La API también lo declara en `a-way-core/src/main/resources/application.yml` (`server.port: 8080`). Nginx, dentro del contenedor web, reenvía `/api/` a `a-way-core:8080`, así que el navegador habla solo con el puerto 80. El nombre `away` está en `server_name` de `a-way-web/nginx.conf` y en el CORS de la API.
+La API debe responder `UP`. La base se crea sola la primera vez y conserva los datos en el volumen `away-pg`. Para copiarla o restaurarla, sigue [BACKUP.md](BACKUP.md).
 
-Vite usa el mismo puerto. En `a-way-web/vite.config.ts` el servidor de desarrollo está fijo en el 80 (`port: 80` y `strictPort: true`) y reenvía `/api` a `http://localhost:8080`.
+Hay dos formas de abrir la pantalla. Las dos usan el puerto 443, así que solo una puede estar activa. El certificado y la llave están en `C:\Users\Usuario\a_way\VOLUMNS\certs`. Docker lee esa carpeta por el volumen `a-way_away-volumns`, montado en el contenedor web como `/away-data`. El puerto 80 redirige a HTTPS.
 
-El puerto 80 solo lo puede ocupar un proceso. Con los contenedores arriba, ábrela en http://away. Para arrancar el front con Vite, detén antes el contenedor web:
+## Levantar con Docker
+
+Hace falta Docker Desktop. Los tres servicios quedan en contenedores. Nginx sirve el front ya construido y reenvía `/api/` a la API.
+
+Reconstruir las imágenes y levantar todo:
+
+```powershell
+docker compose up --build -d
+```
+
+Reconstruir solo una pieza:
+
+```powershell
+docker compose build a-way-core
+docker compose build a-way-web
+```
+
+Comprobar que están en marcha:
+
+```powershell
+docker compose ps
+```
+
+- Pantalla: https://away
+- API: http://localhost:8080/api/health
+
+Detener los contenedores sin borrar la base:
+
+```powershell
+docker compose stop
+```
+
+Volver a levantarlos con las imágenes que ya están construidas:
+
+```powershell
+docker compose start
+```
+
+Después de un cambio de código, hay que reconstruir:
+
+```powershell
+docker compose up --build -d
+```
+
+## Levantar con Vite
+
+Vite sirve el front en caliente, también en el puerto 443, con el certificado de `C:\Users\Usuario\a_way\VOLUMNS\certs`. La base sigue en Docker. La API puede ser el contenedor `a-way-core` o un proceso local de Maven. Vite reenvía `/api` a `http://localhost:8080`.
+
+El puerto 443 en Windows a veces pide PowerShell como administrador. Si el contenedor web está arriba, libéralo antes:
 
 ```powershell
 docker compose stop a-way-web
+```
+
+1. Base de datos:
+
+```powershell
+docker compose up -d postgres
+```
+
+2. API. Elige una de las dos.
+
+Contenedor:
+
+```powershell
+docker compose up -d a-way-core
+```
+
+O Maven, desde `a-way-core` (Java 11). Usa la base de `localhost:5432`:
+
+```powershell
+cd a-way-core
+mvn -DskipTests spring-boot:run
+```
+
+3. Front, en otra terminal, desde `a-way-web`. La primera vez instala las dependencias:
+
+```powershell
 cd a-way-web
+npm install
 npm run dev
 ```
 
-La API tiene que seguir en el 8080 para que Vite tenga a quién enviarle `/api`. En Windows el puerto 80 a veces pide PowerShell como administrador.
+- Pantalla: https://away
+- API: http://localhost:8080/api/health
 
-Para copiar la base y volver a cargarla, sigue [BACKUP.md](BACKUP.md).
+`npm run dev` se queda en esa terminal. Ciérrala para detener Vite.
+
+## Skills
+
+Las skills viven en `.cursor/skills/`. En el chat se invocan con `/nombre`.
+
+| Skill | Qué hace | Cómo usarla |
+| --- | --- | --- |
+| `do_backup_away` | Copia lógica de la base `away` en `backups/away-AAAA-MM-DD-HHmm.dump` | En el chat: `/do_backup_away` |
+
+También desde la raíz del repositorio:
+
+```powershell
+powershell -File .cursor/skills/do_backup_away/scripts/backup.ps1
+```
+
+El script levanta solo el contenedor `postgres` si está detenido. No restaura la base ni borra volcados anteriores. La carpeta `backups/` no se sube a git. Para recuperar un volcado, sigue [BACKUP.md](BACKUP.md).
 
 ## Rutas del proyecto, el volumen y el tablespace
 
-Estos comandos se ejecutan en PowerShell. El contenedor `postgres` tiene que estar en marcha para entrar a las carpetas de dentro.
+El contenedor `postgres` tiene que estar en marcha para entrar a las carpetas de dentro.
 
 ### Proyecto
 
-La raíz del repositorio, donde está `docker-compose.yml`:
+La raíz del repositorio:
 
 `C:\Users\Usuario\Projects\a-way`
 
@@ -154,40 +206,4 @@ Listarla sin abrir una sesión:
 
 ```powershell
 docker compose exec postgres ls /var/lib/postgresql/tablespaces/ts_away
-```
-
-## Skills
-
-Las skills viven en `.cursor/skills/`. En el chat se invocan con `/nombre`.
-
-| Skill | Qué hace | Cómo usarla |
-| --- | --- | --- |
-| `do_backup_away` | Copia lógica de la base `away` en `backups/away-AAAA-MM-DD-HHmm.dump` | En el chat: `/do_backup_away` |
-
-También se puede ejecutar desde la raíz del repositorio:
-
-```powershell
-powershell -File .cursor/skills/do_backup_away/scripts/backup.ps1
-```
-
-El script levanta solo el contenedor `postgres` si está detenido. No restaura la base ni borra volcados anteriores. La carpeta `backups/` no se sube a git. Para recuperar un volcado, sigue [BACKUP.md](BACKUP.md).
-
-## Detener y volver a cargar
-
-Detiene los contenedores sin borrar la base:
-
-```powershell
-docker compose stop
-```
-
-Vuelve a levantarlos con las imágenes que ya están construidas:
-
-```powershell
-docker compose start
-```
-
-Después de un cambio de código, hay que reconstruir y recrear los contenedores:
-
-```powershell
-docker compose up --build -d
 ```
