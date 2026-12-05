@@ -705,7 +705,7 @@ function App() {
           </button>
           </div>
         </header>
-        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'cambio-clave' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}`}>
+        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'cambio-clave' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}`}>
         <h1>
           <IconoMenu nombre={current.label} />
           {current.label}

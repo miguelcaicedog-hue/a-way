@@ -499,12 +499,14 @@ button:disabled {
   height: 1.7rem;
 }
 
-.workspace.inicio {
+.workspace.inicio,
+.workspace.resultados {
   position: relative;
   isolation: isolate;
 }
 
-.workspace.inicio::before {
+.workspace.inicio::before,
+.workspace.resultados::before {
   content: "";
   position: fixed;
   z-index: -1;
