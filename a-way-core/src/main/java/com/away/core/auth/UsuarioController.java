@@ -44,6 +44,16 @@ public class UsuarioController {
         return usuarios.actualizar(id, request);
     }
 
+    @GetMapping("/{id}/ligas")
+    public UsuarioViews.LigasUsuarioView ligas(@PathVariable UUID id) {
+        return usuarios.ligasDe(id);
+    }
+
+    @PutMapping("/{id}/ligas")
+    public UsuarioViews.LigasUsuarioView guardarLigas(@PathVariable UUID id, @RequestBody UsuarioViews.LigasRequest request) {
+        return usuarios.guardarLigas(id, request.getLeagueIds());
+    }
+
     @GetMapping("/{id}/foto")
     public ResponseEntity<byte[]> foto(@PathVariable UUID id) {
         AppUser user = usuarios.foto(id);

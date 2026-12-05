@@ -1,5 +1,6 @@
 package com.away.core.auth;
 
+import java.util.List;
 import java.util.UUID;
 
 public final class UsuarioViews {
@@ -65,5 +66,44 @@ public final class UsuarioViews {
         public void setFotoContentType(String fotoContentType) { this.fotoContentType = fotoContentType; }
         public boolean isClearFoto() { return clearFoto; }
         public void setClearFoto(boolean clearFoto) { this.clearFoto = clearFoto; }
+    }
+
+    public static class LigasUsuarioView {
+        private final String displayName;
+        private final String role;
+        private final List<LigaAsignadaView> leagues;
+
+        public LigasUsuarioView(String displayName, String role, List<LigaAsignadaView> leagues) {
+            this.displayName = displayName;
+            this.role = role;
+            this.leagues = leagues;
+        }
+
+        public String getDisplayName() { return displayName; }
+        public String getRole() { return role; }
+        public List<LigaAsignadaView> getLeagues() { return leagues; }
+    }
+
+    public static class LigaAsignadaView {
+        private final UUID id;
+        private final String name;
+        private final boolean asignada;
+
+        public LigaAsignadaView(UUID id, String name, boolean asignada) {
+            this.id = id;
+            this.name = name;
+            this.asignada = asignada;
+        }
+
+        public UUID getId() { return id; }
+        public String getName() { return name; }
+        public boolean isAsignada() { return asignada; }
+    }
+
+    public static class LigasRequest {
+        private List<UUID> leagueIds;
+
+        public List<UUID> getLeagueIds() { return leagueIds; }
+        public void setLeagueIds(List<UUID> leagueIds) { this.leagueIds = leagueIds; }
     }
 }

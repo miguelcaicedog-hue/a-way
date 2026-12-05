@@ -10,8 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -99,6 +102,10 @@ public class UsuarioService {
         if (!user.isMaster()) {
             role = rol(request.getRole());
             asignarRol(user, league, role);
+            for (LeagueMembership membership : memberships.listarPorUsuario(user.getId())) {
+                membership.setRole(role);
+                memberships.save(membership);
+            }
         }
         return new UsuarioViews.UsuarioView(user.getId(), user.getUsername(), user.getDisplayName(),
                 user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0);
@@ -120,8 +127,79 @@ public class UsuarioService {
     }
 
     @Transactional(readOnly = true)
+    public UsuarioViews.LigasUsuarioView ligasDe(UUID id) {
+        exigirMaster();
+        AppUser user = usuarioDe(id);
+        if (user.isMaster()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El master ve todas las ligas");
+        }
+        return vistaLigas(user);
+    }
+
+    @Transactional
+    public UsuarioViews.LigasUsuarioView guardarLigas(UUID id, List<UUID> leagueIds) {
+        exigirMaster();
+        AppUser user = usuarioDe(id);
+        if (user.isMaster()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El master ve todas las ligas");
+        }
+        List<LeagueMembership> actuales = memberships.listarPorUsuario(user.getId());
+        String role = rolDe(actuales);
+        if (role == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Asigna un rol al usuario antes de darle ligas");
+        }
+        Set<UUID> deseadas = new HashSet<UUID>();
+        if (leagueIds != null) {
+            deseadas.addAll(leagueIds);
+        }
+        Set<UUID> activas = leagues.findAll().stream()
+                .filter(League::isActive)
+                .map(League::getId)
+                .collect(Collectors.toSet());
+        for (UUID leagueId : deseadas) {
+            if (!activas.contains(leagueId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La liga no está activa");
+            }
+            asignarRol(user, liga(leagueId), role);
+        }
+        for (LeagueMembership membership : actuales) {
+            League league = membership.getLeague();
+            if (league.isActive() && !deseadas.contains(league.getId())) {
+                memberships.delete(membership);
+            }
+        }
+        return vistaLigas(user);
+    }
+
+    @Transactional(readOnly = true)
     public AppUser foto(UUID id) {
         exigirMaster();
+        return users.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El usuario no existe"));
+    }
+
+    private UsuarioViews.LigasUsuarioView vistaLigas(AppUser user) {
+        List<LeagueMembership> actuales = memberships.listarPorUsuario(user.getId());
+        Set<UUID> asignadas = actuales.stream()
+                .map(item -> item.getLeague().getId())
+                .collect(Collectors.toSet());
+        List<UsuarioViews.LigaAsignadaView> ligas = leagues.findAll().stream()
+                .filter(League::isActive)
+                .sorted(Comparator.comparing(League::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(league -> new UsuarioViews.LigaAsignadaView(league.getId(), league.getName(), asignadas.contains(league.getId())))
+                .collect(Collectors.toList());
+        return new UsuarioViews.LigasUsuarioView(user.getDisplayName(), rolDe(actuales), ligas);
+    }
+
+    private String rolDe(List<LeagueMembership> actuales) {
+        return actuales.stream()
+                .map(LeagueMembership::getRole)
+                .filter(role -> role != null && !role.trim().isEmpty())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private AppUser usuarioDe(UUID id) {
         return users.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El usuario no existe"));
     }

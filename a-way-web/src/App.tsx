@@ -360,12 +360,6 @@ function App() {
         setLeagues(activas)
         setLeagueId((current) => {
           const visible = (id: string) => activas.some((item) => item.id === id)
-          if (!profile.master) {
-            const preferida = profile.memberships[0]?.leagueId ?? ''
-            if (preferida && visible(preferida)) {
-              return preferida
-            }
-          }
           if (current && visible(current)) {
             return current
           }
@@ -677,7 +671,7 @@ function App() {
             <span className="combo-medida">
               <select
                 value={leagueId}
-                disabled={!profile.master}
+                disabled={leagues.length === 0}
                 onChange={(event) => setLeagueId(event.target.value)}
               >
                 {leagues.map((league) => (

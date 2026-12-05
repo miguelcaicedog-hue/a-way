@@ -16,6 +16,18 @@ type Usuario = {
   hasFoto: boolean
 }
 
+type LigaAsignada = {
+  id: string
+  name: string
+  asignada: boolean
+}
+
+type LigasUsuario = {
+  displayName: string
+  role: string | null
+  leagues: LigaAsignada[]
+}
+
 function etiqueta(estado: string) {
   if (estado === 'INACTIVO') return 'Inactivo'
   if (estado === 'BLOQUEADO') return 'Bloqueado'
@@ -50,6 +62,10 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
   const [editing, setEditing] = useState<Usuario | null>(null)
   const formEdicion = useFocoEdicion(editing?.id ?? null)
   const [error, setError] = useState<string | null>(null)
+  const [asignacionId, setAsignacionId] = useState<string | null>(null)
+  const [asignacion, setAsignacion] = useState<LigasUsuario | null>(null)
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
+  const [guardandoLigas, setGuardandoLigas] = useState(false)
 
   function url(estadoFiltro: string) {
     const params = new URLSearchParams({ leagueId })
@@ -68,6 +84,51 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
     }
     cargar(filtroEstado).catch((reason: Error) => setError(reason.message))
   }, [leagueId])
+
+  function abrirLigas(row: Usuario) {
+    setError(null)
+    setAsignacionId(row.id)
+    api<LigasUsuario>(`/api/usuarios/${row.id}/ligas`)
+      .then((body) => {
+        setAsignacion(body)
+        setMarcadas(new Set(body.leagues.filter((liga) => liga.asignada).map((liga) => liga.id)))
+      })
+      .catch((reason: Error) => setError(reason.message))
+  }
+
+  function alternarLiga(id: string, marcada: boolean) {
+    setMarcadas((previo) => {
+      const siguiente = new Set(previo)
+      if (marcada) {
+        siguiente.add(id)
+      } else {
+        siguiente.delete(id)
+      }
+      return siguiente
+    })
+  }
+
+  async function guardarLigas(event: FormEvent) {
+    event.preventDefault()
+    if (!asignacion || !asignacionId) {
+      return
+    }
+    setGuardandoLigas(true)
+    setError(null)
+    try {
+      await api<LigasUsuario>(`/api/usuarios/${asignacionId}/ligas`, {
+        method: 'PUT',
+        body: JSON.stringify({ leagueIds: [...marcadas] }),
+      })
+      setAsignacion(null)
+      setAsignacionId(null)
+      await cargar(filtroEstado)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudieron guardar las ligas')
+    } finally {
+      setGuardandoLigas(false)
+    }
+  }
 
   function consultar(event: FormEvent) {
     event.preventDefault()
@@ -192,6 +253,9 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
               <td>{etiqueta(row.estado)}</td>
               <td className="actions">
                 <button type="button" onClick={() => editar(row)}>Editar</button>
+                {!row.master && (
+                  <button type="button" className="ghost" onClick={() => abrirLigas(row)}>Asignación de ligas</button>
+                )}
               </td>
             </tr>
           ))}
@@ -245,6 +309,30 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
           <button type="submit">Guardar</button>
           {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
         </form>
+      )}
+      {asignacion && (
+        <div className="modal-fondo" onClick={() => { setAsignacion(null); setAsignacionId(null) }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="asignacion-titulo" onClick={(event) => event.stopPropagation()}>
+            <h2 id="asignacion-titulo">{asignacion.displayName} — {etiquetaRol(asignacion.role) || 'Sin rol'}</h2>
+            {!asignacion.role && <p className="down">Asigna un rol al usuario antes de darle ligas.</p>}
+            <form onSubmit={guardarLigas}>
+              {asignacion.leagues.map((liga) => (
+                <label key={liga.id} className="check">
+                  <input
+                    type="checkbox"
+                    checked={marcadas.has(liga.id)}
+                    disabled={!asignacion.role}
+                    onChange={(event) => alternarLiga(liga.id, event.target.checked)}
+                  />
+                  {liga.name}
+                </label>
+              ))}
+              {asignacion.leagues.length === 0 && <p>No hay ligas activas.</p>}
+              <button type="submit" disabled={guardandoLigas || !asignacion.role}>Guardar</button>
+              <button type="button" className="ghost" onClick={() => { setAsignacion(null); setAsignacionId(null) }}>Cerrar</button>
+            </form>
+          </div>
+        </div>
       )}
     </section>
   )
