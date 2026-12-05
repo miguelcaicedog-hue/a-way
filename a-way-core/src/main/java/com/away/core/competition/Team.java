@@ -53,6 +53,9 @@ public class Team {
     @Column(nullable = false, length = 20)
     private String estado;
 
+    @Column(nullable = false)
+    private boolean eliminado = false;
+
     public UUID getId() {
         return id;
     }
@@ -147,5 +150,13 @@ public class Team {
 
     public void setEstado(String estado) {
         this.estado = estado;
+    }
+
+    public boolean isEliminado() {
+        return eliminado;
+    }
+
+    public void setEliminado(boolean eliminado) {
+        this.eliminado = eliminado;
     }
 }

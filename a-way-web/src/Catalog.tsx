@@ -53,6 +53,7 @@ type Team = {
   nombreRepresentante: string | null
   numeroTelefono: string | null
   estado: string
+  eliminado: boolean
   hasLogo: boolean
   totalJugadores: number
   categorias?: { id: string; nombre: string }[]
@@ -756,6 +757,21 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
     }
   }
 
+  async function marcarEliminado(row: Team, marcado: boolean) {
+    setError(null)
+    setRows((previo) => previo.map((item) => item.id === row.id ? { ...item, eliminado: marcado } : item))
+    try {
+      const actualizado = await api<Team>(`/api/teams/${row.id}/eliminado`, {
+        method: 'PATCH',
+        body: JSON.stringify({ eliminado: marcado }),
+      })
+      setRows((previo) => previo.map((item) => item.id === actualizado.id ? { ...item, eliminado: actualizado.eliminado } : item))
+    } catch (reason) {
+      setRows((previo) => previo.map((item) => item.id === row.id ? { ...item, eliminado: row.eliminado } : item))
+      setError(reason instanceof Error ? reason.message : 'No se pudo marcar el equipo')
+    }
+  }
+
   async function remove(row: Team) {
     setError(null)
     try {
@@ -801,6 +817,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
             <th>Teléfono</th>
             <th className="numero" title="Jugadores inscritos">JI</th>
             <th>Estado</th>
+            <th>Eliminado del campeonato</th>
             {writable && <th></th>}
           </tr>
         </thead>
@@ -826,6 +843,17 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
               </td>
               <td className="numero">{row.totalJugadores ?? 0}</td>
               <td>{etiquetaEstado(row.estado)}</td>
+              <td>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(row.eliminado)}
+                    disabled={!writable}
+                    aria-label={`Eliminado del campeonato: ${row.name}`}
+                    onChange={(event) => { void marcarEliminado(row, event.target.checked) }}
+                  />
+                </label>
+              </td>
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => edit(row)}>Editar</button>
@@ -835,7 +863,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
             </tr>
             )
           })}
-          {rows.length === 0 && <tr><td colSpan={writable ? 9 : 8}>No hay equipos.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={writable ? 10 : 9}>No hay equipos.</td></tr>}
         </tbody>
       </table>
       {writable && (

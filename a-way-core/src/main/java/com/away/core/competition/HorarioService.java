@@ -327,8 +327,14 @@ public class HorarioService {
     }
 
     private void validarHueco(Partido partido, UUID canchaId, int minutos, LocalDate dia, Contexto contexto) {
+        if (tieneEliminado(partido, contexto)) {
+            return;
+        }
         for (Partido otro : contexto.partidos) {
             if (otro.getId().equals(partido.getId()) || otro.getHora() == null || otro.getIdCancha() == null) {
+                continue;
+            }
+            if (tieneEliminado(otro, contexto)) {
                 continue;
             }
             if (!dia.equals(fechaEfectiva(otro, contexto))) {
@@ -342,6 +348,11 @@ public class HorarioService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Un equipo ya juega ese día con menos de 80 minutos de diferencia");
             }
         }
+    }
+
+    private boolean tieneEliminado(Partido partido, Contexto contexto) {
+        return contexto.eliminados.contains(partido.getIdEquipoLocal())
+                || contexto.eliminados.contains(partido.getIdEquipoVisita());
     }
 
     private boolean comparteEquipo(Partido partido, Partido otro) {
@@ -485,6 +496,11 @@ public class HorarioService {
 
     private Contexto contexto(Edition edition) {
         Contexto contexto = new Contexto();
+        for (Team equipo : teams.buscar(edition.getLeague().getId(), "", "", "")) {
+            if (equipo.isEliminado()) {
+                contexto.eliminados.add(equipo.getId());
+            }
+        }
         List<UUID> categorias = new ArrayList<>();
         for (Category categoria : categories.findByEdition_IdAndEstadoOrderByNameAsc(edition.getId(), "ACTIVO")) {
             contexto.categoriasEdicion.add(categoria.getId());
@@ -659,6 +675,7 @@ public class HorarioService {
         private final Map<UUID, Grupo> porGrupo = new HashMap<>();
         private final Map<UUID, Cruce> porCruce = new HashMap<>();
         private final Map<UUID, Team> porEquipo = new HashMap<>();
+        private final Set<UUID> eliminados = new HashSet<>();
     }
 
     private static final class Ritmo {

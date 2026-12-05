@@ -131,6 +131,11 @@ public class CompetitionController {
         return competition.updateTeam(id, request);
     }
 
+    @PatchMapping("/teams/{id}/eliminado")
+    public TeamView updateEliminado(@PathVariable UUID id, @Valid @RequestBody EliminadoRequest request) {
+        return competition.updateEliminado(id, request.getEliminado());
+    }
+
     @DeleteMapping("/teams/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteTeam(@PathVariable UUID id) {

@@ -536,11 +536,12 @@ class TeamView {
     private final String nombreRepresentante;
     private final String numeroTelefono;
     private final String estado;
+    private final boolean eliminado;
     private final boolean hasLogo;
     private final long totalJugadores;
     private final List<CategoriaResumen> categorias;
 
-    TeamView(UUID id, UUID leagueId, String leagueName, String name, String nombreRepresentante, String numeroTelefono, String estado, boolean hasLogo, long totalJugadores, List<CategoriaResumen> categorias) {
+    TeamView(UUID id, UUID leagueId, String leagueName, String name, String nombreRepresentante, String numeroTelefono, String estado, boolean eliminado, boolean hasLogo, long totalJugadores, List<CategoriaResumen> categorias) {
         this.id = id;
         this.leagueId = leagueId;
         this.leagueName = leagueName;
@@ -548,6 +549,7 @@ class TeamView {
         this.nombreRepresentante = nombreRepresentante;
         this.numeroTelefono = numeroTelefono;
         this.estado = estado;
+        this.eliminado = eliminado;
         this.hasLogo = hasLogo;
         this.totalJugadores = totalJugadores;
         this.categorias = categorias;
@@ -579,6 +581,10 @@ class TeamView {
 
     public String getEstado() {
         return estado;
+    }
+
+    public boolean isEliminado() {
+        return eliminado;
     }
 
     public boolean isHasLogo() {
@@ -758,6 +764,19 @@ class PlayerRequest {
 
     public void setClearPhoto(boolean clearPhoto) {
         this.clearPhoto = clearPhoto;
+    }
+}
+
+class EliminadoRequest {
+    @NotNull
+    private Boolean eliminado;
+
+    public Boolean getEliminado() {
+        return eliminado;
+    }
+
+    public void setEliminado(Boolean eliminado) {
+        this.eliminado = eliminado;
     }
 }
 

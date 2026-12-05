@@ -292,6 +292,14 @@ public class CompetitionService {
         return teamView(team);
     }
 
+    public TeamView updateEliminado(UUID id, boolean eliminado) {
+        Team team = team(id);
+        assertWrite(team.getLeague().getId());
+        team.setEliminado(eliminado);
+        auditarEquipo(team, false);
+        return teamView(team);
+    }
+
     public void deleteTeam(UUID id) {
         Team team = team(id);
         assertWrite(team.getLeague().getId());
@@ -809,7 +817,7 @@ public class CompetitionService {
     private TeamView teamView(Team team, long totalJugadores, List<CategoriaResumen> categorias) {
         byte[] logo = team.getLogo();
         return new TeamView(team.getId(), team.getLeague().getId(), team.getLeague().getName(), team.getName(),
-                team.getNombreRepresentante(), team.getNumeroTelefono(), team.getEstado(),
+                team.getNombreRepresentante(), team.getNumeroTelefono(), team.getEstado(), team.isEliminado(),
                 logo != null && logo.length > 0, totalJugadores, categorias);
     }
 
