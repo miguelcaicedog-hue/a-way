@@ -358,8 +358,8 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
   }
 
   const equipoAbierto = detalle?.equipos.find((equipo) => equipo.id === abierto)
-  const todosProcesados = Boolean(detalle?.equipos.length) && detalle.equipos.every((equipo) => equipo.resultado === 'OK')
-  const sinProcesar = Boolean(detalle) && detalle.equipos.every((equipo) => equipo.resultado !== 'OK')
+  const todosProcesados = detalle != null && detalle.equipos.length > 0 && detalle.equipos.every((equipo) => equipo.resultado === 'OK')
+  const sinProcesar = detalle != null && detalle.equipos.every((equipo) => equipo.resultado !== 'OK')
 
   async function eliminarArchivo() {
     if (!detalle || !sinProcesar || !leagueId || !editionId) {
