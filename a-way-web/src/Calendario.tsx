@@ -216,7 +216,7 @@ export function CalendarioScreen({ profile, editionId }: { profile: Profile; edi
                   className="ghost"
                   onClick={() => ejecutar(conGrupo(`/api/calendario?categoryId=${categoryId}`), 'DELETE')}
                 >
-                  Eliminar calendario
+                  Inactivar calendario
                 </button>
               )}
             </div>

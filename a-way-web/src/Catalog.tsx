@@ -212,7 +212,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
       await load()
       onScopeChange()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar')
     }
   }
 
@@ -265,7 +265,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => edit(row)}>Editar</button>
-                  {profile.master && <button type="button" className="ghost" onClick={() => remove(row)}>Eliminar</button>}
+                  {profile.master && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -378,7 +378,7 @@ export function EditionScreen({ profile, leagueId, onScopeChange }: { profile: P
       setRows(await api<Edition[]>(`/api/editions?leagueId=${leagueId}`))
       onScopeChange()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar')
     }
   }
 
@@ -402,7 +402,7 @@ export function EditionScreen({ profile, leagueId, onScopeChange }: { profile: P
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => { setEditing(row); setName(row.name); setStartsOn(row.startsOn); setEndsOn(row.endsOn) }}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => remove(row)}>Eliminar</button>
+                  <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>
                 </td>
               )}
             </tr>
@@ -510,7 +510,7 @@ export function CategoryScreen({ profile, editionId }: { profile: Profile; editi
       await api(`/api/categories/${row.id}`, { method: 'DELETE' })
       await reload()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar')
     }
   }
 
@@ -553,7 +553,7 @@ export function CategoryScreen({ profile, editionId }: { profile: Profile; editi
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => { setEditing(row); setName(row.name); setMaxPlayers(String(row.maxPlayers)); setCantidadGrupos(String(row.cantidadGrupos)); setEquiposPorGrupo(row.equiposPorGrupo == null ? '' : String(row.equiposPorGrupo)); setCantidadFases(String(row.cantidadFases)); setValorPagoPartido(Number(row.valorPagoPartido ?? 0).toFixed(2)); setValorCobroEquipo(Number(row.valorCobroEquipo ?? 0).toFixed(2)); setValorPagoSinPito(Number(row.valorPagoSinPito ?? 0).toFixed(2)); setEstado(row.estado === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO') }}>Editar</button>
-                  {row.estado !== 'INACTIVO' && <button type="button" className="ghost" onClick={() => remove(row)}>Eliminar</button>}
+                  {row.estado !== 'INACTIVO' && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -762,7 +762,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
       await api(`/api/teams/${row.id}`, { method: 'DELETE' })
       await reload()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar')
     }
   }
 
@@ -829,7 +829,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => edit(row)}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => remove(row)}>Eliminar</button>
+                  <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>
                 </td>
               )}
             </tr>
@@ -1222,7 +1222,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
       }
       await reload(entry)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar')
     }
   }
 
@@ -1398,7 +1398,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
                 {writable && (
                   <td className="actions">
                     <button type="button" onClick={() => edit(row)}>Editar</button>
-                    {row.estado !== 'INACTIVO' && <button type="button" className="ghost" onClick={() => remove(row)}>Eliminar</button>}
+                    {row.estado !== 'INACTIVO' && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                   </td>
                 )}
               </tr>

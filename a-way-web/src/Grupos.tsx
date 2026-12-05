@@ -125,7 +125,7 @@ export function GruposScreen({ profile, editionId }: { profile: Profile; edition
     try {
       await publicar(api<Panel>(`/api/grupos/${id}`, { method: 'DELETE' }))
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar el grupo')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar el grupo')
     }
   }
 
@@ -227,7 +227,7 @@ export function GruposScreen({ profile, editionId }: { profile: Profile; edition
                 <header>
                   <h2>{grupo.nombre}</h2>
                   <span>{grupo.equipos.length}</span>
-                  {writable && <button type="button" className="ghost" onClick={() => eliminar(grupo.id)}>Eliminar</button>}
+                  {writable && <button type="button" className="ghost" onClick={() => eliminar(grupo.id)}>Inactivar</button>}
                 </header>
                 {excede && <p className="aviso-cupo">Supera el cupo de {panel.equiposPorGrupo} equipos.</p>}
                 {grupo.equipos.map((equipo) => (

@@ -169,7 +169,7 @@ export function ArbitrosScreen({ profile, leagueId }: { profile: Profile; league
       if (editing?.id === row.id) reset()
       await cargar(filtroCedula, filtroNombre, filtroEstado)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar el árbitro')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar el árbitro')
     }
   }
 
@@ -230,7 +230,7 @@ export function ArbitrosScreen({ profile, leagueId }: { profile: Profile; league
                 {writable && (
                   <td className="actions">
                     <button type="button" onClick={() => editar(row)}>Editar</button>
-                    <button type="button" className="ghost" onClick={() => eliminar(row)}>Eliminar</button>
+                    <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>
                   </td>
                 )}
               </tr>

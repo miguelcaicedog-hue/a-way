@@ -123,7 +123,7 @@ export function TarjetasCatalogoScreen({ profile, leagueId }: { profile: Profile
       if (editing?.id === row.id) reset()
       await cargar(filtroDescripcion, filtroEstado)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar la tarjeta')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar la tarjeta')
     }
   }
 
@@ -171,7 +171,7 @@ export function TarjetasCatalogoScreen({ profile, leagueId }: { profile: Profile
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => editar(row)}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => eliminar(row)}>Eliminar</button>
+                  <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>
                 </td>
               )}
             </tr>

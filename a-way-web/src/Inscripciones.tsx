@@ -365,7 +365,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
     if (!detalle || !sinProcesar || !leagueId || !editionId) {
       return
     }
-    if (!window.confirm('¿Eliminar el archivo cargado?')) {
+    if (!window.confirm('¿Inactivar el archivo cargado?')) {
       return
     }
     setError(null)
@@ -383,7 +383,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
         setDetalle(null)
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar el archivo')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar el archivo')
     }
   }
 
@@ -478,7 +478,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
               </button>
               {sinProcesar && (
                 <button type="button" className="ghost" onClick={eliminarArchivo} disabled={procesando || comprobando}>
-                  Eliminar archivo
+                  Inactivar archivo
                 </button>
               )}
             </div>

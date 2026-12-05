@@ -88,7 +88,7 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
       if (editing?.id === row.id) reset()
       await cargar(filtroDescripcion, filtroEstado)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar la cancha')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar la cancha')
     }
   }
 
@@ -128,7 +128,7 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => { setEditing(row); setDescripcion(row.descripcion); setEstado(row.estado) }}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => eliminar(row)}>Eliminar</button>
+                  <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>
                 </td>
               )}
             </tr>

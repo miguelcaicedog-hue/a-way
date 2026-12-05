@@ -416,7 +416,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
     if (!detalle || !sinProcesar || !leagueId || !editionId) {
       return
     }
-    if (!window.confirm('¿Eliminar el archivo cargado?')) {
+    if (!window.confirm('¿Inactivar el archivo cargado?')) {
       return
     }
     setError(null)
@@ -434,7 +434,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
         setDetalle(null)
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar el archivo')
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar el archivo')
     }
   }
 
@@ -564,7 +564,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
               </button>
               {sinProcesar && (
                 <button type="button" className="ghost" onClick={eliminarArchivo} disabled={procesando || comprobando}>
-                  Eliminar archivo
+                  Inactivar archivo
                 </button>
               )}
             </div>

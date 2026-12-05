@@ -173,7 +173,7 @@ export function FasesScreen({ profile, editionId }: { profile: Profile; editionI
             <div className="actions">
               <button type="button" onClick={() => ejecutar('/api/fases/generar', 'POST', { categoryId })}>Crear fases</button>
               {hayFases && (
-                <button type="button" className="ghost" onClick={() => ejecutar(`/api/fases?categoryId=${categoryId}`, 'DELETE')}>Eliminar fases</button>
+                <button type="button" className="ghost" onClick={() => ejecutar(`/api/fases?categoryId=${categoryId}`, 'DELETE')}>Inactivar fases</button>
               )}
             </div>
           )}
