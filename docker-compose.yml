@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: away
       POSTGRES_USER: away
-      POSTGRES_PASSWORD: away
+      POSTGRES_PASSWORD: "C@!c3%.$$a"
     volumes:
       - away-pg:/var/lib/postgresql/data
     healthcheck:
@@ -18,10 +18,12 @@ services:
   a-way-core:
     build: ./a-way-core
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/away
-      SPRING_DATASOURCE_USERNAME: away
-      SPRING_DATASOURCE_PASSWORD: away
+      APP_CIFRADO_LLAVE: ${APP_CIFRADO_LLAVE}
+      APP_SECRETOS_DIR: /away-data
+      APP_DATASOURCE_HOST: postgres
       APP_CORS_ALLOWED_ORIGINS: https://away,https://localhost,http://away,http://localhost
+    volumes:
+      - away-volumns:/away-data
     depends_on:
       postgres:
         condition: service_healthy

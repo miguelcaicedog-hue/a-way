@@ -17,15 +17,9 @@ La pantalla del front muestra el mismo estado de la API y de la base.
 
 ## Variables
 
-| Variable | Uso | Valor local |
-| --- | --- | --- |
-| `POSTGRES_DB` | Nombre de la base | `away` |
-| `POSTGRES_USER` | Usuario de PostgreSQL | `away` |
-| `POSTGRES_PASSWORD` | Clave de PostgreSQL | `away` |
-| `SPRING_DATASOURCE_URL` | JDBC de la API | `jdbc:postgresql://postgres:5432/away` |
-| `SPRING_DATASOURCE_USERNAME` | Usuario JDBC | `away` |
-| `SPRING_DATASOURCE_PASSWORD` | Clave JDBC | `away` |
-| `APP_CORS_ALLOWED_ORIGINS` | Origen permitido para `/api` | `http://localhost` |
-| `VITE_API_BASE_URL` | Prefijo de la API en el front | vacío: las llamadas van a `/api` |
+La conexión a la base no se escribe en este archivo. La API la lee del entorno o de `bd.properties`. `APP_CIFRADO_LLAVE` también llega solo por el entorno.
 
-Estas claves son solo para el entorno local. No uses estos valores en un servidor expuesto.
+| Variable | Uso |
+| --- | --- |
+| `APP_CORS_ALLOWED_ORIGINS` | Origen permitido para `/api` |
+| `VITE_API_BASE_URL` | Prefijo de la API en el front. Vacío: las llamadas van a `/api` |

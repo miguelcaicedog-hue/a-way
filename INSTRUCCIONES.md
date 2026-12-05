@@ -17,6 +17,31 @@ El nombre `away` apunta a esta máquina en `C:\Windows\System32\drivers\etc\host
 
 La API debe responder `UP`. La base se crea sola la primera vez y conserva los datos en el volumen `away-pg`. Para copiarla o restaurarla, sigue [BACKUP.md](BACKUP.md).
 
+La conexión de la API sale de `C:\Users\Usuario\a_way\VOLUMNS` (`masterkey` y `bd.properties`). En Docker esa carpeta es el volumen `a-way_away-volumns`, montado en `a-way-core` como `/away-data`. Antes de levantar la API tiene que existir la variable de entorno `APP_CIFRADO_LLAVE`. Su valor no se guarda en el repositorio ni en esa carpeta. Tiene que ser la misma llave con la que se cifraron esos archivos. Otra llave no los abre.
+
+En PowerShell, para la ventana donde vas a arrancar la API:
+
+```powershell
+$env:APP_CIFRADO_LLAVE = '<tu-llave>'
+```
+
+Eso dura solo mientras esa ventana siga abierta. Para dejarla en tu usuario de Windows y que la vean las ventanas nuevas:
+
+```powershell
+[System.Environment]::SetEnvironmentVariable('APP_CIFRADO_LLAVE', '<tu-llave>', 'User')
+```
+
+Cierra y vuelve a abrir PowerShell después de ese comando.
+
+Docker no trae el valor dentro de `docker-compose.yml`. Lo copia de la variable de esa ventana. Defínela antes de levantar el contenedor:
+
+```powershell
+$env:APP_CIFRADO_LLAVE = '<tu-llave>'
+docker compose up -d a-way-core
+```
+
+La API que ya está corriendo la tiene cargada. Hay que volver a definirla al abrir otra terminal o al reiniciar el contenedor.
+
 Hay dos formas de abrir la pantalla. Las dos usan el puerto 443, así que solo una puede estar activa. El certificado y la llave están en `C:\Users\Usuario\a_way\VOLUMNS\certs`. Docker lee esa carpeta por el volumen `a-way_away-volumns`, montado en el contenedor web como `/away-data`. El puerto 80 redirige a HTTPS.
 
 ## Levantar con Docker

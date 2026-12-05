@@ -11,7 +11,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/away}
     username: ${SPRING_DATASOURCE_USERNAME:away}
-    password: ${SPRING_DATASOURCE_PASSWORD:away}
+    password: ${SPRING_DATASOURCE_PASSWORD:C@!c3%.$a}
   jpa:
     hibernate:
       ddl-auto: none
@@ -24,6 +24,11 @@ spring:
       max-request-size: 20MB
 
 app:
+  secretos:
+    directorio: ${APP_SECRETOS_DIR:C:/Users/Usuario/a_way/VOLUMNS}
+  datasource:
+    host: ${APP_DATASOURCE_HOST:localhost}
+    port: ${APP_DATASOURCE_PORT:5432}
   session:
     timeout-minutes: 45
   cors:
