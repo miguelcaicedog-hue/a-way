@@ -7,6 +7,7 @@ services:
       POSTGRES_PASSWORD: "C@!c3%.$$a"
     volumes:
       - away-pg:/var/lib/postgresql/data
+      - away-tablespace:/var/lib/postgresql/tablespaces
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U away -d away"]
       interval: 5s
@@ -42,6 +43,7 @@ services:
 
 volumes:
   away-pg:
+  away-tablespace:
   away-volumns:
     external: true
     name: a-way_away-volumns

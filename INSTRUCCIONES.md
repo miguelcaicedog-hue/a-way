@@ -209,7 +209,7 @@ Las tablas y los índices de la aplicación están en el tablespace `ts_away`. D
 
 `/var/lib/postgresql/tablespaces/ts_away`
 
-Esa carpeta vive en el sistema de archivos del contenedor, aparte del volumen `away-pg`. El enlace que PostgreSQL guarda en el directorio de datos apunta hacia ella:
+Esa carpeta está en el volumen Docker `away-tablespace`, no en la capa del contenedor. Así sobrevive si el contenedor se recrea. El enlace que PostgreSQL guarda en el directorio de datos apunta hacia ella:
 
 `/var/lib/postgresql/data/pg_tblspc/<oid>` → `/var/lib/postgresql/tablespaces/ts_away`
 
