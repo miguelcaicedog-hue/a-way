@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -162,6 +163,51 @@ interface PartidoRepository extends JpaRepository<Partido, UUID> {
     List<Partido> findByIdJornadaAndEstadoOrderByOrdenAsc(UUID idJornada, String estado);
 
     List<Partido> findByIdCategoriaInAndEstado(Collection<UUID> categorias, String estado);
+
+    @Query("select p from Partido p, Jornada j, Category c "
+            + "where p.idJornada = j.id and p.idCategoria = c.id "
+            + "and c.edition.id = :editionId "
+            + "and c.estado = 'ACTIVO' and p.estado = 'ACTIVO' and j.estado = 'ACTIVO'")
+    List<Partido> buscarParaResultados(@Param("editionId") UUID editionId);
+
+    @Query("select p from Partido p, Jornada j, Category c "
+            + "where p.idJornada = j.id and p.idCategoria = c.id "
+            + "and c.edition.id = :editionId and p.idCategoria = :categoryId "
+            + "and c.estado = 'ACTIVO' and p.estado = 'ACTIVO' and j.estado = 'ACTIVO'")
+    List<Partido> buscarParaResultadosPorCategoria(@Param("editionId") UUID editionId,
+                                                   @Param("categoryId") UUID categoryId);
+
+    @Query("select p from Partido p, Jornada j, Category c "
+            + "where p.idJornada = j.id and p.idCategoria = c.id "
+            + "and c.edition.id = :editionId "
+            + "and c.estado = 'ACTIVO' and p.estado = 'ACTIVO' and j.estado = 'ACTIVO' "
+            + "and (p.fecha = :fecha or (p.fecha is null and j.fecha = :fecha))")
+    List<Partido> buscarParaResultadosPorFecha(@Param("editionId") UUID editionId,
+                                               @Param("fecha") LocalDate fecha);
+
+    @Query("select p from Partido p, Jornada j, Category c "
+            + "where p.idJornada = j.id and p.idCategoria = c.id "
+            + "and c.edition.id = :editionId and p.idCategoria = :categoryId "
+            + "and c.estado = 'ACTIVO' and p.estado = 'ACTIVO' and j.estado = 'ACTIVO' "
+            + "and (p.fecha = :fecha or (p.fecha is null and j.fecha = :fecha))")
+    List<Partido> buscarParaResultadosPorCategoriaYFecha(@Param("editionId") UUID editionId,
+                                                         @Param("categoryId") UUID categoryId,
+                                                         @Param("fecha") LocalDate fecha);
+
+    @Query("select distinct coalesce(p.fecha, j.fecha) from Partido p, Jornada j, Category c "
+            + "where p.idJornada = j.id and p.idCategoria = c.id "
+            + "and c.edition.id = :editionId "
+            + "and c.estado = 'ACTIVO' and p.estado = 'ACTIVO' and j.estado = 'ACTIVO' "
+            + "and coalesce(p.fecha, j.fecha) is not null")
+    List<LocalDate> fechasParaResultados(@Param("editionId") UUID editionId);
+
+    @Query("select distinct coalesce(p.fecha, j.fecha) from Partido p, Jornada j, Category c "
+            + "where p.idJornada = j.id and p.idCategoria = c.id "
+            + "and c.edition.id = :editionId and p.idCategoria = :categoryId "
+            + "and c.estado = 'ACTIVO' and p.estado = 'ACTIVO' and j.estado = 'ACTIVO' "
+            + "and coalesce(p.fecha, j.fecha) is not null")
+    List<LocalDate> fechasParaResultadosPorCategoria(@Param("editionId") UUID editionId,
+                                                     @Param("categoryId") UUID categoryId);
 }
 
 interface ArbitroRepository extends JpaRepository<Arbitro, UUID> {

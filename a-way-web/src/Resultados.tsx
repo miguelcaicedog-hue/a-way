@@ -176,6 +176,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState('')
   const [fecha, setFecha] = useState<string | null>(null)
+  const [fechaLista, setFechaLista] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [goles, setGoles] = useState<Record<string, { local: string; visita: string }>>({})
   const [error, setError] = useState<string | null>(null)
@@ -321,6 +322,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
   useEffect(() => {
     setCategoryId('')
     setFecha(null)
+    setFechaLista(false)
     setPanel(null)
   }, [editionId])
 
@@ -337,12 +339,15 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
   useEffect(() => {
     if (!editionId) return
     if (categoryId && !categories.some((item) => item.id === categoryId)) return
+    setFechaLista(false)
     let activo = true
     const params = new URLSearchParams({ editionId })
     if (categoryId) params.set('categoryId', categoryId)
     api<{ fecha: string | null }>(`/api/resultados/fecha-cercana?${params.toString()}`)
       .then((respuesta) => {
-        if (activo) setFecha(respuesta.fecha)
+        if (!activo) return
+        setFecha(respuesta.fecha)
+        setFechaLista(true)
       })
       .catch((caught: Error) => {
         if (activo) setError(caught.message)
@@ -353,11 +358,12 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
   }, [editionId, categoryId, categories])
 
   useEffect(() => {
-    if (!editionId || !fecha) {
-      setPanel(null)
+    if (!editionId || !fechaLista) {
+      if (!fechaLista) setPanel(null)
       return
     }
-    const params = new URLSearchParams({ editionId, fecha })
+    const params = new URLSearchParams({ editionId })
+    if (fecha) params.set('fecha', fecha)
     if (categoryId) params.set('categoryId', categoryId)
     let activo = true
     api<Panel>(`/api/resultados?${params.toString()}`)
@@ -380,7 +386,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
     return () => {
       activo = false
     }
-  }, [editionId, categoryId, fecha, revisionCobro, revisionCierre, revisionDetalle])
+  }, [editionId, categoryId, fecha, fechaLista, revisionCobro, revisionCierre, revisionDetalle])
 
   function puedeEditar(partido: Partido) {
     if (!partido.equiposDefinidos || partido.cerrada) return false

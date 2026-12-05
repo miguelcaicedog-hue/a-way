@@ -76,11 +76,11 @@ public class ResultadoService {
     public ResultadoViews.ResultadoFechaView fechaCercana(UUID editionId, UUID categoryId) {
         Edition edition = edition(editionId);
         assertRead(edition.getLeague().getId());
-        Contexto contexto = contexto(edition, categoryId);
+        validarCategoria(edition, categoryId);
         LocalDate hoy = LocalDate.now();
         LocalDate mejor = null;
         long distancia = Long.MAX_VALUE;
-        for (LocalDate dia : fechas(contexto)) {
+        for (LocalDate dia : fechasDe(edition.getId(), categoryId)) {
             long actual = Math.abs(ChronoUnit.DAYS.between(hoy, dia));
             if (mejor == null || actual < distancia || (actual == distancia && dia.isAfter(mejor))) {
                 mejor = dia;
@@ -104,22 +104,15 @@ public class ResultadoService {
     public ResultadoViews.ResultadoPanelView listar(UUID editionId, UUID categoryId, LocalDate fecha) {
         Edition edition = edition(editionId);
         assertRead(edition.getLeague().getId());
-        Contexto contexto = contexto(edition, categoryId);
+        validarCategoria(edition, categoryId);
+        List<Partido> delDia = partidosDe(edition.getId(), categoryId, fecha);
+        Contexto contexto = contextoDe(edition, delDia);
         List<ResultadoViews.ResultadoPartidoView> filas = new ArrayList<>();
-        if (fecha != null) {
-            List<Partido> delDia = new ArrayList<>();
-            for (Partido partido : contexto.partidos) {
-                LocalDate dia = fechaEfectiva(partido, contexto);
-                if (fecha.equals(dia)) {
-                    delDia.add(partido);
-                }
-            }
-            cargarCobros(delDia, contexto);
-            marcarGolesJugador(delDia, contexto);
-            marcarArbitros(delDia, contexto);
-            for (Partido partido : delDia) {
-                filas.add(vista(partido, contexto));
-            }
+        cargarCobros(delDia, contexto);
+        marcarGolesJugador(delDia, contexto);
+        marcarArbitros(delDia, contexto);
+        for (Partido partido : delDia) {
+            filas.add(vista(partido, contexto));
         }
         filas.sort(Comparator.comparing((ResultadoViews.ResultadoPartidoView fila) -> fila.getHora() == null ? "" : fila.getHora())
                 .thenComparing(ResultadoViews.ResultadoPartidoView::getCategoryName)
@@ -164,9 +157,9 @@ public class ResultadoService {
     private LocalDate vecina(UUID editionId, UUID categoryId, LocalDate desde, boolean siguiente) {
         Edition edition = edition(editionId);
         assertRead(edition.getLeague().getId());
-        Contexto contexto = contexto(edition, categoryId);
+        validarCategoria(edition, categoryId);
         LocalDate elegida = null;
-        for (LocalDate dia : fechas(contexto)) {
+        for (LocalDate dia : fechasDe(edition.getId(), categoryId)) {
             if (desde != null && (siguiente ? !dia.isAfter(desde) : !dia.isBefore(desde))) {
                 continue;
             }
@@ -179,6 +172,59 @@ public class ResultadoService {
                     siguiente ? "No hay otra fecha de partidos" : "No hay una fecha anterior de partidos");
         }
         return elegida;
+    }
+
+    private List<LocalDate> fechasDe(UUID editionId, UUID categoryId) {
+        if (categoryId == null) {
+            return partidos.fechasParaResultados(editionId);
+        }
+        return partidos.fechasParaResultadosPorCategoria(editionId, categoryId);
+    }
+
+    private List<Partido> partidosDe(UUID editionId, UUID categoryId, LocalDate fecha) {
+        if (categoryId == null && fecha == null) {
+            return partidos.buscarParaResultados(editionId);
+        }
+        if (categoryId == null) {
+            return partidos.buscarParaResultadosPorFecha(editionId, fecha);
+        }
+        if (fecha == null) {
+            return partidos.buscarParaResultadosPorCategoria(editionId, categoryId);
+        }
+        return partidos.buscarParaResultadosPorCategoriaYFecha(editionId, categoryId, fecha);
+    }
+
+    private void validarCategoria(Edition edition, UUID categoryId) {
+        if (categoryId == null) {
+            return;
+        }
+        Category categoria = categories.findById(categoryId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La categoría no existe"));
+        if (!edition.getId().equals(categoria.getEdition().getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La categoría no pertenece a esta edición");
+        }
+    }
+
+    private Contexto contextoDe(Edition edition, List<Partido> delDia) {
+        Contexto contexto = new Contexto();
+        contexto.partidos.addAll(delDia);
+        Set<UUID> categorias = new HashSet<>();
+        Set<UUID> jornadaIds = new HashSet<>();
+        for (Partido partido : delDia) {
+            categorias.add(partido.getIdCategoria());
+            jornadaIds.add(partido.getIdJornada());
+        }
+        for (Category categoria : categories.findAllById(categorias)) {
+            contexto.porCategoria.put(categoria.getId(), categoria);
+            contexto.categoriasEdicion.add(categoria.getId());
+        }
+        for (Jornada jornada : jornadas.findAllById(jornadaIds)) {
+            contexto.porJornada.put(jornada.getId(), jornada);
+        }
+        for (Cancha cancha : canchas.buscar(edition.getLeague().getId(), "", "")) {
+            contexto.porCancha.put(cancha.getId(), cancha.getDescripcion());
+        }
+        return contexto;
     }
 
     private Set<LocalDate> fechas(Contexto contexto) {
