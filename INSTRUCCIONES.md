@@ -8,7 +8,7 @@ La aplicación son tres contenedores:
 | --- | --- | --- |
 | `postgres` | Base de datos PostgreSQL 16 | `localhost:5432` |
 | `a-way-core` | API Java | http://localhost:8080/api/health |
-| `a-way-web` | Pantalla web | http://localhost |
+| `a-way-web` | Pantalla web | http://away |
 
 ## 1. Actualizar las imágenes
 
@@ -43,10 +43,31 @@ docker compose ps
 
 ## 3. Abrir la aplicación
 
-- Pantalla: http://localhost
+- Pantalla: http://away
 - Estado de la API: http://localhost:8080/api/health
 
 La API debe responder `UP`. La base se crea sola la primera vez y conserva los datos en el volumen `away-pg`.
+
+La pantalla sale siempre por el puerto 80, en http://away. Ese nombre apunta a esta máquina en el archivo `C:\Windows\System32\drivers\etc\hosts`:
+
+```
+127.0.0.1 away
+::1 away
+```
+
+La API escucha en el 8080 y la base en el 5432. Esos puertos están fijos en `docker-compose.yml`. La API también lo declara en `a-way-core/src/main/resources/application.yml` (`server.port: 8080`). Nginx, dentro del contenedor web, reenvía `/api/` a `a-way-core:8080`, así que el navegador habla solo con el puerto 80. El nombre `away` está en `server_name` de `a-way-web/nginx.conf` y en el CORS de la API.
+
+Vite usa el mismo puerto. En `a-way-web/vite.config.ts` el servidor de desarrollo está fijo en el 80 (`port: 80` y `strictPort: true`) y reenvía `/api` a `http://localhost:8080`.
+
+El puerto 80 solo lo puede ocupar un proceso. Con los contenedores arriba, ábrela en http://away. Para arrancar el front con Vite, detén antes el contenedor web:
+
+```powershell
+docker compose stop a-way-web
+cd a-way-web
+npm run dev
+```
+
+La API tiene que seguir en el 8080 para que Vite tenga a quién enviarle `/api`. En Windows el puerto 80 a veces pide PowerShell como administrador.
 
 Para copiar la base y volver a cargarla, sigue [BACKUP.md](BACKUP.md).
 

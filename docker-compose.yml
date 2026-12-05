@@ -21,7 +21,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/away
       SPRING_DATASOURCE_USERNAME: away
       SPRING_DATASOURCE_PASSWORD: away
-      APP_CORS_ALLOWED_ORIGINS: http://localhost
+      APP_CORS_ALLOWED_ORIGINS: http://away,http://localhost
     depends_on:
       postgres:
         condition: service_healthy
