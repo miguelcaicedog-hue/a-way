@@ -38,15 +38,18 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final AppUserRepository users;
     private final UsuarioService usuarios;
+    private final MenuRolService menuRoles;
     private final int sessionTimeoutMinutes;
 
     public AuthController(AuthenticationManager authenticationManager,
                           AppUserRepository users,
                           UsuarioService usuarios,
+                          MenuRolService menuRoles,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
         this.authenticationManager = authenticationManager;
         this.users = users;
         this.usuarios = usuarios;
+        this.menuRoles = menuRoles;
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
     }
 
@@ -123,7 +126,8 @@ public class AuthController {
                         membership.getRole()))
                 .collect(Collectors.toList());
         return new UserProfile(user.getUsername(), user.getDisplayName(), user.isMaster(),
-                user.getFoto() != null && user.getFoto().length > 0, sessionTimeoutMinutes, memberships);
+                user.getFoto() != null && user.getFoto().length > 0, sessionTimeoutMinutes, memberships,
+                menuRoles.opcionesDe(user));
     }
 
     public static class FotoRequest {
@@ -177,15 +181,17 @@ public class AuthController {
         private final boolean hasFoto;
         private final int sessionTimeoutMinutes;
         private final List<MembershipView> memberships;
+        private final List<String> opciones;
 
         public UserProfile(String username, String displayName, boolean master, boolean hasFoto,
-                           int sessionTimeoutMinutes, List<MembershipView> memberships) {
+                           int sessionTimeoutMinutes, List<MembershipView> memberships, List<String> opciones) {
             this.username = username;
             this.displayName = displayName;
             this.master = master;
             this.hasFoto = hasFoto;
             this.sessionTimeoutMinutes = sessionTimeoutMinutes;
             this.memberships = memberships;
+            this.opciones = opciones;
         }
 
         public String getUsername() {
@@ -210,6 +216,10 @@ public class AuthController {
 
         public List<MembershipView> getMemberships() {
             return memberships;
+        }
+
+        public List<String> getOpciones() {
+            return opciones;
         }
     }
 

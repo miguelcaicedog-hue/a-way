@@ -1,0 +1,140 @@
+﻿export function IconoMenu({ nombre }: { nombre: string }) {
+  const trazo = {
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  }
+  let dibujo
+  switch (nombre) {
+    case 'Inicio':
+      dibujo = <path {...trazo} d="M4 10.5 12 4l8 6.5V20H15v-6H9v6H4z" />
+      break
+    case 'Competencia':
+      dibujo = <path {...trazo} d="M8 4h8v3a4 4 0 0 1-8 0zm4 7v3m-4 6h8M7 20h10" />
+      break
+    case 'Ligas':
+      dibujo = <path {...trazo} d="M12 3 5 6v6c0 4.5 3 7 7 8 4-1 7-3.5 7-8V6z" />
+      break
+    case 'Ediciones':
+      dibujo = <><rect {...trazo} x="4" y="5" width="16" height="15" rx="2" /><path {...trazo} d="M8 3v4M16 3v4M4 10h16" /></>
+      break
+    case 'Categorías':
+      dibujo = <path {...trazo} d="M4 8h10l6 4-6 4H4z" />
+      break
+    case 'Inscripción':
+    case 'Inscripción equipo':
+      dibujo = <><path {...trazo} d="M8 3h6l4 4v14H8z" /><path {...trazo} d="M14 3v4h4M10 13h6M10 17h4" /></>
+      break
+    case 'Inscripción refuerzo':
+      dibujo = <><circle {...trazo} cx="10" cy="8" r="3" /><path {...trazo} d="M4 19c1-3 3.2-4.5 6-4.5M17 11v6M14 14h6" /></>
+      break
+    case 'Club':
+    case 'Jugadores':
+      dibujo = <><circle {...trazo} cx="12" cy="8" r="3" /><path {...trazo} d="M5 19c1.2-3 3.6-4.5 7-4.5s5.8 1.5 7 4.5" /></>
+      break
+    case 'Equipos':
+      dibujo = <path {...trazo} d="M12 3 5 6v6c0 4.5 3 7 7 8 4-1 7-3.5 7-8V6z" />
+      break
+    case 'Fixture':
+    case 'Grupos':
+      dibujo = <><rect {...trazo} x="4" y="4" width="7" height="7" rx="1" /><rect {...trazo} x="13" y="4" width="7" height="7" rx="1" /><rect {...trazo} x="4" y="13" width="7" height="7" rx="1" /><rect {...trazo} x="13" y="13" width="7" height="7" rx="1" /></>
+      break
+    case 'Fases':
+      dibujo = <path {...trazo} d="M7 5h4v4H7zM7 15h4v4H7zM13 10h4v4h-4zM11 7h2M11 17h2M13 12H11" />
+      break
+    case 'Clasificación':
+      dibujo = <path {...trazo} d="M5 5h5v4H5zM14 5h5v4h-5zM5 15h5v4H5zM14 15h5v4h-5zM10 7h4M10 17h4M12 7v10" />
+      break
+    case 'Calendario':
+      dibujo = <><rect {...trazo} x="4" y="5" width="16" height="15" rx="2" /><path {...trazo} d="M8 3v4M16 3v4M4 10h16M8 14h2M12 14h2M16 14h0M8 17h2" /></>
+      break
+    case 'Horarios':
+      dibujo = <><circle {...trazo} cx="12" cy="12" r="8" /><path {...trazo} d="M12 8v5l3 2" /></>
+      break
+    case 'Jornada':
+      dibujo = <path {...trazo} d="M6 4v16M6 5h9l-2 3 2 3H6" />
+      break
+    case 'Resultados':
+      dibujo = (
+        <text x="12" y="16" fill="currentColor" stroke="none" fontSize="10" fontWeight="700" textAnchor="middle">2-1</text>
+      )
+      break
+    case 'Goleadores':
+    case 'Desempate goleadores':
+      dibujo = (
+        <svg x="0" y="0" width="24" height="24" viewBox="0 0 100 100" aria-hidden="true">
+          <defs>
+            <clipPath id={`icono-balon-${nombre.replace(/\s/g, '-')}`}>
+              <circle cx="50" cy="50" r="46" />
+            </clipPath>
+          </defs>
+          <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="4" />
+          <g clipPath={`url(#icono-balon-${nombre.replace(/\s/g, '-')})`} fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round">
+            <polygon points="50,34 65.22,45.06 59.4,62.94 40.6,62.94 34.78,45.06" />
+            <polygon points="50,34 51.97,15.29 69.16,7.64 84.38,18.7 82.41,37.41 65.22,45.06" />
+            <polygon points="65.22,45.06 83.62,41.15 96.2,55.12 90.39,73.01 72,76.92 59.41,62.95" />
+            <polygon points="59.4,62.94 68.81,79.23 59.41,95.52 40.6,95.53 31.19,79.24 40.59,62.95" />
+            <polygon points="40.6,62.94 28.02,76.93 9.61,73.02 3.79,55.13 16.37,41.14 34.78,45.05" />
+            <polygon points="34.78,45.06 17.59,37.41 15.62,18.7 30.84,7.64 48.03,15.29 50,34" />
+          </g>
+        </svg>
+      )
+      break
+    case 'Tabla':
+      dibujo = <path {...trazo} d="M5 6h14M5 12h14M5 18h14M8 6v12" />
+      break
+    case 'Suspender jugador':
+      dibujo = <><circle {...trazo} cx="10" cy="8" r="3" /><path {...trazo} d="M4 19c1-3 3-4.5 6-4.5M16 13l4 4M20 13l-4 4" /></>
+      break
+    case 'Administración':
+      dibujo = <><circle {...trazo} cx="12" cy="12" r="3" /><path {...trazo} d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5" /></>
+      break
+    case 'Seguridad':
+      dibujo = <><rect {...trazo} x="6" y="11" width="12" height="9" rx="1.5" /><path {...trazo} d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></>
+      break
+    case 'Usuario':
+      dibujo = <><circle {...trazo} cx="12" cy="8" r="3" /><path {...trazo} d="M5 19c1.2-3 3.6-4.5 7-4.5s5.8 1.5 7 4.5" /></>
+      break
+    case 'Menú Roles':
+      dibujo = <><path {...trazo} d="M9 7h10M9 12h10M9 17h10" /><path {...trazo} d="m4 7 1.2 1.2L7.5 6M4 12l1.2 1.2L7.5 11M4 17l1.2 1.2L7.5 16" /></>
+      break
+    case 'Cambio de clave':
+      dibujo = <><circle {...trazo} cx="8" cy="15" r="3" /><path {...trazo} d="M10.5 15H20v2.5M17 15v2.5" /></>
+      break
+    case 'General':
+      dibujo = <path {...trazo} d="M4 8h10M18 8h2M4 16h2M10 16h10M14 6v4M8 14v4" />
+      break
+    case 'Canchas':
+      dibujo = <><rect {...trazo} x="3" y="6" width="18" height="12" rx="1" /><path {...trazo} d="M12 6v12M3 12h18" /></>
+      break
+    case 'Árbitros':
+      dibujo = <path {...trazo} d="M8 8a4 4 0 1 1 6 3.5V14H10v-2.5A4 4 0 0 1 8 8zM9 17h6M10 20h4" />
+      break
+    case 'Disciplina':
+    case 'Tarjetas':
+      dibujo = <rect {...trazo} x="7" y="3" width="10" height="18" rx="1.5" />
+      break
+    case 'Multas económicas':
+      dibujo = <><circle {...trazo} cx="12" cy="12" r="8" /><path {...trazo} d="M12 7v10M9.5 9.5c.6-1 1.4-1.5 2.5-1.5 1.4 0 2.5.8 2.5 2s-1 2-2.5 2-2.5.8-2.5 2 1.1 2 2.5 2c1.1 0 1.9-.5 2.5-1.5" /></>
+      break
+    case 'Suspensiones':
+      dibujo = <><circle {...trazo} cx="12" cy="12" r="8" /><path {...trazo} d="m7 7 10 10" /></>
+      break
+    case 'Criterio de desempate':
+    case 'Desempate equipos':
+      dibujo = <path {...trazo} d="M12 4v16M8 20h8M6 8h4l2-3 2 3h4M6 8l-2 5h6zM18 8l-2 5h6z" />
+      break
+    case 'Publicaciones':
+      dibujo = <><rect {...trazo} x="4" y="5" width="16" height="14" rx="2" /><circle {...trazo} cx="9" cy="10" r="1.5" /><path {...trazo} d="m4 16 5-4 3 3 2-2 6 5" /></>
+      break
+    default:
+      return null
+  }
+  return (
+    <svg className="menu-icono" viewBox="0 0 24 24" aria-hidden="true">
+      {dibujo}
+    </svg>
+  )
+}
