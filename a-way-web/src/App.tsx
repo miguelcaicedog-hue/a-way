@@ -45,6 +45,33 @@ type Profile = {
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
 
+function mensajeLogin(status: number, body: Record<string, unknown>): string {
+  const error = typeof body.error === 'string' ? body.error.trim() : ''
+  const genericoSpring = /^(Bad Request|Unauthorized|Forbidden|Not Found|Internal Server Error|Bad Gateway|Service Unavailable)$/i
+  if (error && !genericoSpring.test(error)) {
+    return error
+  }
+  if (status === 400) {
+    return 'Usuario y clave son obligatorios'
+  }
+  if (status === 401) {
+    return 'Usuario o clave incorrectos'
+  }
+  if (status === 403) {
+    return 'No tiene permiso para ingresar'
+  }
+  if (status === 404) {
+    return 'El servicio de ingreso no está disponible'
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return 'La API no está disponible'
+  }
+  if (status >= 500) {
+    return 'Error interno de la API'
+  }
+  return `No se pudo iniciar sesión (${status})`
+}
+
 const sections = [
   { id: 'inicio', label: 'Inicio', summary: 'Estado de la plataforma y la sesión activa.' },
   { id: 'ligas', label: 'Ligas', summary: 'Alta de ligas, vigencia y acceso. Solo el master crea ligas.' },
@@ -414,7 +441,8 @@ function App() {
         body: JSON.stringify({ username, password }),
       })
       if (!response.ok) {
-        setLoginError('En este momento no podemos atenderlo')
+        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+        setLoginError(mensajeLogin(response.status, body))
         return
       }
       setProfile((await response.json()) as Profile)
