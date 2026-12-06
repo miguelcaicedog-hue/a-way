@@ -21,7 +21,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -51,13 +50,20 @@ public class ReporteCobrosService {
     private final PartidoCobroDetalleRepository detalles;
     private final PartidoArbitroRepository asignaciones;
     private final ArbitroRepository arbitros;
+    private final PlayerRepository jugadores;
+    private final PartidoSancionRepository partidosSanciones;
+    private final PartidoSancionDetalleRepository sancionesDetalle;
+    private final SancionJugadorRepository sancionesJugador;
     private final AppUserRepository users;
 
     public ReporteCobrosService(EditionRepository editions, CategoryRepository categories, JornadaRepository jornadas,
                                 PartidoRepository partidos, TeamRepository teams, TarjetaRepository catalogo,
                                 TarjetaJugadorRepository tarjetasJugadores, PartidoCobroRepository cobros,
                                 PartidoCobroDetalleRepository detalles, PartidoArbitroRepository asignaciones,
-                                ArbitroRepository arbitros, AppUserRepository users) {
+                                ArbitroRepository arbitros, PlayerRepository jugadores,
+                                PartidoSancionRepository partidosSanciones,
+                                PartidoSancionDetalleRepository sancionesDetalle,
+                                SancionJugadorRepository sancionesJugador, AppUserRepository users) {
         this.editions = editions;
         this.categories = categories;
         this.jornadas = jornadas;
@@ -69,6 +75,10 @@ public class ReporteCobrosService {
         this.detalles = detalles;
         this.asignaciones = asignaciones;
         this.arbitros = arbitros;
+        this.jugadores = jugadores;
+        this.partidosSanciones = partidosSanciones;
+        this.sancionesDetalle = sancionesDetalle;
+        this.sancionesJugador = sancionesJugador;
         this.users = users;
     }
 
@@ -189,7 +199,7 @@ public class ReporteCobrosService {
                 .thenComparing(partido -> nombreCategoria.getOrDefault(partido.getIdCategoria(), ""))
                 .thenComparing(partido -> nombreJornada(porJornada.get(partido.getIdJornada())))
                 .thenComparingInt(Partido::getOrden));
-        Map<String, Montos> montos = montos(ligaId, delDia, eliminados);
+        Map<String, Montos> montos = montos(ligaId, delDia, eliminados, categorias, porJornada);
         Map<UUID, BigDecimal> cobroCategoria = new HashMap<>();
         for (Category categoria : elegidas) {
             cobroCategoria.put(categoria.getId(), monto(categoria.getValorCobroEquipo()));
@@ -217,7 +227,8 @@ public class ReporteCobrosService {
         return filas;
     }
 
-    private Map<String, Montos> montos(UUID ligaId, List<Partido> delDia, Set<UUID> eliminados) {
+    private Map<String, Montos> montos(UUID ligaId, List<Partido> delDia, Set<UUID> eliminados,
+                                      List<UUID> categorias, Map<UUID, Jornada> porJornada) {
         Map<String, Montos> porEquipo = new HashMap<>();
         if (delDia.isEmpty()) {
             return porEquipo;
@@ -226,31 +237,60 @@ public class ReporteCobrosService {
         for (Partido partido : delDia) {
             ids.add(partido.getId());
         }
-        Set<UUID> tarjetas = new HashSet<>();
-        List<PartidoCobroDetalle> lineas = detalles.activosDePartidos(ids);
-        for (PartidoCobroDetalle detalle : lineas) {
+        Map<UUID, Partido> porPartido = new HashMap<>();
+        for (Partido partido : partidos.findByIdCategoriaInAndEstado(categorias, "ACTIVO")) {
+            porPartido.put(partido.getId(), partido);
+        }
+        Map<String, UUID> equipoDeJugador = equipoDeJugador(categorias);
+        Map<String, UUID> cobroDeEste = new HashMap<>();
+        for (PartidoCobro cobro : cobros.activosDePartidos(ids)) {
+            cobroDeEste.put(llave(cobro.getIdPartido(), cobro.getIdEquipo()), cobro.getId());
+        }
+        Map<UUID, Set<UUID>> cobrosDeTarjeta = new HashMap<>();
+        Map<UUID, Set<UUID>> cobrosDeSancion = new HashMap<>();
+        for (PartidoCobroDetalle detalle : detalles.cargosActivos()) {
             if ("TARJETA".equals(detalle.getTipo()) && detalle.getIdTarjetaJugador() != null) {
-                tarjetas.add(detalle.getIdTarjetaJugador());
+                cobrosDeTarjeta.computeIfAbsent(detalle.getIdTarjetaJugador(), clave -> new HashSet<>())
+                        .add(detalle.getIdPartidoCobro());
+            } else if ("SANCION".equals(detalle.getTipo()) && detalle.getIdPartidoSancionDetalle() != null) {
+                cobrosDeSancion.computeIfAbsent(detalle.getIdPartidoSancionDetalle(), clave -> new HashSet<>())
+                        .add(detalle.getIdPartidoCobro());
             }
         }
-        Map<UUID, TarjetaJugador> porTarjeta = new HashMap<>();
-        if (!tarjetas.isEmpty()) {
-            for (TarjetaJugador tarjeta : tarjetasJugadores.findAllById(tarjetas)) {
-                porTarjeta.put(tarjeta.getId(), tarjeta);
+        Map<UUID, List<TarjetaJugador>> tarjetasCategoria = new HashMap<>();
+        Map<UUID, List<PartidoSancion>> sancionesCategoria = new HashMap<>();
+        List<UUID> idsSancion = new ArrayList<>();
+        for (UUID categoria : categorias) {
+            tarjetasCategoria.put(categoria, tarjetasJugadores.activasDeCategoria(categoria));
+            List<PartidoSancion> sanciones = partidosSanciones.activasDeCategoria(categoria);
+            sancionesCategoria.put(categoria, sanciones);
+            for (PartidoSancion sancion : sanciones) {
+                idsSancion.add(sancion.getId());
+            }
+        }
+        Map<UUID, List<PartidoSancionDetalle>> detallePorSancion = new HashMap<>();
+        Set<UUID> idsCatalogo = new HashSet<>();
+        if (!idsSancion.isEmpty()) {
+            for (PartidoSancionDetalle detalle : sancionesDetalle.findByIdPartidoSancionIn(idsSancion)) {
+                detallePorSancion.computeIfAbsent(detalle.getIdPartidoSancion(), clave -> new ArrayList<>()).add(detalle);
+                idsCatalogo.add(detalle.getIdSancionJugador());
+            }
+        }
+        Map<UUID, SancionJugador> catalogoSancion = new HashMap<>();
+        if (!idsCatalogo.isEmpty()) {
+            for (SancionJugador sancion : sancionesJugador.findAllById(idsCatalogo)) {
+                catalogoSancion.put(sancion.getId(), sancion);
             }
         }
         BigDecimal costoAmarillo = costoDe(cercano(ligaId, true, null));
         BigDecimal costoRojo = costoDe(cercano(ligaId, false, idDe(cercano(ligaId, true, null))));
-        for (PartidoCobroDetalle detalle : lineas) {
-            if (omitirEquipo(detalle.getIdEquipo(), eliminados)) {
-                continue;
-            }
-            Montos montos = porEquipo.computeIfAbsent(llave(detalle.getIdPartido(), detalle.getIdEquipo()), clave -> new Montos());
-            if ("TARJETA".equals(detalle.getTipo())) {
-                sumarTarjeta(montos, detalle, porTarjeta.get(detalle.getIdTarjetaJugador()), costoAmarillo, costoRojo);
-            } else if ("SANCION".equals(detalle.getTipo())) {
-                montos.suspensiones = montos.suspensiones.add(monto(detalle.getCosto()));
-            }
+        for (Partido partido : delDia) {
+            sumarCargosPendientes(porEquipo, partido, partido.getIdEquipoLocal(), eliminados, porJornada, porPartido,
+                    equipoDeJugador, cobroDeEste, cobrosDeTarjeta, cobrosDeSancion, tarjetasCategoria,
+                    sancionesCategoria, detallePorSancion, catalogoSancion, costoAmarillo, costoRojo);
+            sumarCargosPendientes(porEquipo, partido, partido.getIdEquipoVisita(), eliminados, porJornada, porPartido,
+                    equipoDeJugador, cobroDeEste, cobrosDeTarjeta, cobrosDeSancion, tarjetasCategoria,
+                    sancionesCategoria, detallePorSancion, catalogoSancion, costoAmarillo, costoRojo);
         }
         for (PartidoCobro cobro : cobros.activosDePartidos(ids)) {
             if (omitirEquipo(cobro.getIdEquipo(), eliminados)) {
@@ -306,39 +346,141 @@ public class ReporteCobrosService {
         return equipo == null || eliminados.contains(equipo);
     }
 
-    private void sumarTarjeta(Montos montos, PartidoCobroDetalle detalle, TarjetaJugador tarjeta,
-                              BigDecimal costoAmarillo, BigDecimal costoRojo) {
-        BigDecimal costo = monto(detalle.getCosto());
-        int amarillas = tarjeta == null || tarjeta.getAmarillas() == null ? 0 : tarjeta.getAmarillas();
-        int rojas = tarjeta == null || tarjeta.getRojas() == null ? 0 : tarjeta.getRojas();
-        if (amarillas > 0 && rojas == 0) {
-            montos.amarillas = montos.amarillas.add(costo);
-            return;
+    private Map<String, UUID> equipoDeJugador(List<UUID> categorias) {
+        Map<String, UUID> equipoDeJugador = new HashMap<>();
+        if (categorias.isEmpty()) {
+            return equipoDeJugador;
         }
-        if (rojas > 0 && amarillas == 0) {
-            montos.rojas = montos.rojas.add(costo);
-            return;
-        }
-        if (amarillas > 0 && rojas > 0) {
-            BigDecimal pesoAmarillo = costoAmarillo.multiply(BigDecimal.valueOf(amarillas));
-            BigDecimal pesoRojo = costoRojo.multiply(BigDecimal.valueOf(rojas));
-            BigDecimal pesos = pesoAmarillo.add(pesoRojo);
-            if (pesos.signum() == 0) {
-                pesoAmarillo = BigDecimal.valueOf(amarillas);
-                pesoRojo = BigDecimal.valueOf(rojas);
-                pesos = pesoAmarillo.add(pesoRojo);
+        for (Player jugador : jugadores.deCategorias(categorias)) {
+            TeamEntry entrada = jugador.getTeamEntry();
+            if (entrada == null || entrada.getCategory() == null || entrada.getTeam() == null) {
+                continue;
             }
-            BigDecimal parteAmarilla = costo.multiply(pesoAmarillo).divide(pesos, 2, RoundingMode.HALF_UP);
-            montos.amarillas = montos.amarillas.add(parteAmarilla);
-            montos.rojas = montos.rojas.add(costo.subtract(parteAmarilla));
+            equipoDeJugador.put(llave(entrada.getCategory().getId(), jugador.getId()), entrada.getTeam().getId());
+        }
+        return equipoDeJugador;
+    }
+
+    private void sumarCargosPendientes(Map<String, Montos> porEquipo, Partido partido, UUID equipo,
+                                      Set<UUID> eliminados, Map<UUID, Jornada> porJornada,
+                                      Map<UUID, Partido> porPartido, Map<String, UUID> equipoDeJugador,
+                                      Map<String, UUID> cobroDeEste, Map<UUID, Set<UUID>> cobrosDeTarjeta,
+                                      Map<UUID, Set<UUID>> cobrosDeSancion,
+                                      Map<UUID, List<TarjetaJugador>> tarjetasCategoria,
+                                      Map<UUID, List<PartidoSancion>> sancionesCategoria,
+                                      Map<UUID, List<PartidoSancionDetalle>> detallePorSancion,
+                                      Map<UUID, SancionJugador> catalogoSancion, BigDecimal costoAmarillo,
+                                      BigDecimal costoRojo) {
+        if (omitirEquipo(equipo, eliminados)) {
             return;
         }
-        String descripcion = detalle.getDescripcion() == null ? "" : detalle.getDescripcion().toUpperCase(Locale.ROOT);
-        if (descripcion.contains("ROJA") && !descripcion.contains("AMARILL")) {
-            montos.rojas = montos.rojas.add(costo);
-        } else {
-            montos.amarillas = montos.amarillas.add(costo);
+        UUID cobroEste = cobroDeEste.get(llave(partido.getId(), equipo));
+        Montos montos = porEquipo.computeIfAbsent(llave(partido.getId(), equipo), clave -> new Montos());
+        UUID categoria = partido.getIdCategoria();
+        for (TarjetaJugador tarjeta : tarjetasCategoria.getOrDefault(categoria, List.of())) {
+            if (cobradoEnOtro(tarjeta.getId(), cobroEste, cobrosDeTarjeta)
+                    || partido.getId().equals(tarjeta.getIdPartido())) {
+                continue;
+            }
+            if (!equipo.equals(equipoDeJugador.get(llave(categoria, tarjeta.getIdJugador())))) {
+                continue;
+            }
+            Partido origen = porPartido.get(tarjeta.getIdPartido());
+            if (!primerCobroDelEquipo(origen, partido, equipo, porPartido, porJornada)) {
+                continue;
+            }
+            if (tarjeta.getAmarillas() == null && tarjeta.getRojas() == null) {
+                continue;
+            }
+            if (tarjeta.getAmarillas() != null) {
+                montos.amarillas = montos.amarillas.add(costoAmarillo.multiply(BigDecimal.valueOf(tarjeta.getAmarillas())));
+            }
+            if (tarjeta.getRojas() != null) {
+                montos.rojas = montos.rojas.add(costoRojo.multiply(BigDecimal.valueOf(tarjeta.getRojas())));
+            }
         }
+        for (PartidoSancion sancion : sancionesCategoria.getOrDefault(categoria, List.of())) {
+            if (partido.getId().equals(sancion.getIdPartido())) {
+                continue;
+            }
+            if (!equipo.equals(equipoDeJugador.get(llave(categoria, sancion.getIdJugador())))) {
+                continue;
+            }
+            Partido origen = porPartido.get(sancion.getIdPartido());
+            if (!primerCobroDelEquipo(origen, partido, equipo, porPartido, porJornada)) {
+                continue;
+            }
+            for (PartidoSancionDetalle detalle : detallePorSancion.getOrDefault(sancion.getId(), List.of())) {
+                if (!"ACTIVO".equals(detalle.getEstado())
+                        || cobradoEnOtro(detalle.getId(), cobroEste, cobrosDeSancion)) {
+                    continue;
+                }
+                SancionJugador catalogo = catalogoSancion.get(detalle.getIdSancionJugador());
+                montos.suspensiones = montos.suspensiones.add(catalogo == null || catalogo.getCosto() == null
+                        ? cero() : catalogo.getCosto().setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+    }
+
+    private boolean cobradoEnOtro(UUID cargo, UUID cobroEste, Map<UUID, Set<UUID>> cobrosPorCargo) {
+        Set<UUID> cobros = cobrosPorCargo.get(cargo);
+        if (cobros == null || cobros.isEmpty()) {
+            return false;
+        }
+        if (cobroEste == null) {
+            return true;
+        }
+        for (UUID cobro : cobros) {
+            if (!cobroEste.equals(cobro)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean primerCobroDelEquipo(Partido origen, Partido actual, UUID equipo,
+                                        Map<UUID, Partido> porPartido, Map<UUID, Jornada> porJornada) {
+        if (origen == null || actual == null || equipo == null || origen.getId().equals(actual.getId())) {
+            return false;
+        }
+        if (!esPrevia(origen, actual, porJornada)) {
+            return false;
+        }
+        for (Partido otro : porPartido.values()) {
+            if (otro.getId().equals(origen.getId()) || otro.getId().equals(actual.getId())) {
+                continue;
+            }
+            if (!juega(otro, equipo)) {
+                continue;
+            }
+            if (esPrevia(origen, otro, porJornada) && esPrevia(otro, actual, porJornada)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean juega(Partido partido, UUID equipo) {
+        return equipo.equals(partido.getIdEquipoLocal()) || equipo.equals(partido.getIdEquipoVisita());
+    }
+
+    private boolean esPrevia(Partido origen, Partido actual, Map<UUID, Jornada> porJornada) {
+        Jornada jornadaOrigen = porJornada.get(origen.getIdJornada());
+        Jornada jornadaActual = porJornada.get(actual.getIdJornada());
+        if (jornadaOrigen == null || jornadaActual == null) {
+            LocalDate fecha = fechaDe(origen, porJornada);
+            LocalDate hoy = fechaDe(actual, porJornada);
+            return hoy != null && fecha != null && fecha.isBefore(hoy);
+        }
+        return jornadaOrigen.getNumero() < jornadaActual.getNumero();
+    }
+
+    private LocalDate fechaDe(Partido partido, Map<UUID, Jornada> porJornada) {
+        if (partido.getFecha() != null) {
+            return partido.getFecha();
+        }
+        Jornada jornada = porJornada.get(partido.getIdJornada());
+        return jornada == null ? null : jornada.getFecha();
     }
 
     private Map<UUID, Team> equipos(List<Partido> delDia) {
@@ -459,8 +601,8 @@ public class ReporteCobrosService {
         cuerpo.append("<tr class=\"total\"><td colspan=\"5\">Total</td>");
         celda(cuerpo, total);
         cuerpo.append("</tr>");
-        return tabla("COBRO DE SUSPENSIONES",
-                "<th class=\"numero\">N°</th><th>Hora</th><th>Categoría</th><th>Jornada</th><th>Partido</th><th class=\"monto\">Suspensiones</th>",
+        return tabla("COBRO DE SANCIONES",
+                "<th class=\"numero\">N°</th><th>Hora</th><th>Categoría</th><th>Jornada</th><th>Partido</th><th class=\"monto\">Sanciones</th>",
                 cuerpo.toString(), filas.size());
     }
 
@@ -502,7 +644,7 @@ public class ReporteCobrosService {
         cuerpo.append("</tr>");
         return tabla("RESUMEN",
                 "<th class=\"numero\">N°</th><th>Hora</th><th>Categoría</th><th>Jornada</th><th>Partido</th>"
-                        + "<th class=\"monto\">Arbitraje</th><th class=\"monto\">Tarjetas</th><th class=\"monto\">Suspensiones</th>"
+                        + "<th class=\"monto\">Arbitraje</th><th class=\"monto\">Tarjetas</th><th class=\"monto\">Sanciones</th>"
                         + "<th class=\"monto\">Total</th><th class=\"monto cobrado\">Cobro real</th>"
                         + "<th class=\"monto cobrado\">Transferencia</th><th class=\"monto cobrado\">Total</th>",
                 cuerpo.toString(), filas.size());

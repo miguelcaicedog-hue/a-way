@@ -116,6 +116,10 @@ interface PlayerRepository extends JpaRepository<Player, UUID> {
             + "where entry.category.id = :categoryId and player.estado = 'ACTIVO' "
             + "order by team.name asc, player.numeroCamisa asc, player.alias asc")
     List<Player> activosDeCategoria(@Param("categoryId") UUID categoryId);
+
+    @Query("select player from Player player join fetch player.teamEntry entry join fetch entry.team "
+            + "join fetch entry.category where entry.category.id in :categorias")
+    List<Player> deCategorias(@Param("categorias") Collection<UUID> categorias);
 }
 
 interface GrupoRepository extends JpaRepository<Grupo, UUID> {
@@ -280,6 +284,8 @@ interface PartidoSancionRepository extends JpaRepository<PartidoSancion, UUID> {
 
 interface PartidoSancionDetalleRepository extends JpaRepository<PartidoSancionDetalle, UUID> {
     List<PartidoSancionDetalle> findByIdPartidoSancion(UUID idPartidoSancion);
+
+    List<PartidoSancionDetalle> findByIdPartidoSancionIn(Collection<UUID> sanciones);
 }
 
 interface PartidoCobroRepository extends JpaRepository<PartidoCobro, UUID> {

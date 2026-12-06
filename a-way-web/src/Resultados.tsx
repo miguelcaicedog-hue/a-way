@@ -139,7 +139,7 @@ function MontosCobroVista({ montos }: { montos: MontosCobro }) {
   const campos: [string, number, boolean][] = [
     ['Arbitraje', montos.arbitraje, false],
     ['Tarjetas', montos.tarjetas, false],
-    ['Suspensiones', montos.suspensiones, false],
+    ['Sanciones', montos.suspensiones, false],
     ['Total', montos.total, false],
     ['Cobro real', montos.efectivo, true],
     ['Transferencia', montos.transferencia, true],
@@ -705,7 +705,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
                                 <th>Partido</th>
                                 <th className="monto">Arbitraje</th>
                                 <th className="monto">Tarjetas</th>
-                                <th className="monto">Suspensiones</th>
+                                <th className="monto">Sanciones</th>
                                 <th className="monto">Total</th>
                                 <th className="monto cobrado">Cobro real</th>
                                 <th className="monto cobrado">Transferencia</th>
