@@ -66,10 +66,10 @@ public class ArbitroService {
     public void eliminar(UUID id) {
         Arbitro arbitro = arbitro(id);
         assertWrite(arbitro.getIdLiga());
-        if ("ELIMINADO".equals(arbitro.getEstado())) {
+        if (!"ACTIVO".equals(arbitro.getEstado())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El árbitro ya no está activo");
         }
-        arbitro.setEstado("ELIMINADO");
+        arbitro.setEstado("INACTIVO");
         auditar(arbitro, usuario(), false);
     }
 
@@ -110,7 +110,7 @@ public class ArbitroService {
         }
         boolean repetida = arbitros.buscar(leagueId, "", "", "").stream()
                 .anyMatch(arbitro -> cedula.equalsIgnoreCase(arbitro.getCedula())
-                        && !"ELIMINADO".equals(arbitro.getEstado())
+                        && "ACTIVO".equals(arbitro.getEstado())
                         && (excepto == null || !excepto.equals(arbitro.getId())));
         if (repetida) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ya existe un árbitro con esa cédula");

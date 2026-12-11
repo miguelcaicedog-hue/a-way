@@ -154,11 +154,11 @@ public class FaseService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La categoría no tiene fases activas");
         }
         for (Cruce cruce : cruces.findByIdCategoriaAndEstadoOrderByOrdenAsc(category.getId(), "ACTIVO")) {
-            cruce.setEstado("ELIMINADO");
+            cruce.setEstado("INACTIVO");
             auditar(cruce, usuario, false);
         }
         for (Fase fase : activas) {
-            fase.setEstado("ELIMINADO");
+            fase.setEstado("INACTIVO");
             auditar(fase, usuario, false);
         }
         return vista(category);

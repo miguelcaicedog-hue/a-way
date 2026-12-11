@@ -78,16 +78,17 @@ public class CanchaService {
     public void eliminar(UUID id) {
         Cancha cancha = cancha(id);
         assertWrite(cancha.getIdLiga());
-        if ("ELIMINADO".equals(cancha.getEstado())) {
+        if (!"ACTIVO".equals(cancha.getEstado())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La cancha ya no está activa");
         }
-        cancha.setEstado("ELIMINADO");
+        cancha.setEstado("INACTIVO");
         auditar(cancha, usuario(), false);
     }
 
     private void asegurarUnica(UUID leagueId, String descripcion, UUID excepto) {
         boolean repetida = canchas.buscar(leagueId, "", "").stream()
-                .anyMatch(cancha -> (excepto == null || !excepto.equals(cancha.getId()))
+                .anyMatch(cancha -> "ACTIVO".equals(cancha.getEstado())
+                        && (excepto == null || !excepto.equals(cancha.getId()))
                         && cancha.getDescripcion().equalsIgnoreCase(descripcion));
         if (repetida) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ya existe una cancha con esa descripción");

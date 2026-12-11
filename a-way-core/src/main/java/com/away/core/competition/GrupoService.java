@@ -99,10 +99,10 @@ public class GrupoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El grupo ya no está activo");
         }
         String usuario = usuario();
-        grupo.setEstado("ELIMINADO");
+        grupo.setEstado("INACTIVO");
         auditar(grupo, usuario, false);
         for (GrupoEquipo asignacion : asignaciones.findByIdGrupoAndEstado(grupo.getId(), "ACTIVO")) {
-            asignacion.setEstado("ELIMINADO");
+            asignacion.setEstado("INACTIVO");
             auditar(asignacion, usuario, false);
         }
         return vista(category);

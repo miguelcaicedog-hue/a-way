@@ -80,13 +80,13 @@ public class InscripcionService {
         String usuario = usuario();
         for (InscripcionEquipo equipo : cargados) {
             for (InscripcionJugador jugador : jugadores.findByIdInscripcionEquipoAndEstadoOrderByOrdenAsc(equipo.getId(), "ACTIVO")) {
-                jugador.setEstado("ELIMINADO");
+                jugador.setEstado("INACTIVO");
                 auditar(jugador, usuario, false);
             }
-            equipo.setEstado("ELIMINADO");
+            equipo.setEstado("INACTIVO");
             auditar(equipo, usuario, false);
         }
-        archivo.setEstado("ELIMINADO");
+        archivo.setEstado("INACTIVO");
         auditar(archivo, usuario, false);
     }
 

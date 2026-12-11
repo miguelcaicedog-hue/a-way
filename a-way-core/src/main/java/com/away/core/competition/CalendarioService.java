@@ -275,11 +275,11 @@ public class CalendarioService {
         }
         String usuario = usuario();
         for (Partido partido : partidos.findByIdCategoriaAndEstadoOrderByOrdenAsc(category.getId(), "ACTIVO")) {
-            partido.setEstado("ELIMINADO");
+            partido.setEstado("INACTIVO");
             auditar(partido, usuario, false);
         }
         for (Jornada jornada : activas) {
-            jornada.setEstado("ELIMINADO");
+            jornada.setEstado("INACTIVO");
             auditar(jornada, usuario, false);
         }
         return vista(category, groupId, todos);

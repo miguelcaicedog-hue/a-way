@@ -180,7 +180,7 @@ public class SuspensionesJugadorService {
         }
         String usuario = usuario();
         OffsetDateTime ahora = OffsetDateTime.now();
-        suspension.setEstado("ELIMINADO");
+        suspension.setEstado("INACTIVO");
         suspension.setFechaModificacion(ahora);
         suspension.setUsuarioModificacion(usuario);
         suspensiones.save(suspension);

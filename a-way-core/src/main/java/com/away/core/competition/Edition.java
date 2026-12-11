@@ -32,6 +32,9 @@ public class Edition {
     @Column(name = "ends_on", nullable = false)
     private LocalDate endsOn;
 
+    @Column(nullable = false, length = 20)
+    private String estado = "ACTIVO";
+
     public UUID getId() {
         return id;
     }
@@ -70,5 +73,13 @@ public class Edition {
 
     public void setEndsOn(LocalDate endsOn) {
         this.endsOn = endsOn;
+    }
+
+    public String getEstado() {
+        return estado;
+    }
+
+    public void setEstado(String estado) {
+        this.estado = estado;
     }
 }

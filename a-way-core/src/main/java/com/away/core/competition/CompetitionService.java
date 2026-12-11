@@ -116,15 +116,15 @@ public class CompetitionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el master puede eliminar ligas");
         }
         League league = league(id);
-        formatos.eliminar(league.getId());
-        settings.deleteById(league.getId());
-        leagues.delete(league);
+        league.setActive(false);
+        leagues.save(league);
     }
 
     @Transactional(readOnly = true)
     public List<EditionView> listEditions(UUID leagueId) {
         assertRead(leagueId);
         return editions.findByLeague_IdOrderByStartsOnDesc(leagueId).stream()
+                .filter(item -> "ACTIVO".equals(item.getEstado()))
                 .map(this::editionView)
                 .collect(Collectors.toList());
     }
@@ -139,6 +139,7 @@ public class CompetitionService {
         edition.setName(request.getName().trim());
         edition.setStartsOn(request.getStartsOn());
         edition.setEndsOn(request.getEndsOn());
+        edition.setEstado("ACTIVO");
         Edition guardada = editions.save(edition);
         criteriosGoleador.sembrar(guardada);
         criteriosEquipo.sembrar(guardada);
@@ -161,7 +162,8 @@ public class CompetitionService {
     public void deleteEdition(UUID id) {
         Edition edition = edition(id);
         assertWrite(edition.getLeague().getId());
-        editions.delete(edition);
+        edition.setEstado("INACTIVO");
+        editions.save(edition);
     }
 
     @Transactional(readOnly = true)

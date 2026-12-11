@@ -266,7 +266,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => edit(row)}>Editar</button>
-                  {profile.master && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
+                  {profile.master && row.active && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>

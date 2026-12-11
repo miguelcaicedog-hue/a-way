@@ -78,13 +78,13 @@ public class RefuerzoService {
         String usuario = usuario();
         for (RefuerzoEquipo equipo : cargados) {
             for (RefuerzoJugador jugador : jugadores.findByIdRefuerzoEquipoAndEstadoOrderByOrdenAsc(equipo.getId(), "ACTIVO")) {
-                jugador.setEstado("ELIMINADO");
+                jugador.setEstado("INACTIVO");
                 auditar(jugador, usuario, false);
             }
-            equipo.setEstado("ELIMINADO");
+            equipo.setEstado("INACTIVO");
             auditar(equipo, usuario, false);
         }
-        archivo.setEstado("ELIMINADO");
+        archivo.setEstado("INACTIVO");
         auditar(archivo, usuario, false);
     }
 
