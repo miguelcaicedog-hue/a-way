@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -181,7 +183,8 @@ public class HorarioService {
         }
         pendientes.sort(Comparator.comparing((Partido partido) -> nombreCategoria(partido, contexto))
                 .thenComparing(partido -> contexto.porJornada.get(partido.getIdJornada()).getNumero())
-                .thenComparing(Partido::getOrden));
+                .thenComparing(Partido::getIdJornada));
+        mezclarPorJornada(pendientes);
         if (pendientes.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No hay partidos con los dos equipos sin horario en esa fecha");
         }
@@ -407,6 +410,20 @@ public class HorarioService {
         ritmo.descanso = intervalo * 2;
         ritmo.maxTurnos = cupo;
         return ritmo;
+    }
+
+    private void mezclarPorJornada(List<Partido> pendientes) {
+        Random aleatorio = new Random();
+        int inicio = 0;
+        while (inicio < pendientes.size()) {
+            UUID jornada = pendientes.get(inicio).getIdJornada();
+            int fin = inicio + 1;
+            while (fin < pendientes.size() && jornada.equals(pendientes.get(fin).getIdJornada())) {
+                fin++;
+            }
+            Collections.shuffle(pendientes.subList(inicio, fin), aleatorio);
+            inicio = fin;
+        }
     }
 
     private boolean buscar(List<Partido> pendientes, int indice, Ocupacion ocupacion, Map<UUID, Asignacion> plan,
