@@ -1,0 +1,68 @@
+﻿$ErrorActionPreference = 'Stop'
+Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..'))
+
+if (-not (Test-Path 'docker-compose.yml')) {
+    throw 'No está docker-compose.yml. Ejecuta la skill desde la raíz del repositorio a-way.'
+}
+
+$llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
+if (-not $llave) {
+    $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'User')
+}
+if (-not $llave) {
+    $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Machine')
+}
+if (-not $llave) {
+    throw 'Falta APP_CIFRADO_LLAVE en el entorno. Defínela en el usuario de Windows o en esta ventana antes de levantar la API.'
+}
+$env:APP_CIFRADO_LLAVE = $llave
+
+docker compose version | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    throw 'Docker Compose no respondió. Comprueba que Docker Desktop esté en ejecución.'
+}
+
+# Vite y Nginx no pueden compartir el 443. Si hay un Vite local, detenerlo antes.
+Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match 'vite' } |
+    ForEach-Object {
+        Write-Output "Deteniendo Vite pid=$($_.ProcessId)"
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+
+# La API local de Maven también pelea por el 8080.
+Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match 'a-way-core|spring-boot:run|AwayCoreApplication' } |
+    ForEach-Object {
+        Write-Output "Deteniendo API local pid=$($_.ProcessId)"
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+
+Write-Output 'Reconstruyendo e iniciando postgres, a-way-core y a-way-web...'
+docker compose up --build -d
+if ($LASTEXITCODE -ne 0) {
+    throw 'docker compose up --build -d falló.'
+}
+
+$ok = $false
+for ($i = 1; $i -le 36; $i++) {
+    try {
+        $respuesta = Invoke-WebRequest -Uri 'http://localhost:8080/api/health' -UseBasicParsing -TimeoutSec 5
+        if ($respuesta.StatusCode -eq 200 -and $respuesta.Content -match '"status"\s*:\s*"UP"') {
+            Write-Output "api $($respuesta.Content)"
+            $ok = $true
+            break
+        }
+    } catch {
+        Write-Output "api-wait $i"
+    }
+    Start-Sleep -Seconds 5
+}
+if (-not $ok) {
+    docker compose logs --tail 40 a-way-core
+    throw 'La API no respondió UP a tiempo.'
+}
+
+docker compose ps
+Write-Output 'pantalla https://away'
+Write-Output 'api http://localhost:8080/api/health'
