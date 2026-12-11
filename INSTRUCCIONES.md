@@ -112,12 +112,15 @@ Contenedor:
 docker compose up -d a-way-core
 ```
 
-O Maven, desde `a-way-core` (Java 11). Usa la base de `localhost:5432`:
+O Maven, desde `a-way-core` (Java 11). Usa la base de `localhost:5432`. En esa misma ventana de PowerShell carga antes `APP_CIFRADO_LLAVE`. El proceso de Maven solo ve las variables de esa ventana. Si no está, la API no arranca: falta la llave para abrir `masterkey` y `bd.properties`.
 
 ```powershell
+$env:APP_CIFRADO_LLAVE = '<tu-llave>'
 cd a-way-core
 mvn -DskipTests spring-boot:run
 ```
+
+Si ya la dejaste en el usuario de Windows, abre una ventana nueva y el valor llega solo. Una ventana que ya estaba abierta no lo ve.
 
 3. Front, en otra terminal, desde `a-way-web`. La primera vez instala las dependencias:
 
