@@ -27,6 +27,8 @@ public class FormatoPublicacionViews {
         private final boolean fechaHabilitado;
         private final boolean mostrarGrupo;
         private final boolean mostrarCategoria;
+        private final String colorDescripcionGrupo;
+        private final String colorDescripcionCategoria;
         private final boolean tituloNegrita;
         private final boolean tituloCursiva;
         private final String tituloFamilia;
@@ -75,6 +77,8 @@ public class FormatoPublicacionViews {
             this.fechaHabilitado = formato.isFechaHabilitado();
             this.mostrarGrupo = formato.isMostrarGrupo();
             this.mostrarCategoria = formato.isMostrarCategoria();
+            this.colorDescripcionGrupo = formato.getColorDescripcionGrupo();
+            this.colorDescripcionCategoria = formato.getColorDescripcionCategoria();
             this.tituloNegrita = formato.isTituloNegrita();
             this.tituloCursiva = formato.isTituloCursiva();
             this.tituloFamilia = formato.getTituloFamilia();
@@ -122,6 +126,8 @@ public class FormatoPublicacionViews {
         public boolean isFechaHabilitado() { return fechaHabilitado; }
         public boolean isMostrarGrupo() { return mostrarGrupo; }
         public boolean isMostrarCategoria() { return mostrarCategoria; }
+        public String getColorDescripcionGrupo() { return colorDescripcionGrupo; }
+        public String getColorDescripcionCategoria() { return colorDescripcionCategoria; }
         public boolean isTituloNegrita() { return tituloNegrita; }
         public boolean isTituloCursiva() { return tituloCursiva; }
         public String getTituloFamilia() { return tituloFamilia; }
@@ -287,6 +293,8 @@ public class FormatoPublicacionViews {
         private boolean fechaHabilitado = true;
         private boolean mostrarGrupo;
         private boolean mostrarCategoria;
+        private String colorDescripcionGrupo;
+        private String colorDescripcionCategoria;
         private boolean tituloNegrita;
         private boolean tituloCursiva;
         private String tituloFamilia;
@@ -341,6 +349,10 @@ public class FormatoPublicacionViews {
         public void setMostrarGrupo(boolean mostrarGrupo) { this.mostrarGrupo = mostrarGrupo; }
         public boolean isMostrarCategoria() { return mostrarCategoria; }
         public void setMostrarCategoria(boolean mostrarCategoria) { this.mostrarCategoria = mostrarCategoria; }
+        public String getColorDescripcionGrupo() { return colorDescripcionGrupo; }
+        public void setColorDescripcionGrupo(String colorDescripcionGrupo) { this.colorDescripcionGrupo = colorDescripcionGrupo; }
+        public String getColorDescripcionCategoria() { return colorDescripcionCategoria; }
+        public void setColorDescripcionCategoria(String colorDescripcionCategoria) { this.colorDescripcionCategoria = colorDescripcionCategoria; }
         public boolean isTituloNegrita() { return tituloNegrita; }
         public void setTituloNegrita(boolean tituloNegrita) { this.tituloNegrita = tituloNegrita; }
         public boolean isTituloCursiva() { return tituloCursiva; }

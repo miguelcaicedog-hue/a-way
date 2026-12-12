@@ -66,6 +66,8 @@ export type Formato = {
   fechaHabilitado: boolean
   mostrarGrupo: boolean
   mostrarCategoria: boolean
+  colorDescripcionGrupo: string
+  colorDescripcionCategoria: string
   tituloNegrita: boolean
   tituloCursiva: boolean
   tituloFamilia: string
@@ -346,11 +348,22 @@ export async function dibujarPublicacion(
   if (columnas.length === 0) {
     return
   }
-  const partesCabecera: string[] = []
-  if (formato.mostrarCategoria && nombreCategoria.trim()) partesCabecera.push(`CATEGORIA: ${nombreCategoria.trim()}`)
-  if (formato.mostrarGrupo && nombreGrupo.trim()) partesCabecera.push(`GRUPO: ${nombreGrupo.trim()}`)
-  const textoGrupoCategoria = partesCabecera.join(' · ')
-  const conBanda = textoGrupoCategoria.length > 0
+  type SegmentoCabecera = { texto: string; color: string }
+  const segmentosCabecera: SegmentoCabecera[] = []
+  const conCategoria = Boolean(formato.mostrarCategoria && nombreCategoria.trim())
+  const conGrupo = Boolean(formato.mostrarGrupo && nombreGrupo.trim())
+  if (conCategoria) {
+    segmentosCabecera.push({ texto: 'CATEGORIA: ', color: '' })
+    segmentosCabecera.push({ texto: nombreCategoria.trim(), color: formato.colorDescripcionCategoria || '#FFFFFF' })
+  }
+  if (conCategoria && conGrupo) {
+    segmentosCabecera.push({ texto: ' · ', color: '' })
+  }
+  if (conGrupo) {
+    segmentosCabecera.push({ texto: 'GRUPO: ', color: '' })
+    segmentosCabecera.push({ texto: nombreGrupo.trim(), color: formato.colorDescripcionGrupo || '#FFFFFF' })
+  }
+  const conBanda = segmentosCabecera.length > 0
 
   const izquierda = px(tabla.tablaX)
   const arriba = py(tabla.tablaY)
@@ -379,9 +392,25 @@ export async function dibujarPublicacion(
   if (conBanda) {
     ctx.fillStyle = tabla.cabeceraFondo
     ctx.fillRect(izquierda, arriba, anchoTabla, altoBanda)
-    ctx.fillStyle = tabla.cabeceraColor
-    ctx.textAlign = 'center'
-    ctx.fillText(recortar(ctx, textoGrupoCategoria, anchoTabla - px(16)), izquierda + anchoTabla / 2, arriba + altoBanda / 2)
+    const margen = px(16)
+    const anchoUtil = Math.max(0, anchoTabla - margen)
+    const textoPlano = segmentosCabecera.map((item) => item.texto).join('')
+    const centroY = arriba + altoBanda / 2
+    if (ctx.measureText(textoPlano).width > anchoUtil) {
+      ctx.fillStyle = tabla.cabeceraColor
+      ctx.textAlign = 'center'
+      ctx.fillText(recortar(ctx, textoPlano, anchoUtil), izquierda + anchoTabla / 2, centroY)
+    } else {
+      const anchosSeg = segmentosCabecera.map((item) => ctx.measureText(item.texto).width)
+      const anchoBloque = anchosSeg.reduce((suma, item) => suma + item, 0)
+      let cursorTexto = izquierda + (anchoTabla - anchoBloque) / 2
+      ctx.textAlign = 'left'
+      segmentosCabecera.forEach((item, indice) => {
+        ctx.fillStyle = item.color || tabla.cabeceraColor
+        ctx.fillText(item.texto, cursorTexto, centroY)
+        cursorTexto += anchosSeg[indice]
+      })
+    }
   }
 
   let cursor = izquierda

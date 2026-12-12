@@ -116,6 +116,8 @@ public class FormatoPublicacionService {
         formato.setFechaHabilitado(request.isFechaHabilitado());
         formato.setMostrarGrupo(request.isMostrarGrupo());
         formato.setMostrarCategoria(request.isMostrarCategoria());
+        formato.setColorDescripcionGrupo(color(request.getColorDescripcionGrupo(), "descripción del grupo"));
+        formato.setColorDescripcionCategoria(color(request.getColorDescripcionCategoria(), "descripción de la categoría"));
         formato.setTituloNegrita(request.isTituloNegrita());
         formato.setTituloCursiva(request.isTituloCursiva());
         formato.setTituloFamilia(familia(request.getTituloFamilia(), "título"));
@@ -234,6 +236,8 @@ public class FormatoPublicacionService {
         formato.setFechaHabilitado(true);
         formato.setMostrarGrupo(false);
         formato.setMostrarCategoria(false);
+        formato.setColorDescripcionGrupo("#FFFFFF");
+        formato.setColorDescripcionCategoria("#FFFFFF");
         formato.setTituloNegrita(true);
         formato.setTituloCursiva(true);
         formato.setTituloFamilia("Arial Black");

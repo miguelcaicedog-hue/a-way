@@ -57,6 +57,12 @@ public class FormatoPublicacion {
     @Column(name = "mostrar_categoria", nullable = false)
     private boolean mostrarCategoria = false;
 
+    @Column(name = "color_descripcion_grupo", nullable = false, length = 7)
+    private String colorDescripcionGrupo = "#FFFFFF";
+
+    @Column(name = "color_descripcion_categoria", nullable = false, length = 7)
+    private String colorDescripcionCategoria = "#FFFFFF";
+
     @Column(name = "titulo_negrita", nullable = false)
     private boolean tituloNegrita;
 
@@ -268,6 +274,22 @@ public class FormatoPublicacion {
 
     public void setMostrarCategoria(boolean mostrarCategoria) {
         this.mostrarCategoria = mostrarCategoria;
+    }
+
+    public String getColorDescripcionGrupo() {
+        return colorDescripcionGrupo;
+    }
+
+    public void setColorDescripcionGrupo(String colorDescripcionGrupo) {
+        this.colorDescripcionGrupo = colorDescripcionGrupo;
+    }
+
+    public String getColorDescripcionCategoria() {
+        return colorDescripcionCategoria;
+    }
+
+    public void setColorDescripcionCategoria(String colorDescripcionCategoria) {
+        this.colorDescripcionCategoria = colorDescripcionCategoria;
     }
 
     public boolean isTituloNegrita() {

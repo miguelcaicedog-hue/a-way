@@ -535,6 +535,8 @@ export function PublicacionesScreen({
                 <Marca etiqueta="MOSTRAR GRUPO" valor={Boolean(formato.mostrarGrupo)} disabled={!writable} onChange={(valor) => cambiar('mostrarGrupo', valor)} />
                 <Marca etiqueta="MOSTRAR CATEGORIA" valor={Boolean(formato.mostrarCategoria)} disabled={!writable} onChange={(valor) => cambiar('mostrarCategoria', valor)} />
               </div>
+              <ColorCampo etiqueta="Color descripcion grupo" valor={formato.colorDescripcionGrupo || '#FFFFFF'} disabled={!writable} onChange={(valor) => cambiar('colorDescripcionGrupo', valor)} />
+              <ColorCampo etiqueta="Color descripcion categoria" valor={formato.colorDescripcionCategoria || '#FFFFFF'} disabled={!writable} onChange={(valor) => cambiar('colorDescripcionCategoria', valor)} />
             </Grupo>
             {[...formato.tablas]
               .sort((a, b) => TIPOS.findIndex((item) => item.id === a.tipo) - TIPOS.findIndex((item) => item.id === b.tipo))
