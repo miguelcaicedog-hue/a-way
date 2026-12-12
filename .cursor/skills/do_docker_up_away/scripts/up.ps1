@@ -38,10 +38,18 @@ Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyC
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
     }
 
-Write-Output 'Reconstruyendo e iniciando postgres, a-way-core y a-way-web...'
-docker compose up --build -d
+$servicios = docker compose ps --status running --services
 if ($LASTEXITCODE -ne 0) {
-    throw 'docker compose up --build -d falló.'
+    throw 'Docker Compose no listó servicios. Comprueba que Docker Desktop esté en ejecución.'
+}
+if ($servicios -notcontains 'postgres') {
+    throw 'postgres no está en marcha. Esta skill no lo levanta ni lo detiene; arráncalo aparte y vuelve a intentar.'
+}
+
+Write-Output 'Reconstruyendo e iniciando solo a-way-core y a-way-web (postgres no se toca)...'
+docker compose up --build -d --no-deps a-way-core a-way-web
+if ($LASTEXITCODE -ne 0) {
+    throw 'docker compose up --build -d --no-deps a-way-core a-way-web falló.'
 }
 
 $ok = $false
@@ -66,3 +74,4 @@ if (-not $ok) {
 docker compose ps
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
+Write-Output 'postgres no se tocó'

@@ -142,18 +142,22 @@ Las skills viven en `.cursor/skills/`. En el chat se invocan con `/nombre`.
 | Skill | Qué hace | Cómo usarla |
 | --- | --- | --- |
 | `do_backup_away` | Copia lógica de la base `away` en `backups/away-AAAA-MM-DD-HHmm.dump` | En el chat: `/do_backup_away` |
-| `do_docker_up_away` | Reconstruye e inicia postgres, API y web con Docker usando el código actual | En el chat: `/do_docker_up_away` |
+| `do_docker_up_away` | Reconstruye e inicia API y web con Docker usando el código actual; no toca postgres | En el chat: `/do_docker_up_away` |
+| `do_vite_maven_up_away` | Levanta API con Maven y pantalla con Vite del código actual; no toca postgres | En el chat: `/do_vite_maven_up_away` |
 
 También desde la raíz del repositorio:
 
 ```powershell
 powershell -File .cursor/skills/do_backup_away/scripts/backup.ps1
 powershell -File .cursor/skills/do_docker_up_away/scripts/up.ps1
+powershell -File .cursor/skills/do_vite_maven_up_away/scripts/up.ps1
 ```
 
 `do_backup_away` levanta solo el contenedor `postgres` si está detenido. No restaura la base ni borra volcados anteriores. La carpeta `backups/` no se sube a git. Para recuperar un volcado, sigue [BACKUP.md](BACKUP.md).
 
-`do_docker_up_away` hace `docker compose up --build -d`, necesita `APP_CIFRADO_LLAVE` en el entorno y libera el 443/8080 si Vite o Maven local están ocupándolos.
+`do_docker_up_away` hace `docker compose up --build -d --no-deps a-way-core a-way-web`, necesita `APP_CIFRADO_LLAVE` en el entorno, libera el 443/8080 si Vite o Maven local están ocupándolos, y no toca `postgres`.
+
+`do_vite_maven_up_away` arranca Maven y Vite en local con el código del disco, necesita `APP_CIFRADO_LLAVE`, libera `a-way-core` y `a-way-web` en Docker si ocupan puertos, y no toca `postgres`.
 
 ## Rutas del proyecto, el volumen y el tablespace
 

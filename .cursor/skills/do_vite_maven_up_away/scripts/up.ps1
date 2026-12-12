@@ -1,0 +1,126 @@
+﻿$ErrorActionPreference = 'Stop'
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')
+Set-Location $repoRoot
+
+if (-not (Test-Path 'docker-compose.yml')) {
+    throw 'No está docker-compose.yml. Ejecuta la skill desde la raíz del repositorio a-way.'
+}
+if (-not (Test-Path 'a-way-core\pom.xml')) {
+    throw 'No está a-way-core. Comprueba la raíz del repositorio.'
+}
+if (-not (Test-Path 'a-way-web\package.json')) {
+    throw 'No está a-way-web. Comprueba la raíz del repositorio.'
+}
+
+$llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
+if (-not $llave) {
+    $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'User')
+}
+if (-not $llave) {
+    $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Machine')
+}
+if (-not $llave) {
+    throw 'Falta APP_CIFRADO_LLAVE en el entorno. Defínela en el usuario de Windows o en esta ventana antes de levantar la API.'
+}
+$env:APP_CIFRADO_LLAVE = $llave
+
+# No tocar postgres. Solo liberar 8080 y 443 de los contenedores de API y web.
+docker compose stop a-way-core a-way-web 2>$null
+
+Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match 'vite' } |
+    ForEach-Object {
+        Write-Output "Deteniendo Vite pid=$($_.ProcessId)"
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+
+Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match 'a-way-core|spring-boot:run|AwayCoreApplication' } |
+    ForEach-Object {
+        Write-Output "Deteniendo API local pid=$($_.ProcessId)"
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+
+$logs = Join-Path $PSScriptRoot 'logs'
+New-Item -ItemType Directory -Force -Path $logs | Out-Null
+$apiOut = Join-Path $logs 'api.out.log'
+$apiErr = Join-Path $logs 'api.err.log'
+$webOut = Join-Path $logs 'web.out.log'
+$webErr = Join-Path $logs 'web.err.log'
+Remove-Item $apiOut, $apiErr, $webOut, $webErr -ErrorAction SilentlyContinue
+
+$mvn = Get-Command mvn.cmd -ErrorAction SilentlyContinue
+if (-not $mvn) { $mvn = Get-Command mvn -ErrorAction SilentlyContinue }
+if (-not $mvn) { throw 'No se encontró mvn en el PATH.' }
+
+$npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
+if (-not $npm) { $npm = Get-Command npm -ErrorAction SilentlyContinue }
+if (-not $npm) { throw 'No se encontró npm en el PATH.' }
+
+Write-Output 'Iniciando API con Maven (código actual)...'
+$api = Start-Process -FilePath $mvn.Source `
+    -ArgumentList @('-DskipTests', 'spring-boot:run') `
+    -WorkingDirectory (Join-Path $repoRoot 'a-way-core') `
+    -PassThru -NoNewWindow `
+    -RedirectStandardOutput $apiOut `
+    -RedirectStandardError $apiErr
+
+Write-Output 'Iniciando pantalla con Vite (código actual)...'
+$web = Start-Process -FilePath $npm.Source `
+    -ArgumentList @('run', 'dev') `
+    -WorkingDirectory (Join-Path $repoRoot 'a-way-web') `
+    -PassThru -NoNewWindow `
+    -RedirectStandardOutput $webOut `
+    -RedirectStandardError $webErr
+
+Write-Output "api-pid=$($api.Id)"
+Write-Output "web-pid=$($web.Id)"
+
+$okApi = $false
+for ($i = 1; $i -le 60; $i++) {
+    if ($api.HasExited) {
+        Get-Content $apiOut, $apiErr -ErrorAction SilentlyContinue | Select-Object -Last 40
+        throw "La API terminó antes de tiempo (exit=$($api.ExitCode)). Revisa $apiOut / $apiErr"
+    }
+    try {
+        $respuesta = Invoke-WebRequest -Uri 'http://localhost:8080/api/health' -UseBasicParsing -TimeoutSec 5
+        if ($respuesta.StatusCode -eq 200 -and $respuesta.Content -match '"status"\s*:\s*"UP"') {
+            Write-Output "api $($respuesta.Content)"
+            $okApi = $true
+            break
+        }
+    } catch {
+        Write-Output "api-wait $i"
+    }
+    Start-Sleep -Seconds 5
+}
+if (-not $okApi) {
+    Get-Content $apiOut, $apiErr -ErrorAction SilentlyContinue | Select-Object -Last 40
+    throw "La API no respondió UP a tiempo. Revisa $apiOut / $apiErr"
+}
+
+$okWeb = $false
+for ($i = 1; $i -le 24; $i++) {
+    if ($web.HasExited) {
+        Get-Content $webOut, $webErr -ErrorAction SilentlyContinue | Select-Object -Last 40
+        throw "Vite terminó antes de tiempo (exit=$($web.ExitCode)). Revisa $webOut / $webErr"
+    }
+    $texto = ''
+    if (Test-Path $webOut) { $texto += Get-Content $webOut -Raw -ErrorAction SilentlyContinue }
+    if (Test-Path $webErr) { $texto += Get-Content $webErr -Raw -ErrorAction SilentlyContinue }
+    if ($texto -match 'Local:\s+https://away' -or $texto -match 'ready in') {
+        Write-Output 'web ready'
+        $okWeb = $true
+        break
+    }
+    Write-Output "web-wait $i"
+    Start-Sleep -Seconds 2
+}
+if (-not $okWeb) {
+    Get-Content $webOut, $webErr -ErrorAction SilentlyContinue | Select-Object -Last 40
+    throw "Vite no quedó listo a tiempo. Revisa $webOut / $webErr"
+}
+
+Write-Output 'pantalla https://away'
+Write-Output 'api http://localhost:8080/api/health'
+Write-Output 'postgres no se tocó'
