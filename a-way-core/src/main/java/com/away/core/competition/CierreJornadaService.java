@@ -110,11 +110,11 @@ public class CierreJornadaService {
             if (!pedidos.contains(suspension.getIdJugador())) {
                 continue;
             }
-            boolean vigente = "FALTA_GRAVE".equals(suspension.getMotivo());
-            if (!vigente) {
-                Integer inicio = indice.get(suspension.getIdJornadaInicio());
-                vigente = inicio != null && aqui >= inicio && aqui < inicio + suspension.getJornadas();
-            }
+            Integer inicio = indice.get(suspension.getIdJornadaInicio());
+            int fin = "FALTA_GRAVE".equals(suspension.getMotivo())
+                    ? orden.size()
+                    : (inicio == null ? -1 : inicio + suspension.getJornadas());
+            boolean vigente = inicio != null && aqui >= inicio && aqui < fin;
             if (!vigente) {
                 continue;
             }
@@ -363,18 +363,15 @@ public class CierreJornadaService {
 
     private void ocupar(Map<UUID, Set<Integer>> manuales, SuspensionJugador suspension, List<Jornada> orden, Map<UUID, Integer> indice) {
         Set<Integer> ocupadas = manuales.computeIfAbsent(suspension.getIdJugador(), id -> new HashSet<>());
-        if ("FALTA_GRAVE".equals(suspension.getMotivo())) {
-            for (int i = 0; i < orden.size(); i++) {
-                ocupadas.add(i);
-            }
-            return;
-        }
         Integer inicio = indice.get(suspension.getIdJornadaInicio());
         if (inicio == null) {
             return;
         }
-        for (int paso = 0; paso < suspension.getJornadas() && inicio + paso < orden.size(); paso++) {
-            ocupadas.add(inicio + paso);
+        int fin = "FALTA_GRAVE".equals(suspension.getMotivo())
+                ? orden.size()
+                : Math.min(orden.size(), inicio + suspension.getJornadas());
+        for (int posicion = inicio; posicion < fin; posicion++) {
+            ocupadas.add(posicion);
         }
     }
 

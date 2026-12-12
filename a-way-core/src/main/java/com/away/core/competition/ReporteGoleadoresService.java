@@ -69,13 +69,14 @@ public class ReporteGoleadoresService {
             }
             cuerpo.append("</tbody></table>");
         }
-        return ReportePdf.deHtml(documento(preparado.liga, "GOLEADORES", preparado.subtitulo, cuerpo.toString(), false), 210, 297);
+        return ReportePdf.deHtml(documento(preparado.liga, "GOLEADORES", preparado.subtitulo, cuerpo.toString(), false, 210f), 210, 297);
     }
 
     @Transactional(readOnly = true)
     public byte[] detalle(UUID editionId, UUID categoryId, LocalDate fecha, UUID teamId, String numero, String nombre) {
         Preparado preparado = preparar(editionId, categoryId, fecha, teamId, numero, nombre);
         List<Jornada> columnas = columnas(categoryId, fecha, preparado.filas);
+        float anchoMm = anchoPaginaDetalle(preparado.filas, columnas);
         StringBuilder cuerpo = new StringBuilder();
         if (preparado.filas.isEmpty()) {
             cuerpo.append("<p class=\"vacio\">No hay goleadores con ese filtro.</p>");
@@ -121,7 +122,18 @@ public class ReporteGoleadoresService {
                 }
             }
         }
-        return ReportePdf.deHtml(documento(preparado.liga, "REPORTE DE GOLEADORES", preparado.subtitulo, cuerpo.toString(), true));
+        return ReportePdf.deHtml(
+                documento(preparado.liga, "REPORTE DE GOLEADORES", preparado.subtitulo, cuerpo.toString(), true, anchoMm),
+                anchoMm, 210f);
+    }
+
+    private float anchoPaginaDetalle(List<GoleadorViews.GoleadorView> filas, List<Jornada> columnas) {
+        int jugador = "Jugador".length();
+        for (GoleadorViews.GoleadorView goleador : filas) {
+            jugador = Math.max(jugador, nombrePropio(etiqueta(goleador)).length());
+        }
+        float tabla = milimetros(jugador) + columnas.size() * 8f + 14f;
+        return Math.max(297f, tabla + 16f);
     }
 
     private Preparado preparar(UUID editionId, UUID categoryId, LocalDate fecha, UUID teamId, String numero, String nombre) {
@@ -300,7 +312,7 @@ public class ReporteGoleadoresService {
         return izquierda == null ? derecha == null : izquierda.equals(derecha);
     }
 
-    private String documento(League liga, String titulo, String subtitulo, String cuerpo, boolean detalle) {
+    private String documento(League liga, String titulo, String subtitulo, String cuerpo, boolean detalle, float anchoMm) {
         String logo = "";
         if (liga.getLogo() != null && liga.getLogo().length > 0) {
             String tipo = liga.getLogoContentType() == null ? "image/png" : liga.getLogoContentType();
@@ -308,7 +320,7 @@ public class ReporteGoleadoresService {
                     + Base64.getEncoder().encodeToString(liga.getLogo()) + "\" alt=\"\"/>";
         }
         String pagina = detalle
-                ? "@page { size: 297mm 210mm; margin: 10mm 8mm 10mm; @bottom-center { content: counter(page); font-size: 9px; } }"
+                ? "@page { size: " + anchoMm + "mm 210mm; margin: 10mm 8mm 10mm; @bottom-center { content: counter(page); font-size: 9px; } }"
                 : "@page { size: 210mm 297mm; margin: 10mm 8mm 12mm; @bottom-center { content: counter(page); font-size: 9px; } }";
         String tablas = detalle
                 ? "table { width: auto; border-collapse: collapse; table-layout: fixed; margin: 0 0 8px; page-break-inside: avoid; }"

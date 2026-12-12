@@ -98,7 +98,7 @@ public class SuspensionesJugadorService {
             Jornada inicio = porId.get(suspension.getIdJornadaInicio());
             activas.add(new SuspensionesJugadorViews.SuspensionView(
                     suspension.getId(), suspension.getMotivo(), etiqueta(suspension.getMotivo()),
-                    "FALTA_GRAVE".equals(suspension.getMotivo()) ? "Todas las jornadas" : texto(inicio),
+                    texto(inicio),
                     suspension.getJornadas(), suspension.getOrigen() == null ? "CIERRE" : suspension.getOrigen(),
                     suspension.getObservacion()));
         }
@@ -131,7 +131,10 @@ public class SuspensionesJugadorService {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El jugador ya está eliminado del campeonato");
                 }
             }
-            guardar(categoria, jugador.getId(), orden.get(0).getId(), orden.get(0).getId(), orden.size(), motivo, request.getObservacion());
+            int preferido = indiceDe(orden, request.getJornadaInicioId());
+            int cantidad = orden.size() - preferido;
+            guardar(categoria, jugador.getId(), orden.get(preferido).getId(), orden.get(preferido).getId(), cantidad, motivo,
+                    request.getObservacion());
             return detalle(jugador.getId(), categoria.getId());
         }
         if (!activa(regla, motivo)) {
@@ -250,7 +253,7 @@ public class SuspensionesJugadorService {
             opciones.add(new SuspensionesJugadorViews.OpcionView("SANCION", "Sanción", regla.sancion, true));
         }
         if (regla.faltaGrave) {
-            opciones.add(new SuspensionesJugadorViews.OpcionView("FALTA_GRAVE", "Eliminación del campeonato", 0, false));
+            opciones.add(new SuspensionesJugadorViews.OpcionView("FALTA_GRAVE", "Eliminación del campeonato", 0, true));
         }
         return opciones;
     }
@@ -269,17 +272,15 @@ public class SuspensionesJugadorService {
         Map<UUID, Integer> indice = indice(orden);
         int total = 0;
         for (SuspensionJugador suspension : suspensionesJugador) {
-            if ("FALTA_GRAVE".equals(suspension.getMotivo())) {
-                total += orden.size() - proxima;
-                continue;
-            }
             Integer inicio = indice.get(suspension.getIdJornadaInicio());
             if (inicio == null) {
                 continue;
             }
-            for (int paso = 0; paso < suspension.getJornadas(); paso++) {
-                int posicion = inicio + paso;
-                if (posicion >= proxima && posicion < orden.size()) {
+            int fin = "FALTA_GRAVE".equals(suspension.getMotivo())
+                    ? orden.size()
+                    : Math.min(orden.size(), inicio + suspension.getJornadas());
+            for (int posicion = inicio; posicion < fin; posicion++) {
+                if (posicion >= proxima) {
                     total++;
                 }
             }
@@ -291,18 +292,15 @@ public class SuspensionesJugadorService {
         Map<UUID, Integer> indice = indice(orden);
         Set<Integer> ocupadas = new HashSet<>();
         for (SuspensionJugador suspension : activas) {
-            if ("FALTA_GRAVE".equals(suspension.getMotivo())) {
-                for (int i = 0; i < orden.size(); i++) {
-                    ocupadas.add(i);
-                }
-                continue;
-            }
             Integer inicio = indice.get(suspension.getIdJornadaInicio());
             if (inicio == null) {
                 continue;
             }
-            for (int paso = 0; paso < suspension.getJornadas() && inicio + paso < orden.size(); paso++) {
-                ocupadas.add(inicio + paso);
+            int fin = "FALTA_GRAVE".equals(suspension.getMotivo())
+                    ? orden.size()
+                    : Math.min(orden.size(), inicio + suspension.getJornadas());
+            for (int posicion = inicio; posicion < fin; posicion++) {
+                ocupadas.add(posicion);
             }
         }
         return ocupadas;
@@ -349,7 +347,7 @@ public class SuspensionesJugadorService {
 
     private int indiceDe(List<Jornada> orden, UUID jornadaId) {
         if (jornadaId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige la jornada en la que inicia la sanción");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige la jornada de inicio");
         }
         for (int i = 0; i < orden.size(); i++) {
             if (orden.get(i).getId().equals(jornadaId)) {

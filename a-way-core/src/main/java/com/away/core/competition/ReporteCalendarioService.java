@@ -79,11 +79,13 @@ public class ReporteCalendarioService {
         }
         StringBuilder html = new StringBuilder();
         for (Map.Entry<LocalDate, Map<JornadaView, List<PartidoView>>> dia : porFecha.entrySet()) {
-            html.append("<div class=\"bloque\"><h2>")
+            html.append("<div class=\"bloque\"><h2 class=\"fecha\">")
                     .append(dia.getKey() == null ? "SIN FECHA" : dia.getKey().format(DIA))
                     .append("</h2>");
             for (Map.Entry<JornadaView, List<PartidoView>> bloque : dia.getValue().entrySet()) {
-                html.append("<h3>").append(esc(bloque.getKey().getNombre())).append("</h3>")
+                html.append("<div class=\"jornada\"><h3 class=\"jornada\">")
+                        .append(esc(bloque.getKey().getNombre()))
+                        .append("</h3><div class=\"partidos\">")
                         .append("<table><thead><tr><th>Local</th><th>Visita</th></tr></thead><tbody>");
                 for (PartidoView partido : bloque.getValue()) {
                     html.append("<tr>")
@@ -91,7 +93,7 @@ public class ReporteCalendarioService {
                             .append("<td>").append(esc(partido.getTextoVisita())).append("</td>")
                             .append("</tr>");
                 }
-                html.append("</tbody></table>");
+                html.append("</tbody></table></div></div>");
             }
             html.append("</div>");
         }
@@ -117,9 +119,13 @@ public class ReporteCalendarioService {
                 + ".cabeza { text-align: center; margin-bottom: 12px; }"
                 + ".logo { height: 58px; }"
                 + "h1 { font-size: 16px; margin: 6px 0 0; }"
-                + "h2 { font-size: 13px; margin: 14px 0 6px; page-break-after: avoid; }"
-                + "h3 { font-size: 11px; margin: 8px 0 4px; page-break-after: avoid; }"
-                + ".bloque { page-break-inside: avoid; }"
+                + ".bloque { page-break-inside: avoid; margin-bottom: 10px; }"
+                + "h2.fecha { font-size: 13px; margin: 14px 0 8px; padding: 6px 10px; background: #163a5f; color: white;"
+                + " border-radius: 3px; page-break-after: avoid; }"
+                + "div.jornada { margin: 0 0 8px 10mm; page-break-inside: avoid; }"
+                + "h3.jornada { font-size: 11px; margin: 0 0 4px; padding: 4px 8px; background: #e8eef5; color: #163a5f;"
+                + " border-left: 4px solid #5b8ab5; page-break-after: avoid; }"
+                + "div.partidos { margin-left: 8mm; }"
                 + "p.sub { margin: 2px 0 0; font-weight: 700; }"
                 + "p.generado { margin: 2px 0 0; font-size: 9px; }"
                 + "p.vacio { font-weight: 700; }"

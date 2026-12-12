@@ -65,7 +65,19 @@ function filtrarJornadas(jornadas: Jornada[], desde: string) {
     .filter((jornada) => jornada.partidos.length > 0)
 }
 
-export function CalendarioScreen({ profile, editionId }: { profile: Profile; editionId: string }) {
+function nombreArchivo(parte: string) {
+  return parte.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+export function CalendarioScreen({
+  profile,
+  editionId,
+  editionName,
+}: {
+  profile: Profile
+  editionId: string
+  editionName: string
+}) {
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState('')
   const [groupId, setGroupId] = useState('')
@@ -196,7 +208,10 @@ export function CalendarioScreen({ profile, editionId }: { profile: Profile; edi
       const url = URL.createObjectURL(blob)
       const enlace = document.createElement('a')
       enlace.href = url
-      enlace.download = `calendario${fechaDesde ? `-${fechaDesde}` : ''}.pdf`
+      const categoria = panel?.categoryName
+        || categories.find((item) => item.id === categoryId)?.name
+        || ''
+      enlace.download = `${nombreArchivo(['CALENDARIO', editionName, categoria].filter(Boolean).join(' '))}.pdf`
       enlace.click()
       URL.revokeObjectURL(url)
     } catch (caught) {

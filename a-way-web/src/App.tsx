@@ -798,7 +798,13 @@ function App() {
             logoVersion={scopeVersion}
           />
         )}
-        {section === 'calendario' && <CalendarioScreen profile={profile} editionId={editionId} />}
+        {section === 'calendario' && (
+          <CalendarioScreen
+            profile={profile}
+            editionId={editionId}
+            editionName={editions.find((edition) => edition.id === editionId)?.name ?? ''}
+          />
+        )}
         {section === 'horarios' && <HorariosScreen profile={profile} editionId={editionId} leagueId={leagueId} />}
         {section === 'resultados' && <ResultadosScreen key={editionId} profile={profile} editionId={editionId} leagueId={leagueId} />}
         {section === 'goles' && <GoleadoresScreen key={editionId} editionId={editionId} leagueId={leagueId} />}

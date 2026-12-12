@@ -17,6 +17,7 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,18 +80,20 @@ public class ReporteTarjetasService {
         Colores colores = colores(liga.getId());
         StringBuilder cuerpo = new StringBuilder();
         boolean alguna = false;
+        float anchoMm = 297f;
         for (Category categoria : elegidas) {
             Bloque bloque = bloque(categoria, fecha, pagadas, colores);
             if (bloque.filas.isEmpty()) {
                 continue;
             }
+            anchoMm = Math.max(anchoMm, anchoPagina(bloque));
             cuerpo.append(htmlBloque(bloque, alguna));
             alguna = true;
         }
         if (!alguna) {
             cuerpo.append("<p class=\"vacio\">No hay tarjetas hasta esta fecha.</p>");
         }
-        return ReportePdf.deHtml(documento(liga, cuerpo.toString()));
+        return ReportePdf.deHtml(documento(liga, cuerpo.toString(), anchoMm), anchoMm, 210f);
     }
 
     private Bloque bloque(Category categoria, LocalDate fecha, Set<UUID> pagadas, Colores colores) {
@@ -130,7 +133,7 @@ public class ReporteTarjetasService {
                 fila.idJugador = jugador.getId();
                 fila.jugador = jugador.getAlias() == null ? "" : jugador.getAlias();
                 fila.numero = jugador.getNumeroCamisa();
-                fila.marcadas.addAll(jornadasSuspendidas(activas, jugador.getId(), orden, indice, fecha));
+                fila.marcas.putAll(jornadasSuspendidas(activas, jugador.getId(), orden, indice, fecha));
                 porJugador.put(jugador.getId(), fila);
             }
             TarjetaEnJornada enJornada = fila.porJornada.get(partido.getIdJornada());
@@ -145,14 +148,14 @@ public class ReporteTarjetasService {
             enJornada.amarillas += amarillas;
             enJornada.rojas += rojas;
             fila.puntos += amarillas * colores.pesoAmarilla + rojas * colores.pesoRoja;
-            boolean quitoSuspension = fila.marcadas.remove(partido.getIdJornada());
+            boolean quitoSuspension = fila.marcas.remove(partido.getIdJornada()) != null;
             // #region agent log
             if (rojas > 0) {
                 Jornada jornadaTarjeta = porJornada.get(partido.getIdJornada());
                 debugSuspension("C", "red card row",
                         "{\"numero\":" + (jornadaTarjeta == null ? -1 : jornadaTarjeta.getNumero())
                                 + ",\"quitoMarca\":" + quitoSuspension
-                                + ",\"marcas\":" + fila.marcadas.size() + ",\"filtro\":\"" + fecha + "\"}");
+                                + ",\"marcas\":" + fila.marcas.size() + ",\"filtro\":\"" + fecha + "\"}");
             }
             // #endregion
         }
@@ -163,7 +166,7 @@ public class ReporteTarjetasService {
         Set<UUID> usadas = new HashSet<>();
         for (Fila fila : filas) {
             usadas.addAll(fila.porJornada.keySet());
-            usadas.addAll(fila.marcadas);
+            usadas.addAll(fila.marcas.keySet());
         }
         List<Jornada> columnas = new ArrayList<>();
         for (Jornada jornada : orden) {
@@ -178,9 +181,9 @@ public class ReporteTarjetasService {
         return bloque;
     }
 
-    private List<UUID> jornadasSuspendidas(List<SuspensionJugador> activas, UUID jugadorId, List<Jornada> orden,
-                                           Map<UUID, Integer> indice, LocalDate fecha) {
-        List<UUID> marcas = new ArrayList<>();
+    private Map<UUID, String> jornadasSuspendidas(List<SuspensionJugador> activas, UUID jugadorId, List<Jornada> orden,
+                                                  Map<UUID, Integer> indice, LocalDate fecha) {
+        Map<UUID, String> marcas = new LinkedHashMap<>();
         for (SuspensionJugador suspension : activas) {
             if (!jugadorId.equals(suspension.getIdJugador())) {
                 continue;
@@ -189,7 +192,9 @@ public class ReporteTarjetasService {
             if (inicio == null) {
                 continue;
             }
-            int fin = "FALTA_GRAVE".equals(suspension.getMotivo()) ? orden.size() : inicio + suspension.getJornadas();
+            boolean eliminado = "FALTA_GRAVE".equals(suspension.getMotivo());
+            String tipo = eliminado ? "ELIM" : "SUSP";
+            int fin = eliminado ? orden.size() : inicio + suspension.getJornadas();
             for (int i = inicio; i < orden.size() && i < fin; i++) {
                 Jornada jornada = orden.get(i);
                 if (jornada.getFecha() != null && jornada.getFecha().isAfter(fecha)) {
@@ -204,9 +209,11 @@ public class ReporteTarjetasService {
                 // #region agent log
                 debugSuspension("B", "suspension included",
                         "{\"numero\":" + jornada.getNumero() + ",\"fechaJornada\":\"" + jornada.getFecha()
-                                + "\",\"filtro\":\"" + fecha + "\",\"motivo\":\"" + suspension.getMotivo() + "}");
+                                + "\",\"filtro\":\"" + fecha + "\",\"motivo\":\"" + suspension.getMotivo() + "\"}");
                 // #endregion
-                marcas.add(jornada.getId());
+                if (eliminado || !marcas.containsKey(jornada.getId())) {
+                    marcas.put(jornada.getId(), tipo);
+                }
             }
         }
         return marcas;
@@ -304,14 +311,18 @@ public class ReporteTarjetasService {
                     columna++;
                     continue;
                 }
-                if (fila.marcadas.contains(jornada.getId())) {
+                String marca = fila.marcas.get(jornada.getId());
+                if (marca != null) {
                     int ancho = 1;
                     while (columna + ancho < bloque.columnas.size()
-                            && fila.marcadas.contains(bloque.columnas.get(columna + ancho).getId())
+                            && marca.equals(fila.marcas.get(bloque.columnas.get(columna + ancho).getId()))
                             && fila.porJornada.get(bloque.columnas.get(columna + ancho).getId()) == null) {
                         ancho++;
                     }
-                    html.append("<td class=\"cuadro susp\" colspan=\"").append(ancho * 2).append("\">SUSP</td>");
+                    boolean eliminado = "ELIM".equals(marca);
+                    html.append("<td class=\"cuadro ").append(eliminado ? "elim" : "susp")
+                            .append("\" colspan=\"").append(ancho * 2).append("\">")
+                            .append(eliminado ? "ELIMINADO" : "SUSP").append("</td>");
                     columna += ancho;
                     continue;
                 }
@@ -326,6 +337,27 @@ public class ReporteTarjetasService {
     }
 
     private String columnas(Bloque bloque) {
+        Anchos anchos = anchos(bloque);
+        StringBuilder grupo = new StringBuilder("<colgroup>");
+        grupo.append("<col style=\"width:").append(anchos.equipo).append("mm\"/>");
+        grupo.append("<col style=\"width:").append(anchos.numero).append("mm\"/>");
+        grupo.append("<col style=\"width:").append(anchos.jugador).append("mm\"/>");
+        for (int i = 0; i < bloque.columnas.size(); i++) {
+            grupo.append("<col style=\"width:5.6mm\"/><col style=\"width:5.6mm\"/>");
+        }
+        grupo.append("<col style=\"width:").append(anchos.puntos).append("mm\"/>");
+        grupo.append("</colgroup>");
+        return grupo.toString();
+    }
+
+    private float anchoPagina(Bloque bloque) {
+        Anchos anchos = anchos(bloque);
+        float tabla = anchos.equipo + anchos.numero + anchos.jugador + anchos.puntos
+                + bloque.columnas.size() * 2 * 5.6f;
+        return tabla + 16f;
+    }
+
+    private Anchos anchos(Bloque bloque) {
         int equipo = "Equipo".length();
         int numero = 1;
         int jugador = "Jugador".length();
@@ -334,16 +366,7 @@ public class ReporteTarjetasService {
             numero = Math.max(numero, String.valueOf(fila.numero).length());
             jugador = Math.max(jugador, nombrePropio(fila.jugador).length());
         }
-        StringBuilder grupo = new StringBuilder("<colgroup>");
-        grupo.append("<col style=\"width:").append(milimetros(equipo)).append("mm\"/>");
-        grupo.append("<col style=\"width:").append(milimetros(numero)).append("mm\"/>");
-        grupo.append("<col style=\"width:").append(milimetros(jugador)).append("mm\"/>");
-        for (int i = 0; i < bloque.columnas.size(); i++) {
-            grupo.append("<col style=\"width:5.6mm\"/><col style=\"width:5.6mm\"/>");
-        }
-        grupo.append("<col style=\"width:").append(milimetros("FP".length())).append("mm\"/>");
-        grupo.append("</colgroup>");
-        return grupo.toString();
+        return new Anchos(milimetros(equipo), milimetros(numero), milimetros(jugador), milimetros("FP".length()));
     }
 
     private int milimetros(int caracteres) {
@@ -434,7 +457,7 @@ public class ReporteTarjetasService {
         return luz < 140 ? "#ffffff" : "#163a5f";
     }
 
-    private String documento(League liga, String cuerpo) {
+    private String documento(League liga, String cuerpo, float anchoMm) {
         String logo = "";
         if (liga.getLogo() != null && liga.getLogo().length > 0) {
             String tipo = liga.getLogoContentType() == null ? "image/png" : liga.getLogoContentType();
@@ -442,7 +465,7 @@ public class ReporteTarjetasService {
                     + Base64.getEncoder().encodeToString(liga.getLogo()) + "\" alt=\"\"/>";
         }
         return "<html><head><meta charset=\"utf-8\"/><style>"
-                + "@page { size: 297mm 210mm; margin: 10mm 8mm 10mm; @bottom-center { content: counter(page); font-size: 9px; } }"
+                + "@page { size: " + anchoMm + "mm 210mm; margin: 10mm 8mm 10mm; @bottom-center { content: counter(page); font-size: 9px; } }"
                 + "body { font-family: sans-serif; font-size: 10px; color: #163a5f; }"
                 + ".cabeza { text-align: center; margin-bottom: 12px; }"
                 + ".logo { height: 58px; }"
@@ -464,6 +487,7 @@ public class ReporteTarjetasService {
                 + "td.equipo, td.jugador { white-space: nowrap; }"
                 + "td.cuadro { text-align: center; font-weight: 700; font-size: 8px; }"
                 + "td.susp { background: #f3c98b; color: #163a5f; }"
+                + "td.elim { background: #c62828; color: white; }"
                 + "th.puntos, td.puntos { text-align: center; font-weight: 700; }"
                 + "td.total { font-weight: 700; background: #163a5f; color: white; }"
                 + "</style></head><body><div class=\"cabeza\">" + logo
@@ -496,6 +520,20 @@ public class ReporteTarjetasService {
                 .anyMatch(membership -> membership.getLeague().getId().equals(leagueId));
         if (!miembro) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes acceso a esta liga");
+        }
+    }
+
+    private static final class Anchos {
+        private final int equipo;
+        private final int numero;
+        private final int jugador;
+        private final int puntos;
+
+        private Anchos(int equipo, int numero, int jugador, int puntos) {
+            this.equipo = equipo;
+            this.numero = numero;
+            this.jugador = jugador;
+            this.puntos = puntos;
         }
     }
 
@@ -532,6 +570,6 @@ public class ReporteTarjetasService {
         private String jugador;
         private int puntos;
         private final Map<UUID, TarjetaEnJornada> porJornada = new HashMap<>();
-        private final Set<UUID> marcadas = new HashSet<>();
+        private final Map<UUID, String> marcas = new HashMap<>();
     }
 }

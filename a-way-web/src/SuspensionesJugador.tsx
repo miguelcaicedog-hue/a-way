@@ -221,11 +221,17 @@ function SuspensionModal({
     cargar().catch((reason: Error) => setError(reason.message))
   }, [jugadorId, categoryId])
 
+  const opcion = (detalle?.opciones ?? []).find((item) => item.motivo === motivo)
+
   async function agregar() {
     if (!motivo) return
     const cantidad = Number(jornadas)
     if (motivo === 'SANCION' && (!Number.isInteger(cantidad) || cantidad < 1)) {
       setError('Indica las jornadas de la sanción')
+      return
+    }
+    if (opcion?.eligeInicio && !jornadaInicioId) {
+      setError('Elige la jornada de inicio')
       return
     }
     setOcupado(true)
@@ -238,7 +244,7 @@ function SuspensionModal({
           categoryId,
           motivo,
           jornadas: motivo === 'SANCION' ? cantidad : null,
-          jornadaInicioId: motivo === 'SANCION' ? jornadaInicioId : null,
+          jornadaInicioId: opcion?.eligeInicio ? jornadaInicioId : null,
           observacion,
         }),
       })
@@ -293,7 +299,7 @@ function SuspensionModal({
               />
             </label>
           )}
-          {motivo === 'SANCION' && (
+          {opcion?.eligeInicio && (
             <label>
               Jornada de inicio
               <select value={jornadaInicioId} onChange={(event) => setJornadaInicioId(event.target.value)}>
@@ -318,7 +324,7 @@ function SuspensionModal({
             <li key={item.id}>
               <span>{item.etiqueta}</span>
               <span>{item.jornadaInicio}</span>
-              <span>{item.motivo === 'FALTA_GRAVE' ? 'Todas' : `${item.jornadas} jornadas`}</span>
+              <span>{item.motivo === 'FALTA_GRAVE' ? 'Resto del campeonato' : `${item.jornadas} jornadas`}</span>
               {item.observacion && <span>{item.observacion}</span>}
               <button type="button" className="ghost" disabled={ocupado} onClick={() => quitar(item.id)}>Quitar</button>
             </li>
