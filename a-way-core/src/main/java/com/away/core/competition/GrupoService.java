@@ -49,7 +49,13 @@ public class GrupoService {
         List<Grupo> actuales = activos(category.getId());
         Set<String> nombres = new HashSet<>();
         int orden = 0;
+        String usuario = usuario();
         for (Grupo grupo : actuales) {
+            if ("GRUPO GENERAL".equals(grupo.getNombre())) {
+                grupo.setNombre("POR DEFECTO");
+                auditar(grupo, usuario, false);
+                grupos.save(grupo);
+            }
             nombres.add(grupo.getNombre());
             orden = Math.max(orden, grupo.getOrden());
         }
@@ -281,7 +287,7 @@ public class GrupoService {
     private List<String> nombresEsperados(int cantidad) {
         List<String> nombres = new ArrayList<>();
         if (cantidad <= 1) {
-            nombres.add("GRUPO GENERAL");
+            nombres.add("POR DEFECTO");
             return nombres;
         }
         for (int indice = 0; indice < cantidad; indice++) {
