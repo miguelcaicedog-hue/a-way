@@ -21,16 +21,19 @@ public class ReporteController {
     private final ReportePagoArbitrosService pagoArbitros;
     private final ReporteHorariosService reporteHorarios;
     private final ReporteGoleadoresService reporteGoleadores;
+    private final ReporteCalendarioService reporteCalendario;
 
     public ReporteController(ReporteTarjetasService tarjetas, ReporteJugadoresService jugadores,
                              ReporteCobrosService reporteCobros, ReportePagoArbitrosService pagoArbitros,
-                             ReporteHorariosService reporteHorarios, ReporteGoleadoresService reporteGoleadores) {
+                             ReporteHorariosService reporteHorarios, ReporteGoleadoresService reporteGoleadores,
+                             ReporteCalendarioService reporteCalendario) {
         this.tarjetas = tarjetas;
         this.jugadores = jugadores;
         this.reporteCobros = reporteCobros;
         this.pagoArbitros = pagoArbitros;
         this.reporteHorarios = reporteHorarios;
         this.reporteGoleadores = reporteGoleadores;
+        this.reporteCalendario = reporteCalendario;
     }
 
     @GetMapping(value = "/tarjetas-suspensiones", produces = MediaType.APPLICATION_PDF_VALUE)
@@ -119,6 +122,18 @@ public class ReporteController {
         byte[] pdf = jugadores.jugadoresPorEquipo(editionId, categoryId);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"jugadores-por-equipo.pdf\"")
+                .body(pdf);
+    }
+
+    @GetMapping(value = "/calendario", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> calendario(@RequestParam UUID categoryId,
+                                             @RequestParam(required = false) UUID groupId,
+                                             @RequestParam(defaultValue = "false") boolean todos,
+                                             @RequestParam(required = false) String desde) {
+        LocalDate fechaDesde = desde == null || desde.isBlank() ? null : LocalDate.parse(desde);
+        byte[] pdf = reporteCalendario.calendario(categoryId, groupId, todos, fechaDesde);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"calendario.pdf\"")
                 .body(pdf);
     }
 }

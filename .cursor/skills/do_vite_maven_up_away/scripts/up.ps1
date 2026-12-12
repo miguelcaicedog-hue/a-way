@@ -25,7 +25,8 @@ if (-not $llave) {
 $env:APP_CIFRADO_LLAVE = $llave
 
 # No tocar postgres. Solo liberar 8080 y 443 de los contenedores de API y web.
-docker compose stop a-way-core a-way-web 2>$null
+# Docker escribe progreso en stderr; con Stop eso aborta el script.
+cmd /c "docker compose stop a-way-core a-way-web >nul 2>&1"
 
 Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -match 'vite' } |

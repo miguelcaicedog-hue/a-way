@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api } from './api'
 import { FechaCampo } from './Fecha'
+import { IconoPdf } from './DescargarImagen'
 
 type Profile = {
   master: boolean
@@ -45,18 +46,40 @@ function canWrite(profile: Profile) {
   return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
 }
 
+function fechaEfectiva(partido: Partido, jornada: Jornada) {
+  return partido.fecha ?? jornada.fecha
+}
+
+function filtrarJornadas(jornadas: Jornada[], desde: string) {
+  if (!desde) {
+    return jornadas
+  }
+  return jornadas
+    .map((jornada) => ({
+      ...jornada,
+      partidos: jornada.partidos.filter((partido) => {
+        const fecha = fechaEfectiva(partido, jornada)
+        return Boolean(fecha && fecha >= desde)
+      }),
+    }))
+    .filter((jornada) => jornada.partidos.length > 0)
+}
+
 export function CalendarioScreen({ profile, editionId }: { profile: Profile; editionId: string }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState('')
   const [groupId, setGroupId] = useState('')
   const [verTodos, setVerTodos] = useState(false)
+  const [fechaDesde, setFechaDesde] = useState('')
   const [panel, setPanel] = useState<Panel | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [equiposSinMatch, setEquiposSinMatch] = useState<string[]>([])
+  const [ocupado, setOcupado] = useState(false)
   const solicitud = useRef(0)
   const archivoRef = useRef<HTMLInputElement>(null)
   const writable = canWrite(profile)
   const grupoActual = verTodos ? '' : (groupId || panel?.groupId || '')
+  const jornadasVisibles = filtrarJornadas(panel?.jornadas ?? [], fechaDesde)
 
   function publicar(promesa: Promise<Panel>) {
     const marca = ++solicitud.current
@@ -85,6 +108,7 @@ export function CalendarioScreen({ profile, editionId }: { profile: Profile; edi
       setCategoryId('')
       setGroupId('')
       setVerTodos(false)
+      setFechaDesde('')
       return
     }
     api<Category[]>(`/api/categories?editionId=${editionId}`)
@@ -93,6 +117,7 @@ export function CalendarioScreen({ profile, editionId }: { profile: Profile; edi
         setCategoryId(items[0]?.id ?? '')
         setGroupId('')
         setVerTodos(false)
+        setFechaDesde('')
       })
       .catch((reason: Error) => setError(reason.message))
   }, [editionId])
@@ -153,6 +178,34 @@ export function CalendarioScreen({ profile, editionId }: { profile: Profile; edi
     }
   }
 
+  async function descargarPdf() {
+    if (!categoryId || jornadasVisibles.length === 0) return
+    setOcupado(true)
+    setError(null)
+    try {
+      const params = new URLSearchParams({ categoryId })
+      if (verTodos) params.set('todos', 'true')
+      else if (grupoActual) params.set('groupId', grupoActual)
+      if (fechaDesde) params.set('desde', fechaDesde)
+      const response = await fetch(`/api/reportes/calendario?${params.toString()}`, { credentials: 'include' })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
+        throw new Error(body.error ?? 'No se pudo descargar el PDF')
+      }
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const enlace = document.createElement('a')
+      enlace.href = url
+      enlace.download = `calendario${fechaDesde ? `-${fechaDesde}` : ''}.pdf`
+      enlace.click()
+      URL.revokeObjectURL(url)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo descargar el PDF')
+    } finally {
+      setOcupado(false)
+    }
+  }
+
   const hayCalendario = (panel?.jornadas.length ?? 0) > 0
   const hayGrupos = (panel?.grupos.length ?? 0) > 0
   const puedeCargar = writable && Boolean(grupoActual) && hayGrupos && !hayCalendario
@@ -201,6 +254,19 @@ export function CalendarioScreen({ profile, editionId }: { profile: Profile; edi
               ))}
             </select>
           </label>
+          <label>
+            Fecha desde
+            <FechaCampo value={fechaDesde || null} onChange={(fecha) => setFechaDesde(fecha ?? '')} ariaLabel="Fecha desde" />
+          </label>
+          <button
+            type="button"
+            className="con-icono descarga-pdf"
+            disabled={!categoryId || jornadasVisibles.length === 0 || ocupado}
+            onClick={() => void descargarPdf()}
+          >
+            <IconoPdf />
+            Descargar PDF
+          </button>
           {writable && categoryId && (
             <div className="actions">
               <button type="button" onClick={() => ejecutar(conGrupo('/api/calendario/generar'), 'POST', { categoryId })}>
@@ -230,9 +296,12 @@ export function CalendarioScreen({ profile, editionId }: { profile: Profile; edi
       {panel && hayGrupos && !hayCalendario && !verTodos && (
         <p>No hay calendario para este grupo. Carga el archivo predefinido o genera el calendario de la categoría.</p>
       )}
-      {panel && hayCalendario && (
+      {panel && hayCalendario && jornadasVisibles.length === 0 && (
+        <p>No hay partidos a partir de la fecha seleccionada.</p>
+      )}
+      {panel && jornadasVisibles.length > 0 && (
         <div className="calendario">
-          {panel.jornadas.map((jornada) => (
+          {jornadasVisibles.map((jornada) => (
             <article key={jornada.id} className="jornada">
               <header>
                 <h2>{jornada.nombre}</h2>
