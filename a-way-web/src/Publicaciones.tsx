@@ -372,7 +372,11 @@ export function PublicacionesScreen({
     const token = serie.current + 1
     serie.current = token
     const titulo = formato.tablas.find((tabla) => tabla.tipo === tipo)?.titulo ?? ''
-    dibujarPublicacion(nodo, formato, tipo, titulo, fecha, columnas, filas, () => serie.current === token)
+    const nombreCategoria = categorias.find((item) => item.id === categoryId)?.name ?? ''
+    const nombreGrupo = tipo === 'POSICIONES'
+      ? (grupos.find((item) => (item.id ?? item.nombre) === grupoId)?.nombre ?? '')
+      : ''
+    dibujarPublicacion(nodo, formato, tipo, titulo, fecha, columnas, filas, () => serie.current === token, nombreCategoria, nombreGrupo)
       .then(() => {
         if (serie.current === token) {
           setError((actual) => (actual && /is not defined|fondo de la publicación|plantilla|estilo de la tabla|preparar la imagen/.test(actual) ? null : actual))
@@ -381,7 +385,7 @@ export function PublicacionesScreen({
       .catch((caught: Error) => {
         if (serie.current === token) setError(caught.message)
       })
-  }, [formato, tipo, fecha, columnas, filas])
+  }, [formato, tipo, fecha, columnas, filas, categorias, categoryId, grupos, grupoId])
 
   function cambiar<K extends keyof Formato>(campo: K, valor: Formato[K]) {
     setFormato((actual) => (actual ? { ...actual, [campo]: valor } : actual))
@@ -524,6 +528,12 @@ export function PublicacionesScreen({
               <Numero etiqueta="Tamaño del icono" valor={formato.fechaIconoTamano} disabled={!writable} onChange={(valor) => cambiar('fechaIconoTamano', valor)} />
               <div className="formato-marcas">
                 <Marca etiqueta="Negrita" valor={formato.fechaNegrita} disabled={!writable} onChange={(valor) => cambiar('fechaNegrita', valor)} />
+              </div>
+            </Grupo>
+            <Grupo titulo="Cabecera de tabla">
+              <div className="formato-marcas">
+                <Marca etiqueta="MOSTRAR GRUPO" valor={Boolean(formato.mostrarGrupo)} disabled={!writable} onChange={(valor) => cambiar('mostrarGrupo', valor)} />
+                <Marca etiqueta="MOSTRAR CATEGORIA" valor={Boolean(formato.mostrarCategoria)} disabled={!writable} onChange={(valor) => cambiar('mostrarCategoria', valor)} />
               </div>
             </Grupo>
             {[...formato.tablas]

@@ -51,6 +51,12 @@ public class FormatoPublicacion {
     @Column(name = "fecha_habilitado", nullable = false)
     private boolean fechaHabilitado = true;
 
+    @Column(name = "mostrar_grupo", nullable = false)
+    private boolean mostrarGrupo = false;
+
+    @Column(name = "mostrar_categoria", nullable = false)
+    private boolean mostrarCategoria = false;
+
     @Column(name = "titulo_negrita", nullable = false)
     private boolean tituloNegrita;
 
@@ -246,6 +252,22 @@ public class FormatoPublicacion {
 
     public void setFechaHabilitado(boolean fechaHabilitado) {
         this.fechaHabilitado = fechaHabilitado;
+    }
+
+    public boolean isMostrarGrupo() {
+        return mostrarGrupo;
+    }
+
+    public void setMostrarGrupo(boolean mostrarGrupo) {
+        this.mostrarGrupo = mostrarGrupo;
+    }
+
+    public boolean isMostrarCategoria() {
+        return mostrarCategoria;
+    }
+
+    public void setMostrarCategoria(boolean mostrarCategoria) {
+        this.mostrarCategoria = mostrarCategoria;
     }
 
     public boolean isTituloNegrita() {

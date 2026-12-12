@@ -264,7 +264,13 @@ export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; l
           </label>
           <button type="button" disabled={ocupado} onClick={() => mover(true)}>FILTRAR FECHA ANTERIOR</button>
           <button type="button" disabled={ocupado} onClick={() => mover(false)}>FILTRAR PROXIMA FECHA</button>
-          <BotonDescargarImagen leagueId={leagueId} tipo="GOLEADORES" fecha={fecha} goleadores={panel?.goleadores ?? []} />
+          <BotonDescargarImagen
+            leagueId={leagueId}
+            tipo="GOLEADORES"
+            fecha={fecha}
+            goleadores={panel?.goleadores ?? []}
+            nombreCategoria={categories.find((item) => item.id === categoryId)?.name ?? ''}
+          />
           <span className="menu-descarga" ref={menuPdfRef}>
             <button type="button" className="con-icono descarga-pdf" disabled={!fecha || descargando} aria-expanded={menuPdf} onClick={() => setMenuPdf((abierto) => !abierto)}>
               <IconoPdf />

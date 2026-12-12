@@ -481,7 +481,14 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
     <section className="catalog">
       <div className="reloj-descargas">
         <span className="reloj-botones">
-          <BotonDescargarImagen leagueId={leagueId} tipo="RESULTADOS" fecha={fecha} etiqueta="DESCARGAR RESULTADOS" resultados={panel?.partidos ?? []} />
+          <BotonDescargarImagen
+            leagueId={leagueId}
+            tipo="RESULTADOS"
+            fecha={fecha}
+            etiqueta="DESCARGAR RESULTADOS"
+            resultados={panel?.partidos ?? []}
+            nombreCategoria={categories.find((item) => item.id === categoryId)?.name ?? ''}
+          />
           <button type="button" className="con-icono descarga-pdf" disabled={!fecha || ocupado} onClick={() => void descargarAmonestados()}>
             <IconoPdf />
             AMONESTADOS Y SUSPENDIDOS

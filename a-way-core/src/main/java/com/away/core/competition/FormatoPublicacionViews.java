@@ -25,6 +25,8 @@ public class FormatoPublicacionViews {
         private final boolean subtituloHabilitado;
         private final boolean lugarHabilitado;
         private final boolean fechaHabilitado;
+        private final boolean mostrarGrupo;
+        private final boolean mostrarCategoria;
         private final boolean tituloNegrita;
         private final boolean tituloCursiva;
         private final String tituloFamilia;
@@ -71,6 +73,8 @@ public class FormatoPublicacionViews {
             this.subtituloHabilitado = formato.isSubtituloHabilitado();
             this.lugarHabilitado = formato.isLugarHabilitado();
             this.fechaHabilitado = formato.isFechaHabilitado();
+            this.mostrarGrupo = formato.isMostrarGrupo();
+            this.mostrarCategoria = formato.isMostrarCategoria();
             this.tituloNegrita = formato.isTituloNegrita();
             this.tituloCursiva = formato.isTituloCursiva();
             this.tituloFamilia = formato.getTituloFamilia();
@@ -116,6 +120,8 @@ public class FormatoPublicacionViews {
         public boolean isSubtituloHabilitado() { return subtituloHabilitado; }
         public boolean isLugarHabilitado() { return lugarHabilitado; }
         public boolean isFechaHabilitado() { return fechaHabilitado; }
+        public boolean isMostrarGrupo() { return mostrarGrupo; }
+        public boolean isMostrarCategoria() { return mostrarCategoria; }
         public boolean isTituloNegrita() { return tituloNegrita; }
         public boolean isTituloCursiva() { return tituloCursiva; }
         public String getTituloFamilia() { return tituloFamilia; }
@@ -279,6 +285,8 @@ public class FormatoPublicacionViews {
         private boolean subtituloHabilitado = true;
         private boolean lugarHabilitado = true;
         private boolean fechaHabilitado = true;
+        private boolean mostrarGrupo;
+        private boolean mostrarCategoria;
         private boolean tituloNegrita;
         private boolean tituloCursiva;
         private String tituloFamilia;
@@ -329,6 +337,10 @@ public class FormatoPublicacionViews {
         public void setLugarHabilitado(boolean lugarHabilitado) { this.lugarHabilitado = lugarHabilitado; }
         public boolean isFechaHabilitado() { return fechaHabilitado; }
         public void setFechaHabilitado(boolean fechaHabilitado) { this.fechaHabilitado = fechaHabilitado; }
+        public boolean isMostrarGrupo() { return mostrarGrupo; }
+        public void setMostrarGrupo(boolean mostrarGrupo) { this.mostrarGrupo = mostrarGrupo; }
+        public boolean isMostrarCategoria() { return mostrarCategoria; }
+        public void setMostrarCategoria(boolean mostrarCategoria) { this.mostrarCategoria = mostrarCategoria; }
         public boolean isTituloNegrita() { return tituloNegrita; }
         public void setTituloNegrita(boolean tituloNegrita) { this.tituloNegrita = tituloNegrita; }
         public boolean isTituloCursiva() { return tituloCursiva; }

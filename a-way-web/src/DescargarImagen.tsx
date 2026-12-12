@@ -104,6 +104,7 @@ export function BotonDescargarImagen({
   resultados = [],
   grupos = [],
   horarios = [],
+  nombreCategoria = '',
   etiqueta = 'Descargar imagen',
 }: {
   leagueId: string
@@ -115,6 +116,7 @@ export function BotonDescargarImagen({
   resultados?: Resultado[]
   grupos?: Grupo[]
   horarios?: Horario[]
+  nombreCategoria?: string
 }) {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -133,7 +135,18 @@ export function BotonDescargarImagen({
       for (const pieza of piezas) {
         const canvas = document.createElement('canvas')
         const titulo = formato.tablas.find((tabla) => tabla.tipo === tipo)?.titulo || TITULOS[tipo]
-        await dibujarPublicacion(canvas, formato, tipo, titulo, pieza.fecha ?? fecha, pieza.columnas, pieza.filas)
+        await dibujarPublicacion(
+          canvas,
+          formato,
+          tipo,
+          titulo,
+          pieza.fecha ?? fecha,
+          pieza.columnas,
+          pieza.filas,
+          undefined,
+          nombreCategoria,
+          pieza.nombreGrupo ?? '',
+        )
         const sufijo = pieza.nombre ? `-${pieza.nombre}` : ''
         const dia = fecha ?? new Date().toISOString().slice(0, 10)
         await guardar(canvas, `${tipo.toLowerCase()}-${dia}${sufijo}.png`)
@@ -169,6 +182,7 @@ function armar(
   if (tipo === 'GOLEADORES') {
     return [{
       nombre: '',
+      nombreGrupo: '',
       fecha: null as string | null,
       columnas: columnasGoleadores(),
       filas: filasGoleadores(goleadores),
@@ -177,6 +191,7 @@ function armar(
   if (tipo === 'RESULTADOS') {
     return [{
       nombre: '',
+      nombreGrupo: '',
       fecha: null,
       columnas: columnasResultados(),
       filas: resultados.map((partido) => ({
@@ -192,6 +207,7 @@ function armar(
   if (tipo === 'HORARIOS') {
     return [{
       nombre: '',
+      nombreGrupo: '',
       fecha: null,
       columnas: columnasHorarios(),
       filas: filasHorarios(horarios),
@@ -208,6 +224,7 @@ function armar(
   const lista = grupos.length > 0 ? grupos : [{ id: null, nombre: '', equipos: [] }]
   return lista.map((grupo) => ({
     nombre: grupos.length > 1 ? grupo.nombre.toLowerCase().replace(/\s+/g, '-') : '',
+    nombreGrupo: grupo.nombre ?? '',
     fecha: null,
     columnas,
     filas: grupo.equipos.map((fila) => ({

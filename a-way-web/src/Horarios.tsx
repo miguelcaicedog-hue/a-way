@@ -297,6 +297,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
               textoLocal: partido.textoLocal,
               textoVisita: partido.textoVisita,
             }))}
+            nombreCategoria={categories.find((item) => item.id === categoryId)?.name ?? ''}
           />
           <button type="button" className="con-icono descarga-pdf" disabled={ocupado} onClick={() => void descargarPdf()}>
             <IconoPdf />

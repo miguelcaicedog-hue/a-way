@@ -64,6 +64,8 @@ export type Formato = {
   subtituloHabilitado: boolean
   lugarHabilitado: boolean
   fechaHabilitado: boolean
+  mostrarGrupo: boolean
+  mostrarCategoria: boolean
   tituloNegrita: boolean
   tituloCursiva: boolean
   tituloFamilia: string
@@ -224,6 +226,8 @@ export async function dibujarPublicacion(
   columnas: ColumnaImagen[],
   filas: FilaImagen[],
   vigente: () => boolean = () => true,
+  nombreCategoria = '',
+  nombreGrupo = '',
 ) {
   const tabla = formato.tablas.find((item) => item.tipo === tipo)
   if (!tabla) {
@@ -342,39 +346,57 @@ export async function dibujarPublicacion(
   if (columnas.length === 0) {
     return
   }
+  const partesCabecera: string[] = []
+  if (formato.mostrarCategoria && nombreCategoria.trim()) partesCabecera.push(`CATEGORIA: ${nombreCategoria.trim()}`)
+  if (formato.mostrarGrupo && nombreGrupo.trim()) partesCabecera.push(`GRUPO: ${nombreGrupo.trim()}`)
+  const textoGrupoCategoria = partesCabecera.join(' · ')
+  const conBanda = textoGrupoCategoria.length > 0
+
   const izquierda = px(tabla.tablaX)
   const arriba = py(tabla.tablaY)
   const ancho = px(tabla.tablaAncho)
   const disponible = canvas.height - arriba - py(16)
   const altoCabecera = py(tabla.cabeceraAlto)
+  const altoBanda = conBanda ? altoCabecera : 0
   let altoFila = py(tabla.filaAlto)
   const minimo = py(22)
-  if (filas.length > 0 && altoCabecera + filas.length * altoFila > disponible) {
-    altoFila = Math.max(minimo, (disponible - altoCabecera) / filas.length)
+  const fijoSuperior = altoBanda + altoCabecera
+  if (filas.length > 0 && fijoSuperior + filas.length * altoFila > disponible) {
+    altoFila = Math.max(minimo, (disponible - fijoSuperior) / filas.length)
   }
-  const cupo = Math.max(0, Math.floor((disponible - altoCabecera) / Math.max(altoFila, 1)))
+  const cupo = Math.max(0, Math.floor((disponible - fijoSuperior) / Math.max(altoFila, 1)))
   const visibles = filas.slice(0, cupo)
-  const alto = altoCabecera + visibles.length * altoFila
+  const alto = fijoSuperior + visibles.length * altoFila
   const anchos = anchosDeColumnas(ctx, tabla, columnas, visibles, ancho, altoFila, px)
   const anchoTabla = anchos.reduce((suma, item) => suma + item, 0)
+  const cabeceraY = arriba + altoBanda
 
   ctx.textBaseline = 'middle'
   ctx.lineWidth = Math.max(1, px(tabla.bordeGrosor))
   ctx.strokeStyle = tabla.bordeColor
   ctx.font = fuente(px(tabla.cabeceraTamano), 'Arial', true, false)
+
+  if (conBanda) {
+    ctx.fillStyle = tabla.cabeceraFondo
+    ctx.fillRect(izquierda, arriba, anchoTabla, altoBanda)
+    ctx.fillStyle = tabla.cabeceraColor
+    ctx.textAlign = 'center'
+    ctx.fillText(recortar(ctx, textoGrupoCategoria, anchoTabla - px(16)), izquierda + anchoTabla / 2, arriba + altoBanda / 2)
+  }
+
   let cursor = izquierda
   columnas.forEach((columna, indice) => {
     ctx.fillStyle = tabla.cabeceraFondo
-    ctx.fillRect(cursor, arriba, anchos[indice], altoCabecera)
+    ctx.fillRect(cursor, cabeceraY, anchos[indice], altoCabecera)
     ctx.fillStyle = tabla.cabeceraColor
     ctx.textAlign = 'center'
-    ctx.fillText(recortar(ctx, columna.titulo, anchos[indice] - px(8)), cursor + anchos[indice] / 2, arriba + altoCabecera / 2)
+    ctx.fillText(recortar(ctx, columna.titulo, anchos[indice] - px(8)), cursor + anchos[indice] / 2, cabeceraY + altoCabecera / 2)
     cursor += anchos[indice]
   })
 
   const agrupar = tabla.agruparPrimeraColumna && columnas.length > 0
   visibles.forEach((fila, indiceFila) => {
-    const filaY = arriba + altoCabecera + indiceFila * altoFila
+    const filaY = cabeceraY + altoCabecera + indiceFila * altoFila
     let x = izquierda
     fila.valores.forEach((valor, indice) => {
       const columna = columnas[indice]
@@ -412,13 +434,17 @@ export async function dibujarPublicacion(
   ctx.rect(izquierda, arriba, anchoTabla, alto)
   for (let indice = 1; indice < columnas.length; indice += 1) {
     const x = izquierda + anchos.slice(0, indice).reduce((suma, item) => suma + item, 0)
-    ctx.moveTo(x, arriba)
+    ctx.moveTo(x, cabeceraY)
     ctx.lineTo(x, arriba + alto)
   }
-  ctx.moveTo(izquierda, arriba + altoCabecera)
-  ctx.lineTo(izquierda + anchoTabla, arriba + altoCabecera)
+  if (conBanda) {
+    ctx.moveTo(izquierda, cabeceraY)
+    ctx.lineTo(izquierda + anchoTabla, cabeceraY)
+  }
+  ctx.moveTo(izquierda, cabeceraY + altoCabecera)
+  ctx.lineTo(izquierda + anchoTabla, cabeceraY + altoCabecera)
   for (let indice = 1; indice <= visibles.length; indice += 1) {
-    const y = arriba + altoCabecera + indice * altoFila
+    const y = cabeceraY + altoCabecera + indice * altoFila
     const cortaPrimera = agrupar && indice < visibles.length && visibles[indice].valores[0] === visibles[indice - 1].valores[0]
     ctx.moveTo(cortaPrimera ? izquierda + anchos[0] : izquierda, y)
     ctx.lineTo(izquierda + anchoTabla, y)
