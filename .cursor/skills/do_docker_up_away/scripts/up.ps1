@@ -1,9 +1,13 @@
 ﻿$ErrorActionPreference = 'Stop'
-Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..'))
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')
+Set-Location $repoRoot
 
 if (-not (Test-Path 'docker-compose.yml')) {
     throw 'No está docker-compose.yml. Ejecuta la skill desde la raíz del repositorio a-way.'
 }
+
+. (Join-Path $PSScriptRoot '..\..\lib\Bump-BuildNumber.ps1')
+$buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
 
 $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
 if (-not $llave) {
@@ -46,7 +50,7 @@ if ($servicios -notcontains 'postgres') {
     throw 'postgres no está en marcha. Esta skill no lo levanta ni lo detiene; arráncalo aparte y vuelve a intentar.'
 }
 
-Write-Output 'Reconstruyendo e iniciando solo a-way-core y a-way-web (postgres no se toca)...'
+Write-Output "Reconstruyendo e iniciando solo a-way-core y a-way-web con BUILD_NUMBER=$buildNumber (postgres no se toca)..."
 docker compose up --build -d --no-deps a-way-core a-way-web
 if ($LASTEXITCODE -ne 0) {
     throw 'docker compose up --build -d --no-deps a-way-core a-way-web falló.'
@@ -72,6 +76,8 @@ if (-not $ok) {
 }
 
 docker compose ps
+Write-Output "BUILD_NUMBER=$buildNumber"
+Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
 Write-Output 'postgres no se tocó'

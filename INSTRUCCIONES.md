@@ -155,9 +155,11 @@ powershell -File .cursor/skills/do_vite_maven_up_away/scripts/up.ps1
 
 `do_backup_away` levanta solo el contenedor `postgres` si está detenido. No restaura la base ni borra volcados anteriores. La carpeta `backups/` no se sube a git. Para recuperar un volcado, sigue [BACKUP.md](BACKUP.md).
 
-`do_docker_up_away` hace `docker compose up --build -d --no-deps a-way-core a-way-web`, necesita `APP_CIFRADO_LLAVE` en el entorno, libera el 443/8080 si Vite o Maven local están ocupándolos, y no toca `postgres`.
+`do_docker_up_away` hace `docker compose up --build -d --no-deps a-way-core a-way-web`, necesita `APP_CIFRADO_LLAVE` en el entorno, libera el 443/8080 si Vite o Maven local están ocupándolos, y no toca `postgres`. En cada build incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
 
-`do_vite_maven_up_away` arranca Maven y Vite en local con el código del disco, necesita `APP_CIFRADO_LLAVE`, libera `a-way-core` y `a-way-web` en Docker si ocupan puertos, y no toca `postgres`.
+`do_vite_maven_up_away` arranca Maven y Vite en local con el código del disco, necesita `APP_CIFRADO_LLAVE`, libera `a-way-core` y `a-way-web` en Docker si ocupan puertos, y no toca `postgres`. En cada arranque incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
+
+El contador vive en el archivo `BUILD_NUMBER` de la raíz del repo (ignorado por git). Docker Compose pasa el valor como build arg a `a-way-core` y `a-way-web`.
 
 ## Rutas del proyecto, el volumen y el tablespace
 

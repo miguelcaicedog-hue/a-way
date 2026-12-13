@@ -12,6 +12,9 @@ if (-not (Test-Path 'a-way-web\package.json')) {
     throw 'No está a-way-web. Comprueba la raíz del repositorio.'
 }
 
+. (Join-Path $PSScriptRoot '..\..\lib\Bump-BuildNumber.ps1')
+$buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
+
 $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
 if (-not $llave) {
     $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'User')
@@ -58,15 +61,15 @@ $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
 if (-not $npm) { $npm = Get-Command npm -ErrorAction SilentlyContinue }
 if (-not $npm) { throw 'No se encontró npm en el PATH.' }
 
-Write-Output 'Iniciando API con Maven (código actual)...'
+Write-Output "Iniciando API con Maven (BUILD_NUMBER=$buildNumber)..."
 $api = Start-Process -FilePath $mvn.Source `
-    -ArgumentList @('-DskipTests', 'spring-boot:run') `
+    -ArgumentList @('-DskipTests', "-Dbuild.number=$buildNumber", 'spring-boot:run') `
     -WorkingDirectory (Join-Path $repoRoot 'a-way-core') `
     -PassThru -NoNewWindow `
     -RedirectStandardOutput $apiOut `
     -RedirectStandardError $apiErr
 
-Write-Output 'Iniciando pantalla con Vite (código actual)...'
+Write-Output "Iniciando pantalla con Vite (BUILD_NUMBER=$buildNumber)..."
 $web = Start-Process -FilePath $npm.Source `
     -ArgumentList @('run', 'dev') `
     -WorkingDirectory (Join-Path $repoRoot 'a-way-web') `
@@ -122,6 +125,8 @@ if (-not $okWeb) {
     throw "Vite no quedó listo a tiempo. Revisa $webOut / $webErr"
 }
 
+Write-Output "BUILD_NUMBER=$buildNumber"
+Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
 Write-Output 'postgres no se tocó'

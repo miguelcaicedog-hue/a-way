@@ -17,7 +17,10 @@ services:
       - "5432:5432"
 
   a-way-core:
-    build: ./a-way-core
+    build:
+      context: ./a-way-core
+      args:
+        BUILD_NUMBER: ${BUILD_NUMBER:-1}
     environment:
       APP_CIFRADO_LLAVE: ${APP_CIFRADO_LLAVE}
       APP_SECRETOS_DIR: /away-data
@@ -32,7 +35,10 @@ services:
       - "8080:8080"
 
   a-way-web:
-    build: ./a-way-web
+    build:
+      context: ./a-way-web
+      args:
+        BUILD_NUMBER: ${BUILD_NUMBER:-1}
     depends_on:
       - a-way-core
     ports:
