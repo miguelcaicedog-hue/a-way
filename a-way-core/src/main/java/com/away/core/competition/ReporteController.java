@@ -83,9 +83,10 @@ public class ReporteController {
     @GetMapping(value = "/horarios", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<byte[]> horarios(@RequestParam UUID editionId,
                                            @RequestParam(required = false) UUID categoryId,
-                                           @RequestParam(required = false) String fecha) {
+                                           @RequestParam(required = false) String fecha,
+                                           @RequestParam(required = false, defaultValue = "JORNADA") String orden) {
         LocalDate dia = fecha == null || fecha.isBlank() ? null : LocalDate.parse(fecha);
-        byte[] pdf = reporteHorarios.horarios(editionId, categoryId, dia);
+        byte[] pdf = reporteHorarios.horarios(editionId, categoryId, dia, orden);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"horarios.pdf\"")
                 .body(pdf);

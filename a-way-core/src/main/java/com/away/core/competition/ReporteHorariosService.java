@@ -39,9 +39,10 @@ public class ReporteHorariosService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] horarios(UUID editionId, UUID categoryId, LocalDate fecha) {
+    public byte[] horarios(UUID editionId, UUID categoryId, LocalDate fecha, String orden) {
         Edition edition = editions.findById(editionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La edición no existe"));
+        boolean porHora = "HORA".equalsIgnoreCase(orden == null ? "" : orden.trim());
         HorarioViews.HorarioPanelView panel = horarios.panel(editionId, categoryId, fecha, null, null);
         String subtitulo = fecha == null ? "Todas las fechas" : fecha.format(DIA);
         if (categoryId != null) {
@@ -50,10 +51,10 @@ public class ReporteHorariosService {
                 subtitulo = subtitulo + " · " + categoria.getName();
             }
         }
-        return ReportePdf.deHtml(documento(edition.getLeague(), subtitulo, cuerpo(panel, categoryId == null)));
+        return ReportePdf.deHtml(documento(edition.getLeague(), subtitulo, cuerpo(panel, categoryId == null, porHora)));
     }
 
-    private String cuerpo(HorarioViews.HorarioPanelView panel, boolean muestraCategoria) {
+    private String cuerpo(HorarioViews.HorarioPanelView panel, boolean muestraCategoria, boolean porHora) {
         List<HorarioViews.HorarioPartidoView> asignados = new ArrayList<>();
         List<HorarioViews.HorarioPartidoView> pendientes = new ArrayList<>();
         for (HorarioViews.HorarioPartidoView partido : panel.getPartidos()) {
@@ -67,14 +68,14 @@ public class ReporteHorariosService {
             return "<p class=\"vacio\">No hay partidos.</p>";
         }
         StringBuilder html = new StringBuilder();
-        html.append(tablasAsignadas(asignados, muestraCategoria));
+        html.append(tablasAsignadas(asignados, muestraCategoria, porHora));
         if (!pendientes.isEmpty()) {
             html.append(tablaPendientes(pendientes, muestraCategoria));
         }
         return html.toString();
     }
 
-    private String tablasAsignadas(List<HorarioViews.HorarioPartidoView> asignados, boolean muestraCategoria) {
+    private String tablasAsignadas(List<HorarioViews.HorarioPartidoView> asignados, boolean muestraCategoria, boolean porHora) {
         Map<LocalDate, List<HorarioViews.HorarioPartidoView>> porDia = new LinkedHashMap<>();
         asignados.sort(Comparator.comparing(HorarioViews.HorarioPartidoView::getFecha));
         for (HorarioViews.HorarioPartidoView partido : asignados) {
@@ -82,7 +83,11 @@ public class ReporteHorariosService {
         }
         StringBuilder html = new StringBuilder();
         for (Map.Entry<LocalDate, List<HorarioViews.HorarioPartidoView>> dia : porDia.entrySet()) {
-            html.append(tablaDia(dia.getKey(), dia.getValue(), muestraCategoria));
+            if (porHora) {
+                html.append(tablaDiaPorHora(dia.getKey(), dia.getValue(), muestraCategoria));
+            } else {
+                html.append(tablaDia(dia.getKey(), dia.getValue(), muestraCategoria));
+            }
         }
         return html.toString();
     }
@@ -126,6 +131,51 @@ public class ReporteHorariosService {
                 + (muestraCategoria ? "<th>Categoría</th>" : "")
                 + "<th>Local</th><th>Visita</th>";
         return tabla(dia.format(TITULO).toUpperCase(new Locale("es", "EC")), columnas, cuerpo.toString(), partidos.size());
+    }
+
+    private String tablaDiaPorHora(LocalDate dia, List<HorarioViews.HorarioPartidoView> partidos, boolean muestraCategoria) {
+        partidos.sort(Comparator
+                .comparing(HorarioViews.HorarioPartidoView::getHora, Comparator.nullsLast(String::compareTo))
+                .thenComparing(partido -> partido.getCanchaNombre() == null ? "" : partido.getCanchaNombre(),
+                        String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(HorarioViews.HorarioPartidoView::getCategoryName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                .thenComparingInt(HorarioViews.HorarioPartidoView::getOrden));
+        StringBuilder cuerpo = new StringBuilder();
+        int inicio = 0;
+        while (inicio < partidos.size()) {
+            HorarioViews.HorarioPartidoView primero = partidos.get(inicio);
+            int fin = inicio + 1;
+            while (fin < partidos.size() && mismaHora(primero, partidos.get(fin))) {
+                fin++;
+            }
+            int span = fin - inicio;
+            for (int indice = inicio; indice < fin; indice++) {
+                HorarioViews.HorarioPartidoView partido = partidos.get(indice);
+                cuerpo.append("<tr>");
+                if (indice == inicio) {
+                    cuerpo.append("<td class=\"grupo\" rowspan=\"").append(span).append("\">")
+                            .append(esc(partido.getHora())).append("</td>");
+                }
+                cuerpo.append("<td>").append(esc(partido.getCanchaNombre())).append("</td>");
+                if (muestraCategoria) {
+                    cuerpo.append("<td class=\"grupo\">").append(esc(partido.getCategoryName())).append("</td>");
+                }
+                cuerpo.append("<td>").append(esc(partido.getTextoLocal())).append("</td>");
+                cuerpo.append("<td>").append(esc(partido.getTextoVisita())).append("</td>");
+                cuerpo.append("</tr>");
+            }
+            inicio = fin;
+        }
+        String columnas = "<th>Hora</th><th>Cancha</th>"
+                + (muestraCategoria ? "<th>Categoría</th>" : "")
+                + "<th>Local</th><th>Visita</th>";
+        return tabla(dia.format(TITULO).toUpperCase(new Locale("es", "EC")), columnas, cuerpo.toString(), partidos.size());
+    }
+
+    private boolean mismaHora(HorarioViews.HorarioPartidoView izquierda, HorarioViews.HorarioPartidoView derecha) {
+        String horaIzquierda = izquierda.getHora();
+        String horaDerecha = derecha.getHora();
+        return horaIzquierda == null ? horaDerecha == null : horaIzquierda.equals(horaDerecha);
     }
 
     private boolean mismaJornada(HorarioViews.HorarioPartidoView izquierda, HorarioViews.HorarioPartidoView derecha) {

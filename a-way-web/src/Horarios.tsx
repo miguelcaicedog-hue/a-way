@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { FechaCampo } from './Fecha'
 import { BotonDescargarImagen, IconoPdf } from './DescargarImagen'
@@ -76,7 +76,18 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
   const [intervalo, setIntervalo] = useState('40')
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [menuPdf, setMenuPdf] = useState(false)
+  const menuPdfRef = useRef<HTMLSpanElement>(null)
   const writable = canWrite(profile)
+
+  useEffect(() => {
+    if (!menuPdf) return
+    function cerrar(event: MouseEvent) {
+      if (!menuPdfRef.current?.contains(event.target as Node)) setMenuPdf(false)
+    }
+    document.addEventListener('mousedown', cerrar)
+    return () => document.removeEventListener('mousedown', cerrar)
+  }, [menuPdf])
 
   useEffect(() => {
     setCategoryId('')
@@ -167,12 +178,12 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
     }
   }
 
-  async function descargarPdf() {
+  async function descargarPdf(orden: 'HORA' | 'JORNADA') {
     if (!editionId) return
     setOcupado(true)
     setError(null)
     try {
-      const params = new URLSearchParams({ editionId })
+      const params = new URLSearchParams({ editionId, orden })
       if (categoryId) params.set('categoryId', categoryId)
       if (fecha) params.set('fecha', fecha)
       const response = await fetch(`/api/reportes/horarios?${params.toString()}`, { credentials: 'include' })
@@ -299,10 +310,18 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
             }))}
             nombreCategoria={categories.find((item) => item.id === categoryId)?.name ?? ''}
           />
-          <button type="button" className="con-icono descarga-pdf" disabled={ocupado} onClick={() => void descargarPdf()}>
-            <IconoPdf />
-            Descargar PDF
-          </button>
+          <span className="menu-descarga" ref={menuPdfRef}>
+            <button type="button" className="con-icono descarga-pdf" disabled={ocupado} aria-expanded={menuPdf} onClick={() => setMenuPdf((abierto) => !abierto)}>
+              <IconoPdf />
+              Descargar PDF
+            </button>
+            {menuPdf && (
+              <span className="menu-descarga-opciones" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf('HORA') }}>Ordenado por Hora</button>
+                <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf('JORNADA') }}>Ordenado por Jornada</button>
+              </span>
+            )}
+          </span>
         </form>
       )}
       {editionId && writable && (
