@@ -26,7 +26,7 @@ public class ReporteHorariosService {
     private static final DateTimeFormatter TITULO = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", new Locale("es", "EC"));
     private static final DateTimeFormatter GENERADO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final ZoneId ZONA = ZoneId.of("America/Guayaquil");
-    private static final int FILAS_EN_HOJA = 24;
+    private static final int FILAS_EN_HOJA = 36;
 
     private final EditionRepository editions;
     private final CategoryRepository categories;
@@ -51,7 +51,7 @@ public class ReporteHorariosService {
                 subtitulo = subtitulo + " · " + categoria.getName();
             }
         }
-        return ReportePdf.deHtml(documento(edition.getLeague(), subtitulo, cuerpo(panel, categoryId == null, porHora)));
+        return ReportePdf.deHtml(documento(edition.getLeague(), subtitulo, cuerpo(panel, categoryId == null, porHora)), 210, 297);
     }
 
     private String cuerpo(HorarioViews.HorarioPanelView panel, boolean muestraCategoria, boolean porHora) {
@@ -239,7 +239,7 @@ public class ReporteHorariosService {
                     + Base64.getEncoder().encodeToString(liga.getLogo()) + "\" alt=\"\"/>";
         }
         return "<html><head><meta charset=\"utf-8\"/><style>"
-                + "@page { size: 297mm 210mm; margin: 10mm 8mm 10mm; @bottom-center { content: counter(page); font-size: 9px; } }"
+                + "@page { size: 210mm 297mm; margin: 10mm 8mm 10mm; @bottom-center { content: counter(page); font-size: 9px; } }"
                 + "body { font-family: sans-serif; font-size: 9px; color: #163a5f; }"
                 + ".cabeza { text-align: center; margin-bottom: 12px; }"
                 + ".logo { height: 58px; }"
