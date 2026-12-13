@@ -26,6 +26,12 @@
   text-align: left;
 }
 
+.login-pie .pie-versiones,
+.pie .pie-versiones {
+  margin-top: 0.25rem;
+  opacity: 0.9;
+}
+
 main {
   width: min(24rem, 100%);
   margin: 4rem auto;
@@ -185,7 +191,6 @@ button:disabled {
   font-size: 0.75rem;
   line-height: 1.2;
   text-align: left;
-  white-space: nowrap;
 }
 
 .content {

@@ -113,6 +113,7 @@ public final class MenuRolCatalog {
             return null;
         }
         if (path.equals("/api/health")
+                || path.equals("/api/version")
                 || path.equals("/api/auth/login")
                 || path.equals("/api/auth/logout")
                 || path.equals("/api/auth/me")

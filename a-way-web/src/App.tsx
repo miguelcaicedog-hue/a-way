@@ -26,6 +26,7 @@ import { CambioClaveScreen } from './CambioClave'
 import { IconoMenu } from './IconoMenu'
 import { MenuRolesScreen } from './MenuRoles'
 import { UsuariosScreen } from './Usuarios'
+import { AppFooter } from './AppFooter'
 
 type Membership = {
   leagueId: string
@@ -509,7 +510,7 @@ function App() {
           </div>
           <p>Comprobando la sesión…</p>
         </main>
-        <footer className="login-pie">Created by Miguel Caicedo © All rights reserved</footer>
+        <AppFooter className="login-pie" />
       </div>
     )
   }
@@ -548,7 +549,7 @@ function App() {
             </button>
           </form>
         </main>
-        <footer className="login-pie">Created by Miguel Caicedo © All rights reserved</footer>
+        <AppFooter className="login-pie" />
       </div>
     )
   }
@@ -824,7 +825,7 @@ function App() {
       </main>
       </div>
     </div>
-    <footer className="pie">Created by Miguel Caicedo © All rights reserved</footer>
+    <AppFooter className="pie" />
     </div>
   )
 }

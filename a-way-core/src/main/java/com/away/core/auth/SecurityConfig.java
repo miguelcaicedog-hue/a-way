@@ -24,6 +24,7 @@ public class SecurityConfig {
                 .and()
                 .authorizeRequests()
                 .antMatchers(HttpMethod.GET, "/api/health").permitAll()
+                .antMatchers(HttpMethod.GET, "/api/version").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .anyRequest().authenticated()
                 .and()

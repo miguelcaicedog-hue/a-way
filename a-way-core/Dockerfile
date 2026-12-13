@@ -1,8 +1,9 @@
 FROM maven:3.9.11-eclipse-temurin-11 AS build
 WORKDIR /src
+ARG BUILD_NUMBER=1
 COPY pom.xml .
 COPY src ./src
-RUN mvn -B -DskipTests package
+RUN mvn -B -DskipTests "-Dbuild.number=${BUILD_NUMBER}" package
 
 FROM tomcat:9.0-jdk11-temurin
 RUN rm -rf /usr/local/tomcat/webapps/*
