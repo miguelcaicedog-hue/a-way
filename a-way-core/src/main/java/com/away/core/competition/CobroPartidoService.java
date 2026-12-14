@@ -9,6 +9,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -406,14 +408,26 @@ public class CobroPartidoService {
     }
 
     private boolean esPrevia(Partido origen, Partido actual, Map<UUID, Jornada> porJornada) {
+        LocalDateTime momentoOrigen = momentoDe(origen, porJornada);
+        LocalDateTime momentoActual = momentoDe(actual, porJornada);
+        if (momentoOrigen != null && momentoActual != null) {
+            return momentoOrigen.isBefore(momentoActual);
+        }
         Jornada jornadaOrigen = porJornada.get(origen.getIdJornada());
         Jornada jornadaActual = porJornada.get(actual.getIdJornada());
-        if (jornadaOrigen == null || jornadaActual == null) {
-            LocalDate fecha = fechaDe(origen, porJornada);
-            LocalDate hoy = fechaDe(actual, porJornada);
-            return hoy != null && fecha != null && fecha.isBefore(hoy);
+        if (jornadaOrigen != null && jornadaActual != null) {
+            return jornadaOrigen.getNumero() < jornadaActual.getNumero();
         }
-        return jornadaOrigen.getNumero() < jornadaActual.getNumero();
+        return false;
+    }
+
+    private LocalDateTime momentoDe(Partido partido, Map<UUID, Jornada> porJornada) {
+        LocalDate fecha = fechaDe(partido, porJornada);
+        if (fecha == null) {
+            return null;
+        }
+        LocalTime hora = partido.getHora();
+        return hora == null ? fecha.atStartOfDay() : fecha.atTime(hora);
     }
 
     private String textoHora(java.time.LocalTime hora) {
