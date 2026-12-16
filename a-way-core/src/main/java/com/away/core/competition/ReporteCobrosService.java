@@ -11,7 +11,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -387,7 +386,7 @@ public class ReporteCobrosService {
                 continue;
             }
             Partido origen = porPartido.get(tarjeta.getIdPartido());
-            if (!primerCobroDelEquipo(origen, partido, equipo, porPartido, porJornada)) {
+            if (origen == null) {
                 continue;
             }
             if (tarjeta.getAmarillas() == null && tarjeta.getRojas() == null) {
@@ -408,7 +407,7 @@ public class ReporteCobrosService {
                 continue;
             }
             Partido origen = porPartido.get(sancion.getIdPartido());
-            if (!primerCobroDelEquipo(origen, partido, equipo, porPartido, porJornada)) {
+            if (origen == null) {
                 continue;
             }
             for (PartidoSancionDetalle detalle : detallePorSancion.getOrDefault(sancion.getId(), List.of())) {
@@ -437,63 +436,6 @@ public class ReporteCobrosService {
             }
         }
         return false;
-    }
-
-    private boolean primerCobroDelEquipo(Partido origen, Partido actual, UUID equipo,
-                                        Map<UUID, Partido> porPartido, Map<UUID, Jornada> porJornada) {
-        if (origen == null || actual == null || equipo == null || origen.getId().equals(actual.getId())) {
-            return false;
-        }
-        if (!esPrevia(origen, actual, porJornada)) {
-            return false;
-        }
-        for (Partido otro : porPartido.values()) {
-            if (otro.getId().equals(origen.getId()) || otro.getId().equals(actual.getId())) {
-                continue;
-            }
-            if (!juega(otro, equipo)) {
-                continue;
-            }
-            if (esPrevia(origen, otro, porJornada) && esPrevia(otro, actual, porJornada)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private boolean juega(Partido partido, UUID equipo) {
-        return equipo.equals(partido.getIdEquipoLocal()) || equipo.equals(partido.getIdEquipoVisita());
-    }
-
-    private boolean esPrevia(Partido origen, Partido actual, Map<UUID, Jornada> porJornada) {
-        LocalDateTime momentoOrigen = momentoDe(origen, porJornada);
-        LocalDateTime momentoActual = momentoDe(actual, porJornada);
-        if (momentoOrigen != null && momentoActual != null) {
-            return momentoOrigen.isBefore(momentoActual);
-        }
-        Jornada jornadaOrigen = porJornada.get(origen.getIdJornada());
-        Jornada jornadaActual = porJornada.get(actual.getIdJornada());
-        if (jornadaOrigen != null && jornadaActual != null) {
-            return jornadaOrigen.getNumero() < jornadaActual.getNumero();
-        }
-        return false;
-    }
-
-    private LocalDateTime momentoDe(Partido partido, Map<UUID, Jornada> porJornada) {
-        LocalDate fecha = fechaDe(partido, porJornada);
-        if (fecha == null) {
-            return null;
-        }
-        LocalTime hora = partido.getHora();
-        return hora == null ? fecha.atStartOfDay() : fecha.atTime(hora);
-    }
-
-    private LocalDate fechaDe(Partido partido, Map<UUID, Jornada> porJornada) {
-        if (partido.getFecha() != null) {
-            return partido.getFecha();
-        }
-        Jornada jornada = porJornada.get(partido.getIdJornada());
-        return jornada == null ? null : jornada.getFecha();
     }
 
     private Map<UUID, Team> equipos(List<Partido> delDia) {
