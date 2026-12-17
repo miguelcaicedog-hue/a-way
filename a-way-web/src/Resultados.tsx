@@ -529,7 +529,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
       {error && <p className="down">{error}</p>}
       {!editionId && <p>Selecciona una edición.</p>}
       {editionId && (
-        <form className="filtros" onSubmit={(event) => event.preventDefault()}>
+        <form className="filtros filtros-linea filtros-resultados" onSubmit={(event) => event.preventDefault()}>
           <label>
             Categoría
             <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
@@ -555,7 +555,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
             <thead>
               <tr>
                 <th>Cancha</th>
-                <th>J</th>
+                <th>Jornada</th>
                 <th>Local</th>
                 <th>Goles</th>
                 <th>Visita</th>
@@ -570,7 +570,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
                 return (
                   <tr key={partido.id}>
                     <td>{partido.canchaNombre ?? ''}</td>
-                    <td>{partido.jornadaNumero > 0 ? `J${partido.jornadaNumero}` : ''}</td>
+                    <td>{partido.jornadaNumero > 0 ? partido.jornadaNumero : ''}</td>
                     <td>{partido.local}</td>
                     <td>
                       <input

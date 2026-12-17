@@ -111,10 +111,17 @@ public class ResultadoService {
         cargarCobros(delDia, contexto);
         marcarGolesJugador(delDia, contexto);
         marcarArbitros(delDia, contexto);
+        Map<UUID, String> ordenCancha = new HashMap<>();
         for (Partido partido : delDia) {
             filas.add(vista(partido, contexto));
+            String descripcion = "";
+            if (partido.getIdCancha() != null) {
+                descripcion = contexto.descripcionCancha.getOrDefault(partido.getIdCancha(), "");
+            }
+            ordenCancha.put(partido.getId(), descripcion);
         }
         filas.sort(Comparator.comparing((ResultadoViews.ResultadoPartidoView fila) -> fila.getHora() == null ? "" : fila.getHora())
+                .thenComparing(fila -> ordenCancha.getOrDefault(fila.getId(), ""), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(ResultadoViews.ResultadoPartidoView::getCategoryName)
                 .thenComparing(ResultadoViews.ResultadoPartidoView::getOrden));
         boolean cerrada = categoryId != null && fecha != null && cierres.fechaCerrada(categoryId, fecha);
@@ -223,6 +230,8 @@ public class ResultadoService {
         }
         for (Cancha cancha : canchas.buscar(edition.getLeague().getId(), "", "")) {
             contexto.porCancha.put(cancha.getId(), nombreCancha(cancha));
+            contexto.descripcionCancha.put(cancha.getId(),
+                    cancha.getDescripcion() == null ? "" : cancha.getDescripcion());
         }
         return contexto;
     }
@@ -962,6 +971,8 @@ public class ResultadoService {
         }
         for (Cancha cancha : canchas.buscar(edition.getLeague().getId(), "", "")) {
             contexto.porCancha.put(cancha.getId(), nombreCancha(cancha));
+            contexto.descripcionCancha.put(cancha.getId(),
+                    cancha.getDescripcion() == null ? "" : cancha.getDescripcion());
         }
         return contexto;
     }
@@ -1005,6 +1016,7 @@ public class ResultadoService {
         private final Set<UUID> categoriasEdicion = new HashSet<>();
         private final Map<UUID, Jornada> porJornada = new HashMap<>();
         private final Map<UUID, String> porCancha = new HashMap<>();
+        private final Map<UUID, String> descripcionCancha = new HashMap<>();
         private final Map<UUID, Team> porEquipo = new HashMap<>();
         private final List<Partido> partidos = new ArrayList<>();
         private final Map<UUID, BigDecimal> cobrado = new HashMap<>();
