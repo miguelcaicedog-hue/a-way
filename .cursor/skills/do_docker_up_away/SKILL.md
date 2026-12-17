@@ -22,9 +22,12 @@ powershell -File .cursor/skills/do_docker_up_away/scripts/up.ps1
 3. Toma `APP_CIFRADO_LLAVE` del entorno (proceso, usuario o máquina). Si falta, se detiene. Docker Compose la inyecta en `a-way-core`.
 4. Comprueba que `postgres` ya esté en marcha. Si no, se detiene sin levantarlo.
 5. Si hay un Vite en el puerto 443 o una API local en el 8080, el script los detiene para no pelear con los contenedores.
-6. Ejecuta `docker compose up --build -d --no-deps a-way-core a-way-web`, espera a que `http://localhost:8080/api/health` responda `UP` e informa las URLs y la versión.
-7. Confirma al usuario:
+6. Si el contenedor **cloudflared** (`away-cloudflared`) no está corriendo, lo levanta con Compose (imagen `cloudflare/cloudflared`). Si ya corre, lo reutiliza. Exporta `TIKTOK_REDIRECT_URI` / `APP_CORS_ALLOWED_ORIGINS` (inyectados a `a-way-core`) y guarda la URL en `.tiktok-tunnel-url`.
+7. Ejecuta `docker compose up --build -d --no-deps a-way-core a-way-web` (no detiene `cloudflared` ni `postgres`), espera a que `http://localhost:8080/api/health` responda `UP` e informa las URLs y la versión.
+8. Confirma al usuario:
    - Pantalla: https://away
    - API: http://localhost:8080/api/health
+   - Túnel TikTok: URL pública + Redirect URI (`…/api/tiktok/oauth/callback`)
    - Versión: `yyyy.MM.dd.BUILD_NUMBER`
-8. No hagas commit ni push. No borres volúmenes ni bases. No toques `postgres`.
+   - Si el túnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers.
+9. No hagas commit ni push. No borres volúmenes ni bases. No toques `postgres`.

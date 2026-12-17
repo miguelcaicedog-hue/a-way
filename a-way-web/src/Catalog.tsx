@@ -98,6 +98,14 @@ function canWrite(profile: Profile) {
 
 type ScopeChange = (next?: { leagueId?: string; editionId?: string }) => void
 
+type TikTokOauthEstado = {
+  conectada: boolean
+  openId: string | null
+  displayName: string | null
+  username: string | null
+  avatarUrl: string | null
+}
+
 export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; leagueId: string; onScopeChange: ScopeChange }) {
   const [rows, setRows] = useState<League[]>([])
   const [editing, setEditing] = useState<League | null>(null)
@@ -116,6 +124,8 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
   const [consultaNombre, setConsultaNombre] = useState('')
   const [consultaEstado, setConsultaEstado] = useState('ACTIVA')
   const [error, setError] = useState<string | null>(null)
+  const [tiktok, setTiktok] = useState<TikTokOauthEstado | null>(null)
+  const [tiktokBusy, setTiktokBusy] = useState(false)
   const writable = canWrite(profile)
   const ligas = rows.filter((row) => {
     const texto = consultaNombre.trim().toLowerCase()
@@ -136,8 +146,23 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
     setLogoStamp(Date.now())
   }
 
+  async function loadTiktok(ligaId: string) {
+    setTiktok(await api<TikTokOauthEstado>(`/api/tiktok/oauth/estado?leagueId=${ligaId}`))
+  }
+
   useEffect(() => {
     load().catch((reason: Error) => setError(reason.message))
+  }, [])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('tiktok') === 'ok') {
+      const liga = params.get('leagueId')
+      window.history.replaceState({}, '', window.location.pathname)
+      if (liga) {
+        loadTiktok(liga).catch((reason: Error) => setError(reason.message))
+      }
+    }
   }, [])
 
   function reset() {
@@ -150,6 +175,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
     setLogoType(null)
     setClearLogo(false)
     setImagenPlantilla('fondo-default.jpg')
+    setTiktok(null)
   }
 
   function edit(row: League) {
@@ -162,6 +188,35 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
     setLogoType(null)
     setClearLogo(false)
     setImagenPlantilla(row.imagenPlantilla || 'fondo-default.jpg')
+    setTiktok(null)
+    loadTiktok(row.id).catch((reason: Error) => setError(reason.message))
+  }
+
+  async function conectarTiktok() {
+    if (!editing) return
+    setTiktokBusy(true)
+    setError(null)
+    try {
+      const { url } = await api<{ url: string }>(`/api/tiktok/oauth/url?leagueId=${editing.id}`)
+      window.location.href = url
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo iniciar OAuth de TikTok')
+      setTiktokBusy(false)
+    }
+  }
+
+  async function desconectarTiktok() {
+    if (!editing) return
+    setTiktokBusy(true)
+    setError(null)
+    try {
+      await api(`/api/tiktok/oauth?leagueId=${editing.id}`, { method: 'DELETE' })
+      await loadTiktok(editing.id)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo desconectar TikTok')
+    } finally {
+      setTiktokBusy(false)
+    }
   }
 
   function onLogo(event: ChangeEvent<HTMLInputElement>) {
@@ -318,6 +373,35 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
             Imagen plantilla
             <input value={imagenPlantilla} required onChange={(event) => setImagenPlantilla(event.target.value)} />
           </label>
+          {editing && (
+            <div>
+              <h3>TikTok</h3>
+              <div className="tiktok-cuenta">
+                {tiktok?.conectada ? (
+                  <>
+                    {tiktok.avatarUrl && <img src={tiktok.avatarUrl} alt="" />}
+                    <span>
+                      Conectada: @{tiktok.username || tiktok.displayName || 'cuenta'}
+                    </span>
+                    <button type="button" disabled={tiktokBusy} onClick={conectarTiktok}>
+                      Cambiar cuenta
+                    </button>
+                    <button type="button" className="ghost" disabled={tiktokBusy} onClick={desconectarTiktok}>
+                      Desconectar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>No conectada</span>
+                    <button type="button" disabled={tiktokBusy} onClick={conectarTiktok}>
+                      Conectar cuenta
+                    </button>
+                  </>
+                )}
+              </div>
+              <p>La cuenta queda guardada para esta liga y se usa al enviar videos a borradores.</p>
+            </div>
+          )}
           <div className="actions">
             <button type="submit">Guardar</button>
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}

@@ -66,7 +66,9 @@ public final class MenuRolCatalog {
             nodo("menu:criterio-desempate", "MENU", "menu:administracion"),
             nodo("opcion:desempate-goleadores", "OPCION", "menu:criterio-desempate"),
             nodo("opcion:desempate-equipos", "OPCION", "menu:criterio-desempate"),
-            nodo("opcion:publicaciones", "OPCION", "menu:administracion"),
+            nodo("menu:publicaciones", "MENU", "menu:administracion"),
+            nodo("opcion:publicaciones", "OPCION", "menu:publicaciones"),
+            nodo("opcion:tiktok-videos", "OPCION", "menu:publicaciones"),
             nodo("menu:seguridad", "MENU", null),
             nodo("opcion:cambio-clave", "OPCION", "menu:seguridad")
     ));
@@ -118,7 +120,8 @@ public final class MenuRolCatalog {
                 || path.equals("/api/auth/logout")
                 || path.equals("/api/auth/me")
                 || path.equals("/api/auth/foto")
-                || path.startsWith("/api/menu-roles")) {
+                || path.startsWith("/api/menu-roles")
+                || path.equals("/api/tiktok/oauth/callback")) {
             return null;
         }
         if (path.equals("/api/auth/politica-clave") || path.equals("/api/auth/cambiar-clave")) {
@@ -194,6 +197,12 @@ public final class MenuRolCatalog {
         }
         if (path.startsWith("/api/formatos-publicacion")) {
             return "publicaciones";
+        }
+        if (path.startsWith("/api/tiktok/oauth")) {
+            return "ligas";
+        }
+        if (path.startsWith("/api/tiktok")) {
+            return "tiktok-videos";
         }
         if (catalogoLibre(method, path)) {
             return null;

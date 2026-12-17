@@ -3,5 +3,6 @@
 .vscode/
 *.log
 .env
+.tiktok-tunnel-url
 backups/
 BUILD_NUMBER

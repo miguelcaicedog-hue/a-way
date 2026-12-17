@@ -127,7 +127,11 @@
       dibujo = <path {...trazo} d="M12 4v16M8 20h8M6 8h4l2-3 2 3h4M6 8l-2 5h6zM18 8l-2 5h6z" />
       break
     case 'Publicaciones':
+    case 'Gráficos':
       dibujo = <><rect {...trazo} x="4" y="5" width="16" height="14" rx="2" /><circle {...trazo} cx="9" cy="10" r="1.5" /><path {...trazo} d="m4 16 5-4 3 3 2-2 6 5" /></>
+      break
+    case 'Videos TikTok':
+      dibujo = <><rect {...trazo} x="5" y="3" width="14" height="18" rx="2" /><path {...trazo} d="M10 9.5v5l4-2.5z" /></>
       break
     default:
       return null

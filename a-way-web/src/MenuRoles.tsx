@@ -100,7 +100,14 @@ const ARBOL: Rama[] = [
           { id: 'desempate-equipos', label: 'Desempate equipos' },
         ],
       },
-      { id: 'publicaciones', label: 'Publicaciones' },
+      {
+        codigo: 'menu:publicaciones',
+        label: 'Publicaciones',
+        hijos: [
+          { id: 'publicaciones', label: 'Gráficos' },
+          { id: 'tiktok-videos', label: 'Videos TikTok' },
+        ],
+      },
     ],
   },
   { codigo: 'menu:seguridad', label: 'Seguridad', hijos: [{ id: 'cambio-clave', label: 'Cambio de clave' }] },

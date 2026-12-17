@@ -26,6 +26,7 @@ public class SecurityConfig {
                 .antMatchers(HttpMethod.GET, "/api/health").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/version").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .antMatchers(HttpMethod.GET, "/api/tiktok/oauth/callback").permitAll()
                 .anyRequest().authenticated()
                 .and()
                 .exceptionHandling()

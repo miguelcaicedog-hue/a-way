@@ -7,6 +7,7 @@ if (-not (Test-Path 'docker-compose.yml')) {
 }
 
 . (Join-Path $PSScriptRoot '..\..\lib\Bump-BuildNumber.ps1')
+. (Join-Path $PSScriptRoot '..\..\lib\Start-CloudflaredTunnel.ps1')
 $buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
 
 $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
@@ -50,6 +51,9 @@ if ($servicios -notcontains 'postgres') {
     throw 'postgres no está en marcha. Esta skill no lo levanta ni lo detiene; arráncalo aparte y vuelve a intentar.'
 }
 
+$logs = Join-Path $PSScriptRoot 'logs'
+$tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
+
 Write-Output "Reconstruyendo e iniciando solo a-way-core y a-way-web con BUILD_NUMBER=$buildNumber (postgres no se toca)..."
 docker compose up --build -d --no-deps a-way-core a-way-web
 if ($LASTEXITCODE -ne 0) {
@@ -80,4 +84,7 @@ Write-Output "BUILD_NUMBER=$buildNumber"
 Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
+Write-Output "tunnel $($tunnel.TunnelUrl)"
+Write-Output "tiktok-redirect $($tunnel.RedirectUri)"
+Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
 Write-Output 'postgres no se tocó'

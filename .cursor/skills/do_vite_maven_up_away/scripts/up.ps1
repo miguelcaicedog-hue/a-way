@@ -13,6 +13,7 @@ if (-not (Test-Path 'a-way-web\package.json')) {
 }
 
 . (Join-Path $PSScriptRoot '..\..\lib\Bump-BuildNumber.ps1')
+. (Join-Path $PSScriptRoot '..\..\lib\Start-CloudflaredTunnel.ps1')
 $buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
 
 $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
@@ -60,6 +61,8 @@ if (-not $mvn) { throw 'No se encontró mvn en el PATH.' }
 $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
 if (-not $npm) { $npm = Get-Command npm -ErrorAction SilentlyContinue }
 if (-not $npm) { throw 'No se encontró npm en el PATH.' }
+
+$tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
 
 Write-Output "Iniciando API con Maven (BUILD_NUMBER=$buildNumber)..."
 $api = Start-Process -FilePath $mvn.Source `
@@ -129,4 +132,7 @@ Write-Output "BUILD_NUMBER=$buildNumber"
 Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
+Write-Output "tunnel $($tunnel.TunnelUrl)"
+Write-Output "tiktok-redirect $($tunnel.RedirectUri)"
+Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
 Write-Output 'postgres no se tocó'
