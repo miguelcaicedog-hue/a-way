@@ -39,6 +39,11 @@ app:
     redirect-uri: ${TIKTOK_REDIRECT_URI:}
     scopes: ${TIKTOK_SCOPES:user.info.basic,video.upload}
     success-redirect: ${TIKTOK_SUCCESS_REDIRECT:https://away/}
+    ffmpeg-mode: ${TIKTOK_FFMPEG_MODE:docker-exec}
+    ffmpeg-container: ${TIKTOK_FFMPEG_CONTAINER:away-ffmpeg}
+    docker-path: ${TIKTOK_DOCKER_PATH:docker}
+    work-dir: ${TIKTOK_WORK_DIR:}
+    container-work-dir: ${TIKTOK_CONTAINER_WORK_DIR:/away-data/tiktok-work}
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
     watermark-margin: ${TIKTOK_WATERMARK_MARGIN:24}
     watermark-height-pct: ${TIKTOK_WATERMARK_HEIGHT_PCT:0.12}

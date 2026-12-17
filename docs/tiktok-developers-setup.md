@@ -24,55 +24,12 @@ Haz esto la primera vez. No lo repitas cada día salvo que cambies de PC o de ap
 
 ### A1. Instalar herramientas
 
-1. **ffmpeg** (estampa el logo de la liga en el video)
-   - Con **`/do_docker_up_away`**: ya va **dentro de la imagen** de `a-way-core` (no hace falta instalarlo en Windows).
-   - Con **`/do_vite_maven_up_away`**: instálalo en Windows (pasos abajo).
-
-   #### Instalar ffmpeg en Windows (solo Maven/Vite)
-
-   **Opción recomendada — winget** (Windows 10/11):
-
-   1. Abre PowerShell.
-   2. Ejecuta:
-      ```powershell
-      winget install --id Gyan.FFmpeg -e
-      ```
-   3. Cierra y vuelve a abrir PowerShell (para refrescar el PATH).
-   4. Comprueba:
-      ```powershell
-      ffmpeg -version
-      ```
-      Debe mostrar la versión. Si responde “no se reconoce…”, el PATH aún no está actualizado: cierra todas las ventanas de terminal/Cursor y abre de nuevo.
-
-   **Opción alternativa — ZIP desde GitHub** (si gyan.dev da 503 u otro error):
-
-   1. Abre el mirror oficial de builds Windows:  
-      https://github.com/GyanD/codexffmpeg/releases  
-   2. En la release más reciente (p. ej. `9.1`), descarga el ZIP **essentials**:  
-      `ffmpeg-*-essentials_build.zip`  
-      Ejemplo directo (ajusta la versión si hay una más nueva):  
-      https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip
-   3. Descomprime, por ejemplo en `C:\Tools\ffmpeg`.
-   4. Dentro debe existir `bin\ffmpeg.exe`  
-      (ruta típica: `C:\Tools\ffmpeg\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe` — muévelo o apunta a esa carpeta `bin`).
-   5. Añade esa carpeta `bin` al PATH de Windows:
-      - Configuración → Sistema → Acerca de → Configuración avanzada del sistema → Variables de entorno
-      - En “Variables del usuario” o “del sistema”, edita `Path` → Nuevo → pega la ruta de `bin` → Aceptar
-   6. Abre un PowerShell nuevo y ejecuta `ffmpeg -version`.
-
-   **Otras opciones de instalador:**
-
-   ```powershell
-   scoop install ffmpeg
-   # o
-   choco install ffmpeg
-   ```
-
-   **Si no quieres tocar el PATH:** en el `.env` de la raíz del proyecto define la ruta absoluta:
-
-   ```env
-   FFMPEG_PATH=C:\Tools\ffmpeg\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe
-   ```
+1. **ffmpeg** (estampa el logo de la liga en el video) — **contenedor Docker** del proyecto
+   - No hace falta instalar ffmpeg en Windows.
+   - Imagen `lscr.io/linuxserver/ffmpeg`, contenedor `away-ffmpeg` (definido en `docker-compose.yml`).
+   - Queda idle (`sleep infinity`); la API invoca `docker exec away-ffmpeg ffmpeg …` sobre el volumen `a-way_away-volumns` montado en `/away-data` (work dir: `/away-data/tiktok-work`).
+   - `/do_vite_maven_up_away` y `/do_docker_up_away` lo **levantan si no está corriendo**; si ya corre, **lo reutilizan**.
+   - Requisito: **Docker Desktop** en marcha (también con Maven local).
 
 2. **cloudflared** (túnel HTTPS) — **contenedor Docker** del proyecto
    - No hace falta instalar cloudflared en Windows.
@@ -121,7 +78,8 @@ TIKTOK_CLIENT_KEY=tu_client_key
 TIKTOK_CLIENT_SECRET=tu_client_secret
 TIKTOK_SCOPES=user.info.basic,video.upload
 TIKTOK_SUCCESS_REDIRECT=https://away/
-FFMPEG_PATH=ffmpeg
+TIKTOK_FFMPEG_MODE=docker-exec
+TIKTOK_FFMPEG_CONTAINER=away-ffmpeg
 ```
 
 3. **No hace falta** poner a mano `TIKTOK_REDIRECT_URI` ni el CORS del túnel: los scripts de arranque los rellenan solos al levantar A-WAY.
@@ -130,7 +88,7 @@ FFMPEG_PATH=ffmpeg
 
 ## Parte B — Cada vez que trabajes (arranque diario)
 
-Cada vez que uses `/do_vite_maven_up_away` o `/do_docker_up_away`, el script asegura el túnel Docker. Si `away-cloudflared` **ya estaba corriendo**, se reutiliza la misma URL; solo cambia si el contenedor se recrea.
+Cada vez que uses `/do_vite_maven_up_away` o `/do_docker_up_away`, el script asegura **ffmpeg** (`away-ffmpeg`) y el túnel Docker. Si `away-cloudflared` **ya estaba corriendo**, se reutiliza la misma URL; solo cambia si el contenedor se recrea.
 
 ### B1. Levantar A-WAY
 
@@ -141,8 +99,8 @@ En Cursor, ejecuta una de estas skills:
 
 El script, entre otras cosas:
 
-1. Si `away-cloudflared` no está arriba → `docker compose up -d cloudflared`
-2. Si ya está arriba → reutiliza el túnel
+1. Si `away-ffmpeg` no está arriba → `docker compose up -d ffmpeg` (si ya corre, lo reutiliza)
+2. Si `away-cloudflared` no está arriba → `docker compose up -d cloudflared` (si ya corre, reutiliza el túnel)
 3. Lee la URL pública de los logs del contenedor
 4. Exporta `TIKTOK_REDIRECT_URI` y CORS
 5. Guarda la base del túnel en `.tiktok-tunnel-url`
@@ -220,7 +178,7 @@ Eso queda **guardado por liga** (no lo pierdes al reiniciar), hasta que desconec
 | Error al autorizar en TikTok / redirect inválido | El Redirect URI del portal **no coincide** con el `tiktok-redirect` de este arranque |
 | Conectar cuenta abre TikTok pero no vuelve a A-WAY | Túnel caído, o redirect mal pegado, o `TIKTOK_SUCCESS_REDIRECT` distinto de `https://away/` |
 | “La liga no tiene logo…” | Sube logo en la ficha de la liga |
-| “ffmpeg no pudo…” | Local: `ffmpeg -version` o `FFMPEG_PATH`. Docker: rebuild de `a-way-core` (la imagen debe incluir ffmpeg) |
+| “ffmpeg no pudo…” / docker exec | `docker ps` debe mostrar `away-ffmpeg`; `docker compose up -d ffmpeg`; ups `do_*_up_away` |
 | Error de cupos / spam pending | Hay 5 en borrador: publica/descarta en TikTok y **Marcar publicado** en A-WAY |
 | Preview no carga el video | La ruta del archivo ya no existe en disco |
 
@@ -230,15 +188,14 @@ Eso queda **guardado por liga** (no lo pierdes al reiniciar), hasta que desconec
 
 ```text
 UNA VEZ
-  Docker Desktop (incluye el túnel cloudflared del compose)
-  ffmpeg en Windows solo si usas Maven/Vite (en Docker ya viene en la imagen)
+  Docker Desktop (incluye away-ffmpeg y away-cloudflared del compose)
   App TikTok (Sandbox) + Login Kit + Content Posting (drafts)
   Scopes: user.info.basic, video.upload
   .env con CLIENT_KEY y CLIENT_SECRET
   GitHub Pages como Website / ToS / Privacy
 
 CADA ARRANQUE
-  /do_vite_maven_up_away  (o docker)
+  /do_vite_maven_up_away  (o docker)  → asegura ffmpeg + túnel
   Si el túnel es nuevo: copiar "tiktok-redirect" → TikTok Developers → Login Kit
   (si aún no) Ligas → Conectar cuenta TikTok
   Publicaciones → Videos TikTok → escanear → enviar (máx 5)

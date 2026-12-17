@@ -7,11 +7,29 @@
         }
 }
 
+function Invoke-DockerQuiet {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Args
+    )
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & docker @Args 2>&1
+        return @{
+            ExitCode = $LASTEXITCODE
+            Output   = ($output | Out-String)
+        }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 function Get-AwayCloudflaredUrlFromLogs {
     param([string]$ContainerName = 'away-cloudflared')
 
-    $texto = docker logs $ContainerName 2>&1 | Out-String
-    if ($texto -match 'https://[a-zA-Z0-9-]+\.trycloudflare\.com') {
+    $result = Invoke-DockerQuiet -Args @('logs', $ContainerName)
+    if ($result.Output -match 'https://[a-zA-Z0-9-]+\.trycloudflare\.com') {
         return $Matches[0].TrimEnd('/')
     }
     return $null
@@ -20,7 +38,8 @@ function Get-AwayCloudflaredUrlFromLogs {
 function Test-AwayCloudflaredRunning {
     param([string]$ContainerName = 'away-cloudflared')
 
-    $estado = docker inspect -f '{{.State.Running}}' $ContainerName 2>$null
+    $result = Invoke-DockerQuiet -Args @('inspect', '-f', '{{.State.Running}}', $ContainerName)
+    $estado = $result.Output.Trim()
     return ($estado -eq 'true')
 }
 
@@ -36,8 +55,8 @@ function Start-AwayCloudflaredTunnel {
 
     Push-Location $RepoRoot
     try {
-        docker compose version | Out-Null
-        if ($LASTEXITCODE -ne 0) {
+        $composeVersion = Invoke-DockerQuiet -Args @('compose', 'version')
+        if ($composeVersion.ExitCode -ne 0) {
             throw 'Docker Compose no respondió. Comprueba que Docker Desktop esté en ejecución (cloudflared corre como contenedor).'
         }
 
@@ -58,14 +77,16 @@ function Start-AwayCloudflaredTunnel {
             # Recrear para obtener URL limpia si estaba caído o sin URL parseable.
             cmd /c "docker compose stop cloudflared >nul 2>&1"
             cmd /c "docker rm -f $ContainerName >nul 2>&1"
-            docker compose up -d cloudflared
-            if ($LASTEXITCODE -ne 0) {
+            $up = Invoke-DockerQuiet -Args @('compose', 'up', '-d', 'cloudflared')
+            Write-Output $up.Output.Trim()
+            if ($up.ExitCode -ne 0) {
                 throw 'No se pudo iniciar el servicio cloudflared (docker compose up -d cloudflared).'
             }
 
             for ($i = 1; $i -le 40; $i++) {
                 if (-not (Test-AwayCloudflaredRunning -ContainerName $ContainerName)) {
-                    docker logs $ContainerName 2>&1 | Select-Object -Last 40
+                    $failLogs = Invoke-DockerQuiet -Args @('logs', '--tail', '40', $ContainerName)
+                    Write-Output $failLogs.Output.Trim()
                     throw "El contenedor $ContainerName no quedó en ejecución. Revisa: docker logs $ContainerName"
                 }
                 $url = Get-AwayCloudflaredUrlFromLogs -ContainerName $ContainerName
@@ -78,11 +99,14 @@ function Start-AwayCloudflaredTunnel {
         }
 
         if (-not $url) {
-            docker logs $ContainerName 2>&1 | Tee-Object -FilePath $outLog | Select-Object -Last 40
+            $failLogs = Invoke-DockerQuiet -Args @('logs', '--tail', '40', $ContainerName)
+            Set-Content -Path $outLog -Value $failLogs.Output -Encoding utf8
+            Write-Output $failLogs.Output.Trim()
             throw "No se obtuvo la URL pública de cloudflared. Revisa docker logs $ContainerName o $outLog"
         }
 
-        docker logs $ContainerName 2>&1 | Out-File -FilePath $outLog -Encoding utf8
+        $allLogs = Invoke-DockerQuiet -Args @('logs', $ContainerName)
+        Set-Content -Path $outLog -Value $allLogs.Output -Encoding utf8
 
         $redirect = "$url/api/tiktok/oauth/callback"
         $corsBase = 'https://away,https://localhost,http://away,http://localhost'

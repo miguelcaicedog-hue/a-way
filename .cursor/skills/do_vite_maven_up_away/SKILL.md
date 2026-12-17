@@ -22,12 +22,13 @@ powershell -File .cursor/skills/do_vite_maven_up_away/scripts/up.ps1
 3. Toma `APP_CIFRADO_LLAVE` del entorno (proceso, usuario o máquina). Si falta, se detiene.
 4. Detiene solo los contenedores `a-way-core` y `a-way-web` si están arriba, para liberar `8080` y `443`. No toca `postgres`.
 5. Si ya hay Vite o una API local de Maven, los detiene y vuelve a arrancarlos con el código actual.
-6. Si el contenedor **cloudflared** (`away-cloudflared` en `docker-compose.yml`) no está corriendo, lo levanta con Docker (`cloudflare/cloudflared` → `http://host.docker.internal:8080`). Si ya corre, lo reutiliza. Obtiene la URL `https://….trycloudflare.com`, exporta `TIKTOK_REDIRECT_URI` y `APP_CORS_ALLOWED_ORIGINS`, y guarda la URL en `.tiktok-tunnel-url`. Requiere Docker Desktop (no hace falta instalar cloudflared en Windows).
-7. Espera a que `http://localhost:8080/api/health` responda `UP` y a que Vite quede listo.
-8. Confirma al usuario:
+6. Si el contenedor **ffmpeg** (`away-ffmpeg`, imagen `lscr.io/linuxserver/ffmpeg`) no está corriendo, lo levanta con Compose. Si ya corre, lo reutiliza. La API local usa `docker exec` sobre el volumen compartido `a-way_away-volumns` (`APP_SECRETOS_DIR/tiktok-work` ↔ `/away-data/tiktok-work`).
+7. Si el contenedor **cloudflared** (`away-cloudflared` en `docker-compose.yml`) no está corriendo, lo levanta con Docker (`cloudflare/cloudflared` → `http://host.docker.internal:8080`). Si ya corre, lo reutiliza. Obtiene la URL `https://….trycloudflare.com`, exporta `TIKTOK_REDIRECT_URI` y `APP_CORS_ALLOWED_ORIGINS`, y guarda la URL en `.tiktok-tunnel-url`. Requiere Docker Desktop (no hace falta instalar cloudflared ni ffmpeg en Windows).
+8. Espera a que `http://localhost:8080/api/health` responda `UP` y a que Vite quede listo.
+9. Confirma al usuario:
    - Pantalla: https://away
    - API: http://localhost:8080/api/health
    - Túnel TikTok: URL pública + Redirect URI (`…/api/tiktok/oauth/callback`)
    - Versión: `yyyy.MM.dd.BUILD_NUMBER`
    - Si el túnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers.
-9. No hagas commit ni push. No uses Docker para la API ni para la web en esta skill.
+10. No hagas commit ni push. No uses Docker para la API ni para la web en esta skill.

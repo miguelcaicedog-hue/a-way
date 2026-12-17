@@ -31,12 +31,16 @@ services:
       TIKTOK_REDIRECT_URI: ${TIKTOK_REDIRECT_URI:-}
       TIKTOK_SCOPES: ${TIKTOK_SCOPES:-user.info.basic,video.upload}
       TIKTOK_SUCCESS_REDIRECT: ${TIKTOK_SUCCESS_REDIRECT:-https://away/}
-      FFMPEG_PATH: ${FFMPEG_PATH:-ffmpeg}
+      TIKTOK_FFMPEG_MODE: ${TIKTOK_FFMPEG_MODE:-docker-exec}
+      TIKTOK_FFMPEG_CONTAINER: ${TIKTOK_FFMPEG_CONTAINER:-away-ffmpeg}
+      TIKTOK_WORK_DIR: ${TIKTOK_WORK_DIR:-/away-data/tiktok-work}
+      TIKTOK_CONTAINER_WORK_DIR: ${TIKTOK_CONTAINER_WORK_DIR:-/away-data/tiktok-work}
       TIKTOK_WATERMARK_MARGIN: ${TIKTOK_WATERMARK_MARGIN:-24}
       TIKTOK_WATERMARK_HEIGHT_PCT: ${TIKTOK_WATERMARK_HEIGHT_PCT:-0.12}
       TIKTOK_MAX_PENDING_DRAFTS: ${TIKTOK_MAX_PENDING_DRAFTS:-5}
     volumes:
       - away-volumns:/away-data
+      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,6 +68,16 @@ services:
     command: ["tunnel", "--url", "http://host.docker.internal:8080"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # Contenedor idle: la API invoca ffmpeg con `docker exec away-ffmpeg ffmpeg ...`
+  # sobre el volumen compartido /away-data (mismo path en core y en ffmpeg).
+  ffmpeg:
+    image: lscr.io/linuxserver/ffmpeg:latest
+    container_name: away-ffmpeg
+    entrypoint: ["/bin/sh", "-c", "sleep infinity"]
+    volumes:
+      - away-volumns:/away-data
     restart: unless-stopped
 
 volumes:

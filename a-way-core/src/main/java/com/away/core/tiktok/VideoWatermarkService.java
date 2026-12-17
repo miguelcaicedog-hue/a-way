@@ -1,6 +1,7 @@
 package com.away.core.tiktok;
 
 import com.away.core.auth.League;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -8,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,10 +21,15 @@ public class VideoWatermarkService {
 
     private final TikTokProperties properties;
     private final TikTokLeagueRepository leagues;
+    private final String secretosDir;
 
-    public VideoWatermarkService(TikTokProperties properties, TikTokLeagueRepository leagues) {
+    public VideoWatermarkService(
+            TikTokProperties properties,
+            TikTokLeagueRepository leagues,
+            @Value("${app.secretos.directorio}") String secretosDir) {
         this.properties = properties;
         this.leagues = leagues;
+        this.secretosDir = secretosDir;
     }
 
     public Path estampar(UUID leagueId, Path videoOrigen) throws IOException, InterruptedException {
@@ -34,26 +41,85 @@ public class VideoWatermarkService {
                     "La liga no tiene logo para estampar en el video");
         }
 
-        Path tempDir = Files.createTempDirectory("away-tiktok-");
-        String extension = extensionLogo(league.getLogoContentType());
-        Path logoPath = tempDir.resolve("logo" + extension);
+        Path workRoot = resolverWorkDir();
+        Files.createDirectories(workRoot);
+        Path jobDir = Files.createDirectories(workRoot.resolve(UUID.randomUUID().toString()));
+
+        String logoExt = extensionLogo(league.getLogoContentType());
+        Path logoPath = jobDir.resolve("logo" + logoExt);
         Files.write(logoPath, logo);
 
-        String outName = stripExtension(videoOrigen.getFileName().toString()) + "-away.mp4";
-        Path salida = tempDir.resolve(outName);
+        String videoName = videoOrigen.getFileName().toString();
+        Path videoInJob = jobDir.resolve("input-" + videoName);
+        Files.copy(videoOrigen, videoInJob, StandardCopyOption.REPLACE_EXISTING);
+
+        String outName = stripExtension(videoName) + "-away.mp4";
+        Path salida = jobDir.resolve(outName);
 
         int margin = Math.max(0, properties.getWatermarkMargin());
         double pct = properties.getWatermarkHeightPct() <= 0 ? 0.12 : properties.getWatermarkHeightPct();
-        // scale2ref: escala el logo (input 1) usando la altura del video (input 0)
         String filter = String.format(Locale.US,
                 "[1:v][0:v]scale2ref=w=oh*mdar:h=ih*%.4f[logo][base];[base][logo]overlay=%d:%d",
                 pct, margin, margin);
 
+        if (properties.isDockerExecMode()) {
+            return estamparConDockerExec(jobDir, videoInJob, logoPath, salida, filter);
+        }
+        return estamparLocal(videoInJob, logoPath, salida, filter);
+    }
+
+    private Path estamparConDockerExec(
+            Path jobDir,
+            Path videoInJob,
+            Path logoPath,
+            Path salida,
+            String filter) throws IOException, InterruptedException {
+        String container = properties.getFfmpegContainer();
+        if (container == null || container.trim().isEmpty()) {
+            container = "away-ffmpeg";
+        }
+        String containerRoot = properties.getContainerWorkDir();
+        if (containerRoot == null || containerRoot.trim().isEmpty()) {
+            containerRoot = "/away-data/tiktok-work";
+        }
+        String jobName = jobDir.getFileName().toString();
+        String cVideo = toPosix(containerRoot, jobName, videoInJob.getFileName().toString());
+        String cLogo = toPosix(containerRoot, jobName, logoPath.getFileName().toString());
+        String cOut = toPosix(containerRoot, jobName, salida.getFileName().toString());
+
         List<String> comando = new ArrayList<String>();
-        comando.add(properties.getFfmpegPath());
+        comando.add(blankTo(properties.getDockerPath(), "docker"));
+        comando.add("exec");
+        comando.add(container.trim());
+        comando.add("ffmpeg");
         comando.add("-y");
         comando.add("-i");
-        comando.add(videoOrigen.toAbsolutePath().toString());
+        comando.add(cVideo);
+        comando.add("-i");
+        comando.add(cLogo);
+        comando.add("-filter_complex");
+        comando.add(filter);
+        comando.add("-c:a");
+        comando.add("copy");
+        comando.add(cOut);
+
+        String log = ejecutar(comando);
+        if (!Files.isRegularFile(salida)) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "ffmpeg (docker exec " + container + ") no generó el video. "
+                            + "Levanta el servicio con do_docker_up_away o do_vite_maven_up_away "
+                            + "(contenedor away-ffmpeg). Detalle: " + recortar(log));
+        }
+        return salida;
+    }
+
+    private Path estamparLocal(Path videoInJob, Path logoPath, Path salida, String filter)
+            throws IOException, InterruptedException {
+        List<String> comando = new ArrayList<String>();
+        comando.add(blankTo(properties.getFfmpegPath(), "ffmpeg"));
+        comando.add("-y");
+        comando.add("-i");
+        comando.add(videoInJob.toAbsolutePath().toString());
         comando.add("-i");
         comando.add(logoPath.toAbsolutePath().toString());
         comando.add("-filter_complex");
@@ -62,9 +128,31 @@ public class VideoWatermarkService {
         comando.add("copy");
         comando.add(salida.toAbsolutePath().toString());
 
+        String log = ejecutar(comando);
+        if (!Files.isRegularFile(salida)) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "ffmpeg no pudo estampar el logo: " + recortar(log));
+        }
+        return salida;
+    }
+
+    private String ejecutar(List<String> comando) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(comando);
         builder.redirectErrorStream(true);
-        Process process = builder.start();
+        Process process;
+        try {
+            process = builder.start();
+        } catch (IOException ex) {
+            if (properties.isDockerExecMode()) {
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "No se pudo ejecutar docker exec hacia "
+                                + blankTo(properties.getFfmpegContainer(), "away-ffmpeg")
+                                + ". Comprueba Docker Desktop y levanta con do_docker_up_away o "
+                                + "do_vite_maven_up_away. " + recortar(ex.getMessage()),
+                        ex);
+            }
+            throw ex;
+        }
         String log = new String(process.getInputStream().readAllBytes());
         boolean finished = process.waitFor(30, TimeUnit.MINUTES);
         if (!finished) {
@@ -72,11 +160,22 @@ public class VideoWatermarkService {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "ffmpeg excedió el tiempo de espera al estampar el logo");
         }
-        if (process.exitValue() != 0 || !Files.isRegularFile(salida)) {
+        if (process.exitValue() != 0) {
+            String hint = properties.isDockerExecMode()
+                    ? " Levanta away-ffmpeg con do_docker_up_away o do_vite_maven_up_away."
+                    : "";
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "ffmpeg no pudo estampar el logo: " + recortar(log));
+                    "ffmpeg no pudo estampar el logo:" + hint + " " + recortar(log));
         }
-        return salida;
+        return log;
+    }
+
+    private Path resolverWorkDir() {
+        String configured = properties.getWorkDir();
+        if (configured != null && !configured.trim().isEmpty()) {
+            return Path.of(configured.trim());
+        }
+        return Path.of(secretosDir, "tiktok-work");
     }
 
     public void limpiarTemp(Path archivoEstampado) {
@@ -101,6 +200,21 @@ public class VideoWatermarkService {
         } catch (IOException ignored) {
             // best effort
         }
+    }
+
+    private static String toPosix(String root, String job, String file) {
+        String base = root.replace('\\', '/');
+        if (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + "/" + job + "/" + file;
+    }
+
+    private static String blankTo(String value, String fallback) {
+        if (value == null || value.trim().isEmpty()) {
+            return fallback;
+        }
+        return value.trim();
     }
 
     private static String extensionLogo(String contentType) {

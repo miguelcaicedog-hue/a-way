@@ -7,8 +7,9 @@ Plataforma para la administración de campeonatos. `a-way-web` es el front en Re
 | Servicio | Rol |
 | --- | --- |
 | `postgres` | Base de datos |
-| `a-way-core` | API (incluye `ffmpeg` en la imagen para estampar logos en videos) |
+| `a-way-core` | API (usa `docker exec` hacia `away-ffmpeg` para estampar logos) |
 | `a-way-web` | Front (Nginx) |
+| `ffmpeg` | Contenedor idle `away-ffmpeg` (`lscr.io/linuxserver/ffmpeg`) para watermark TikTok |
 | `cloudflared` | Túnel HTTPS para OAuth de TikTok (`away-cloudflared` → puerto `8080` del host) |
 
 ## Arranque
@@ -22,7 +23,7 @@ docker compose up --build
 - Pantalla: https://away
 - API: http://localhost:8080/api/health
 
-Los ups de Cursor levantan `cloudflared` si no está corriendo y reutilizan el túnel si ya está arriba.
+Los ups de Cursor levantan `ffmpeg` y `cloudflared` si no están corriendo; si ya están arriba, los reutilizan.
 
 ## TikTok (borradores)
 
@@ -41,4 +42,5 @@ La conexión a la base no se escribe en este archivo. La API la lee del entorno 
 | `VITE_API_BASE_URL` | Prefijo de la API en el front. Vacío: las llamadas van a `/api` |
 | `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` | App en TikTok Developers |
 | `TIKTOK_REDIRECT_URI` | Callback OAuth; lo rellenan los scripts de up con la URL de `cloudflared` |
-| `FFMPEG_PATH` | Solo desarrollo Maven/Vite en Windows. En Docker el default `ffmpeg` basta |
+| `TIKTOK_FFMPEG_CONTAINER` | Contenedor ffmpeg (`away-ffmpeg` por defecto) |
+| `TIKTOK_WORK_DIR` | Work dir Java; en Docker `/away-data/tiktok-work` (vacío en Maven = `APP_SECRETOS_DIR/tiktok-work`) |

@@ -12,6 +12,14 @@ public class TikTokProperties {
     private String redirectUri = "";
     private String scopes = "user.info.basic,video.upload";
     private String successRedirect = "https://away/";
+    /** docker-exec (default) o local (binario FFMPEG_PATH). */
+    private String ffmpegMode = "docker-exec";
+    private String ffmpegContainer = "away-ffmpeg";
+    private String dockerPath = "docker";
+    /** Directorio de trabajo visible para Java. Vacío = APP_SECRETOS_DIR/tiktok-work. */
+    private String workDir = "";
+    /** Mismo árbol dentro del contenedor away-ffmpeg. */
+    private String containerWorkDir = "/away-data/tiktok-work";
     private String ffmpegPath = "ffmpeg";
     private int watermarkMargin = 24;
     private double watermarkHeightPct = 0.12;
@@ -57,6 +65,46 @@ public class TikTokProperties {
         this.successRedirect = successRedirect;
     }
 
+    public String getFfmpegMode() {
+        return ffmpegMode;
+    }
+
+    public void setFfmpegMode(String ffmpegMode) {
+        this.ffmpegMode = ffmpegMode;
+    }
+
+    public String getFfmpegContainer() {
+        return ffmpegContainer;
+    }
+
+    public void setFfmpegContainer(String ffmpegContainer) {
+        this.ffmpegContainer = ffmpegContainer;
+    }
+
+    public String getDockerPath() {
+        return dockerPath;
+    }
+
+    public void setDockerPath(String dockerPath) {
+        this.dockerPath = dockerPath;
+    }
+
+    public String getWorkDir() {
+        return workDir;
+    }
+
+    public void setWorkDir(String workDir) {
+        this.workDir = workDir;
+    }
+
+    public String getContainerWorkDir() {
+        return containerWorkDir;
+    }
+
+    public void setContainerWorkDir(String containerWorkDir) {
+        this.containerWorkDir = containerWorkDir;
+    }
+
     public String getFfmpegPath() {
         return ffmpegPath;
     }
@@ -87,5 +135,10 @@ public class TikTokProperties {
 
     public void setMaxPendingDrafts(int maxPendingDrafts) {
         this.maxPendingDrafts = maxPendingDrafts;
+    }
+
+    public boolean isDockerExecMode() {
+        String mode = ffmpegMode == null ? "" : ffmpegMode.trim();
+        return mode.isEmpty() || "docker-exec".equalsIgnoreCase(mode);
     }
 }
