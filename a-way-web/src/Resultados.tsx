@@ -18,6 +18,7 @@ type Category = {
 type Partido = {
   id: string
   categoryName: string
+  jornadaNumero: number
   jornadaNombre: string
   canchaNombre: string | null
   fecha: string | null
@@ -554,6 +555,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
             <thead>
               <tr>
                 <th>Cancha</th>
+                <th>J</th>
                 <th>Local</th>
                 <th>Goles</th>
                 <th>Visita</th>
@@ -568,6 +570,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
                 return (
                   <tr key={partido.id}>
                     <td>{partido.canchaNombre ?? ''}</td>
+                    <td>{partido.jornadaNumero > 0 ? `J${partido.jornadaNumero}` : ''}</td>
                     <td>{partido.local}</td>
                     <td>
                       <input

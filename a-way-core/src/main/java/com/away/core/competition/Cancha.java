@@ -21,6 +21,9 @@ public class Cancha {
     @Column(nullable = false)
     private String descripcion;
 
+    @Column(length = 80)
+    private String alias;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
 
@@ -58,6 +61,14 @@ public class Cancha {
 
     public void setDescripcion(String descripcion) {
         this.descripcion = descripcion;
+    }
+
+    public String getAlias() {
+        return alias;
+    }
+
+    public void setAlias(String alias) {
+        this.alias = alias;
     }
 
     public OffsetDateTime getFechaCreacion() {

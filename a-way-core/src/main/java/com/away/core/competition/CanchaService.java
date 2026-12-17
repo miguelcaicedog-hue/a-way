@@ -51,6 +51,7 @@ public class CanchaService {
         cancha.setId(UUID.randomUUID());
         cancha.setIdLiga(league.getId());
         cancha.setDescripcion(descripcion);
+        cancha.setAlias(alias(request.getAlias()));
         cancha.setEstado(estado);
         auditar(cancha, usuario(), true);
         return vista(canchas.save(cancha));
@@ -69,6 +70,7 @@ public class CanchaService {
         String descripcion = descripcion(request.getDescripcion());
         asegurarUnica(cancha.getIdLiga(), descripcion, cancha.getId());
         cancha.setDescripcion(descripcion);
+        cancha.setAlias(alias(request.getAlias()));
         cancha.setEstado(estado(request.getEstado()));
         auditar(cancha, usuario(), false);
         return vista(canchas.save(cancha));
@@ -103,6 +105,11 @@ public class CanchaService {
         return texto;
     }
 
+    private String alias(String valor) {
+        String texto = valor == null ? "" : valor.trim();
+        return texto.isEmpty() ? null : texto;
+    }
+
     private String estado(String valor) {
         if ("ACTIVO".equals(valor) || "INACTIVO".equals(valor)) {
             return valor;
@@ -111,7 +118,8 @@ public class CanchaService {
     }
 
     private CanchaViews.CanchaView vista(Cancha cancha) {
-        return new CanchaViews.CanchaView(cancha.getId(), cancha.getIdLiga(), cancha.getDescripcion(), cancha.getEstado());
+        return new CanchaViews.CanchaView(cancha.getId(), cancha.getIdLiga(), cancha.getDescripcion(),
+                cancha.getAlias(), cancha.getEstado());
     }
 
     private Cancha cancha(UUID id) {

@@ -222,7 +222,7 @@ public class ResultadoService {
             contexto.porJornada.put(jornada.getId(), jornada);
         }
         for (Cancha cancha : canchas.buscar(edition.getLeague().getId(), "", "")) {
-            contexto.porCancha.put(cancha.getId(), cancha.getDescripcion());
+            contexto.porCancha.put(cancha.getId(), nombreCancha(cancha));
         }
         return contexto;
     }
@@ -245,6 +245,7 @@ public class ResultadoService {
         return new ResultadoViews.ResultadoPartidoView(
                 partido.getId(),
                 categoria == null ? "" : categoria.getName(),
+                jornada == null ? 0 : jornada.getNumero(),
                 jornada == null ? "" : jornada.getNombre(),
                 cancha,
                 fechaEfectiva(partido, contexto),
@@ -459,7 +460,7 @@ public class ResultadoService {
                 jornada == null ? "" : jornada.getNombre(),
                 partido.getFecha() != null ? partido.getFecha() : (jornada == null ? null : jornada.getFecha()),
                 textoHora(partido.getHora()),
-                partido.getIdCancha() == null ? null : canchas.findById(partido.getIdCancha()).map(Cancha::getDescripcion).orElse(null),
+                partido.getIdCancha() == null ? null : canchas.findById(partido.getIdCancha()).map(ResultadoService::nombreCancha).orElse(null),
                 !cierres.jornadaCerrada(partido.getIdJornada()) && puedeEditar(ligaId, partido),
                 opciones,
                 asignados,
@@ -960,9 +961,20 @@ public class ResultadoService {
             }
         }
         for (Cancha cancha : canchas.buscar(edition.getLeague().getId(), "", "")) {
-            contexto.porCancha.put(cancha.getId(), cancha.getDescripcion());
+            contexto.porCancha.put(cancha.getId(), nombreCancha(cancha));
         }
         return contexto;
+    }
+
+    private static String nombreCancha(Cancha cancha) {
+        if (cancha == null) {
+            return null;
+        }
+        String alias = cancha.getAlias();
+        if (alias != null && !alias.trim().isEmpty()) {
+            return alias.trim();
+        }
+        return cancha.getDescripcion();
     }
 
     private Edition edition(UUID id) {

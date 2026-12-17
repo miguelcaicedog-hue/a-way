@@ -16,6 +16,8 @@ public class CanchaViews {
         @NotBlank
         @Size(max = 160)
         private String descripcion;
+        @Size(max = 80)
+        private String alias;
         @NotBlank
         private String estado;
 
@@ -35,6 +37,14 @@ public class CanchaViews {
             this.descripcion = descripcion;
         }
 
+        public String getAlias() {
+            return alias;
+        }
+
+        public void setAlias(String alias) {
+            this.alias = alias;
+        }
+
         public String getEstado() {
             return estado;
         }
@@ -48,12 +58,14 @@ public class CanchaViews {
         private final UUID id;
         private final UUID leagueId;
         private final String descripcion;
+        private final String alias;
         private final String estado;
 
-        CanchaView(UUID id, UUID leagueId, String descripcion, String estado) {
+        CanchaView(UUID id, UUID leagueId, String descripcion, String alias, String estado) {
             this.id = id;
             this.leagueId = leagueId;
             this.descripcion = descripcion;
+            this.alias = alias;
             this.estado = estado;
         }
 
@@ -67,6 +79,10 @@ public class CanchaViews {
 
         public String getDescripcion() {
             return descripcion;
+        }
+
+        public String getAlias() {
+            return alias;
         }
 
         public String getEstado() {

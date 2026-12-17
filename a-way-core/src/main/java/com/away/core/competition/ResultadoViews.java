@@ -46,6 +46,7 @@ public class ResultadoViews {
     public static class ResultadoPartidoView {
         private final UUID id;
         private final String categoryName;
+        private final int jornadaNumero;
         private final String jornadaNombre;
         private final String canchaNombre;
         private final LocalDate fecha;
@@ -63,13 +64,14 @@ public class ResultadoViews {
         private final boolean arbitroNoPito;
         private final int equiposCobrados;
 
-        ResultadoPartidoView(UUID id, String categoryName, String jornadaNombre, String canchaNombre,
+        ResultadoPartidoView(UUID id, String categoryName, int jornadaNumero, String jornadaNombre, String canchaNombre,
                              LocalDate fecha, String hora, String local, String visita,
                              Integer golesLocal, Integer golesVisita, boolean equiposDefinidos, int orden,
                              BigDecimal valorCobrado, boolean cerrada, boolean tieneGolesJugador,
                              boolean tieneArbitro, boolean arbitroNoPito, int equiposCobrados) {
             this.id = id;
             this.categoryName = categoryName;
+            this.jornadaNumero = jornadaNumero;
             this.jornadaNombre = jornadaNombre;
             this.canchaNombre = canchaNombre;
             this.fecha = fecha;
@@ -94,6 +96,10 @@ public class ResultadoViews {
 
         public String getCategoryName() {
             return categoryName;
+        }
+
+        public int getJornadaNumero() {
+            return jornadaNumero;
         }
 
         public String getJornadaNombre() {

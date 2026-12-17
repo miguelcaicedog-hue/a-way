@@ -11,6 +11,7 @@ type Cancha = {
   id: string
   leagueId: string
   descripcion: string
+  alias: string | null
   estado: string
 }
 
@@ -27,6 +28,7 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
   const [filtroDescripcion, setFiltroDescripcion] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('ACTIVO')
   const [descripcion, setDescripcion] = useState('')
+  const [alias, setAlias] = useState('')
   const [estado, setEstado] = useState('ACTIVO')
   const [editing, setEditing] = useState<Cancha | null>(null)
   const formEdicion = useFocoEdicion(editing?.id ?? null)
@@ -61,13 +63,26 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
   function reset() {
     setEditing(null)
     setDescripcion('')
+    setAlias('')
     setEstado('ACTIVO')
+  }
+
+  function editar(row: Cancha) {
+    setEditing(row)
+    setDescripcion(row.descripcion)
+    setAlias(row.alias ?? '')
+    setEstado(row.estado)
   }
 
   async function guardar(event: FormEvent) {
     event.preventDefault()
     setError(null)
-    const body = { leagueId, descripcion: descripcion.trim(), estado }
+    const body = {
+      leagueId,
+      descripcion: descripcion.trim(),
+      alias: alias.trim() || null,
+      estado,
+    }
     try {
       if (editing) {
         await api(`/api/canchas/${editing.id}`, { method: 'PUT', body: JSON.stringify(body) })
@@ -116,6 +131,7 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
         <thead>
           <tr>
             <th>Descripción</th>
+            <th>Alias</th>
             <th>Estado</th>
             {writable && <th></th>}
           </tr>
@@ -124,16 +140,17 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
           {rows.map((row) => (
             <tr key={row.id}>
               <td>{row.descripcion}</td>
+              <td>{row.alias ?? ''}</td>
               <td>{etiqueta(row.estado)}</td>
               {writable && (
                 <td className="actions">
-                  <button type="button" onClick={() => { setEditing(row); setDescripcion(row.descripcion); setEstado(row.estado) }}>Editar</button>
+                  <button type="button" onClick={() => editar(row)}>Editar</button>
                   <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>
                 </td>
               )}
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={writable ? 3 : 2}>No hay canchas.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={writable ? 4 : 3}>No hay canchas.</td></tr>}
         </tbody>
       </table>
       {writable && leagueId && (
@@ -142,6 +159,10 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
           <label>
             Descripción
             <input value={descripcion} maxLength={160} required onChange={(event) => setDescripcion(event.target.value)} />
+          </label>
+          <label>
+            Alias
+            <input value={alias} maxLength={80} onChange={(event) => setAlias(event.target.value)} />
           </label>
           <label>
             Estado
