@@ -12,7 +12,7 @@ import java.util.UUID;
 interface TikTokVideoColaRepository extends JpaRepository<TikTokVideoCola, UUID> {
 
     @Query("select v from TikTokVideoCola v where v.idLiga = :ligaId and v.estado <> 'ELIMINADO' "
-            + "order by v.nombreArchivo asc")
+            + "order by v.fechaCreacion asc, v.nombreArchivo asc")
     List<TikTokVideoCola> listarPorLiga(@Param("ligaId") UUID ligaId);
 
     Optional<TikTokVideoCola> findByIdLigaAndHashArchivoAndEstadoNot(UUID idLiga, String hashArchivo, String estado);

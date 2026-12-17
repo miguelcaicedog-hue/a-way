@@ -21,6 +21,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -174,6 +175,11 @@ public class TikTokVideoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No hay videos pendientes para enviar");
         }
 
+        // Más antiguos primero (fecha_creacion asc); desempate por nombre.
+        seleccion.sort(Comparator
+                .comparing(TikTokVideoCola::getFechaCreacion, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(TikTokVideoCola::getNombreArchivo, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+
         int limite = Math.max(1, properties.getMaxPendingDrafts());
         int enBorrador = (int) cola.countByIdLigaAndEstadoTiktokAndEstado(leagueId, "EN_BORRADOR", "ACTIVO");
         int cupos = Math.max(0, limite - enBorrador);
@@ -182,7 +188,7 @@ public class TikTokVideoService {
                     "Ya hay " + limite + " borradores pendientes en TikTok. Márcalos como publicados para liberar cupo.");
         }
         if (seleccion.size() > cupos) {
-            seleccion = seleccion.subList(0, cupos);
+            seleccion = new ArrayList<TikTokVideoCola>(seleccion.subList(0, cupos));
         }
 
         String accessToken = oauth.accessTokenVigente(leagueId);
