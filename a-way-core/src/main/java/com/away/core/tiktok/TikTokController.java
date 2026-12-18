@@ -73,6 +73,12 @@ public class TikTokController {
         return videos.actualizarDescripcionCarga(id, request);
     }
 
+    @DeleteMapping("/cargas/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminarCarga(@PathVariable UUID id) {
+        videos.eliminarCarga(id);
+    }
+
     @PostMapping("/cargas/{id}/sincronizar-estados")
     public TikTokViews.CargaView sincronizarEstados(@PathVariable UUID id) {
         return videos.sincronizarEstadosCarga(id);

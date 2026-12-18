@@ -45,7 +45,7 @@ app:
     work-dir: ${TIKTOK_WORK_DIR:}
     container-work-dir: ${TIKTOK_CONTAINER_WORK_DIR:/away-data/tiktok-work}
     ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
-    watermark-margin: ${TIKTOK_WATERMARK_MARGIN:24}
+    watermark-margin: ${TIKTOK_WATERMARK_MARGIN:14}
     watermark-height-pct: ${TIKTOK_WATERMARK_HEIGHT_PCT:0.24}
     max-pending-drafts: ${TIKTOK_MAX_PENDING_DRAFTS:5}
     envio-auto-interval-seconds: ${TIKTOK_ENVIO_AUTO_INTERVAL_SECONDS:20}

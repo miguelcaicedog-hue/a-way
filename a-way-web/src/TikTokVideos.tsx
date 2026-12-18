@@ -55,6 +55,7 @@ type Carga = {
   descripcion: string
   rutaEscaneo: string | null
   fechaCreacion: string | null
+  estado: string
   resumen: ResumenCarga
   videos: VideoCola[]
 }
@@ -210,9 +211,34 @@ export function TikTokVideosScreen({
   const [progresoVideos, setProgresoVideos] = useState<Record<string, ProgresoVideo>>({})
   const [trabajoEnvio, setTrabajoEnvio] = useState<TrabajoEnvio | null>(null)
   const [idsTrabajo, setIdsTrabajo] = useState<string[]>([])
+  const [filtroFecha, setFiltroFecha] = useState('')
+  const [filtroDescripcion, setFiltroDescripcion] = useState('')
+  const [filtroEstado, setFiltroEstado] = useState('ACTIVO')
   const writable = canWrite(profile)
   const trabajoActivo =
     trabajoEnvio?.estadoTrabajo === 'CORRIENDO' || trabajoEnvio?.estadoTrabajo === 'PAUSADO'
+
+  const cargasFiltradas = useMemo(() => {
+    const desc = filtroDescripcion.trim().toLowerCase()
+    return cargas.filter((carga) => {
+      if (filtroEstado !== 'TODOS' && (carga.estado || 'ACTIVO') !== filtroEstado) {
+        return false
+      }
+      if (desc && !(carga.descripcion || '').toLowerCase().includes(desc)) {
+        return false
+      }
+      if (filtroFecha) {
+        if (!carga.fechaCreacion) return false
+        const local = new Date(carga.fechaCreacion)
+        if (Number.isNaN(local.getTime())) return false
+        const y = local.getFullYear()
+        const m = String(local.getMonth() + 1).padStart(2, '0')
+        const d = String(local.getDate()).padStart(2, '0')
+        if (`${y}-${m}-${d}` !== filtroFecha) return false
+      }
+      return true
+    })
+  }, [cargas, filtroFecha, filtroDescripcion, filtroEstado])
 
   const cargaActiva = useMemo(
     () => cargas.find((item) => item.id === cargaIdActiva) ?? null,
@@ -281,6 +307,9 @@ export function TikTokVideosScreen({
     setProgresoVideos({})
     setTrabajoEnvio(null)
     setIdsTrabajo([])
+    setFiltroFecha('')
+    setFiltroDescripcion('')
+    setFiltroEstado('ACTIVO')
     const params = new URLSearchParams(window.location.search)
     const oauthOk = params.get('tiktok') === 'ok'
     if (oauthOk) {
@@ -569,6 +598,36 @@ export function TikTokVideosScreen({
     }
   }
 
+  async function eliminarCarga(carga: Carga) {
+    if (!writable) return
+    if (
+      !window.confirm(
+        `¿Inactivar la carga "${carga.descripcion}"? Sus videos quedan liberados para escanearlos de nuevo en otra carga.`,
+      )
+    ) {
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      await api(`/api/tiktok/cargas/${carga.id}`, { method: 'DELETE' })
+      if (cargaIdActiva === carga.id) {
+        setCargaIdActiva(null)
+        setTrabajoEnvio(null)
+        setIdsTrabajo([])
+        setProgresoTotal(null)
+        setProgresoVideos({})
+      }
+      await cargar(null)
+      setInfo('Carga inactivada.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar la carga')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function eliminarVideo(videoId: string, nombre: string) {
     if (!cargaActiva) return
     if (!window.confirm(`¿Eliminar el video "${nombre}" de la carga?`)) {
@@ -704,16 +763,45 @@ export function TikTokVideosScreen({
         </form>
       )}
 
+      <form className="filtros tiktok-cargas-filtros" onSubmit={(event) => event.preventDefault()}>
+        <label>
+          Fecha
+          <input
+            type="date"
+            value={filtroFecha}
+            onChange={(event) => setFiltroFecha(event.target.value)}
+          />
+        </label>
+        <label>
+          Descripción
+          <input
+            value={filtroDescripcion}
+            onChange={(event) => setFiltroDescripcion(event.target.value)}
+            placeholder="Buscar descripción"
+          />
+        </label>
+        <label>
+          Estado
+          <select value={filtroEstado} onChange={(event) => setFiltroEstado(event.target.value)}>
+            <option value="ACTIVO">Activos</option>
+            <option value="INACTIVO">Inactivos</option>
+            <option value="TODOS">Todos</option>
+          </select>
+        </label>
+      </form>
+
       <table className="tiktok-cargas-tabla">
         <thead>
           <tr>
             <th>Fecha</th>
             <th>Descripción</th>
+            <th>Estado</th>
             <th>Resumen</th>
+            <th>Acción</th>
           </tr>
         </thead>
         <tbody>
-          {cargas.map((carga) => (
+          {cargasFiltradas.map((carga) => (
             <tr
               key={carga.id}
               className={cargaIdActiva === carga.id ? 'tiktok-fila-activa' : undefined}
@@ -730,20 +818,42 @@ export function TikTokVideosScreen({
             >
               <td>{fechaCorta(carga.fechaCreacion)}</td>
               <td>{carga.descripcion}</td>
+              <td>{carga.estado === 'INACTIVO' ? 'Inactivo' : 'Activo'}</td>
               <td>
                 <ResumenCargaBlock resumen={resumenDe(carga)} />
               </td>
+              <td>
+                {writable && carga.estado !== 'INACTIVO' ? (
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={busy}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      void eliminarCarga(carga)
+                    }}
+                  >
+                    Eliminar
+                  </button>
+                ) : (
+                  <span className="tiktok-hint">—</span>
+                )}
+              </td>
             </tr>
           ))}
-          {cargas.length === 0 && (
+          {cargasFiltradas.length === 0 && (
             <tr>
-              <td colSpan={3}>No hay cargas en esta edición.</td>
+              <td colSpan={5}>
+                {cargas.length === 0
+                  ? 'No hay cargas en esta edición.'
+                  : 'Ninguna carga coincide con el filtro.'}
+              </td>
             </tr>
           )}
         </tbody>
       </table>
 
-      {!cargaActiva && cargas.length > 0 && (
+      {!cargaActiva && cargasFiltradas.length > 0 && (
         <p className="tiktok-hint">Selecciona una carga para ver sus videos y operar.</p>
       )}
 

@@ -39,6 +39,7 @@ public class TikTokVideoService {
 
     private final TikTokVideoColaRepository cola;
     private final TikTokCargaRepository cargas;
+    private final TikTokTrabajoEnvioRepository trabajos;
     private final TikTokAccess access;
     private final TikTokProperties properties;
     private final TikTokOAuthService oauth;
@@ -47,6 +48,7 @@ public class TikTokVideoService {
 
     public TikTokVideoService(TikTokVideoColaRepository cola,
                               TikTokCargaRepository cargas,
+                              TikTokTrabajoEnvioRepository trabajos,
                               TikTokAccess access,
                               TikTokProperties properties,
                               TikTokOAuthService oauth,
@@ -54,6 +56,7 @@ public class TikTokVideoService {
                               TikTokUploadService upload) {
         this.cola = cola;
         this.cargas = cargas;
+        this.trabajos = trabajos;
         this.access = access;
         this.properties = properties;
         this.oauth = oauth;
@@ -114,6 +117,32 @@ public class TikTokVideoService {
         return vistaCarga(carga);
     }
 
+    @Transactional
+    public void eliminarCarga(UUID id) {
+        TikTokCarga carga = carga(id);
+        access.assertWrite(carga.getIdLiga());
+        if ("INACTIVO".equals(carga.getEstado())) {
+            return;
+        }
+        String usuario = access.usuario();
+        carga.setEstado("INACTIVO");
+        access.auditar(carga, usuario);
+        cargas.save(carga);
+        // Libera el hash: los videos quedan ELIMINADO y pueden reescanearse en otra carga.
+        for (TikTokVideoCola fila : cola.listarPorCarga(carga.getId())) {
+            fila.setEstado("ELIMINADO");
+            access.auditar(fila, usuario);
+            cola.save(fila);
+        }
+        trabajos.findActivoPorCarga(carga.getId()).ifPresent(trabajo -> {
+            trabajo.setEstadoTrabajo("CANCELADO");
+            trabajo.setFechaFin(OffsetDateTime.now());
+            trabajo.setMensaje("Cancelado al inactivar la carga");
+            access.auditar(trabajo, usuario);
+            trabajos.save(trabajo);
+        });
+    }
+
     @Transactional(readOnly = true)
     public List<TikTokViews.VideoView> listar(UUID leagueId) {
         access.assertRead(leagueId);
@@ -135,6 +164,10 @@ public class TikTokVideoService {
     public TikTokViews.CargaView escanear(TikTokViews.EscaneoRequest request) {
         TikTokCarga carga = carga(request.getIdCarga());
         access.assertWrite(carga.getIdLiga());
+        if (!"ACTIVO".equals(carga.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Solo se puede escanear una carga activa");
+        }
         if (carga.getDescripcion() == null || carga.getDescripcion().trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Asigna una descripción a la carga antes de escanear");
@@ -163,12 +196,18 @@ public class TikTokVideoService {
                                 carga.getIdLiga(), carga.getIdEdicion(), hash, "ELIMINADO")
                         .orElse(null);
                 if (existente != null) {
-                    access.auditar(existente, usuario);
-                    existente.setNombreArchivo(nombre);
-                    existente.setRutaArchivo(rutaAbs);
-                    existente.setTamanoBytes(size);
-                    cola.save(existente);
-                    continue;
+                    if (videoDeCargaInactiva(existente)) {
+                        existente.setEstado("ELIMINADO");
+                        access.auditar(existente, usuario);
+                        cola.save(existente);
+                    } else {
+                        access.auditar(existente, usuario);
+                        existente.setNombreArchivo(nombre);
+                        existente.setRutaArchivo(rutaAbs);
+                        existente.setTamanoBytes(size);
+                        cola.save(existente);
+                        continue;
+                    }
                 }
 
                 TikTokVideoCola fila = new TikTokVideoCola();
@@ -396,6 +435,7 @@ public class TikTokVideoService {
                 carga.getDescripcion(),
                 carga.getRutaEscaneo(),
                 formatear(carga.getFechaCreacion()),
+                carga.getEstado(),
                 resumenDe(videos),
                 videos
         );
@@ -493,6 +533,16 @@ public class TikTokVideoService {
             return "Enviado a borradores TikTok";
         }
         return "Enviado a TikTok";
+    }
+
+    private boolean videoDeCargaInactiva(TikTokVideoCola video) {
+        UUID idCarga = video.getIdTiktokCarga();
+        if (idCarga == null) {
+            return false;
+        }
+        return cargas.findById(idCarga)
+                .map(c -> !"ACTIVO".equals(c.getEstado()))
+                .orElse(true);
     }
 
     private TikTokCarga carga(UUID id) {

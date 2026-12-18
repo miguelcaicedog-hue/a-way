@@ -269,17 +269,19 @@ final class TikTokViews {
         private final String descripcion;
         private final String rutaEscaneo;
         private final String fechaCreacion;
+        private final String estado;
         private final ResumenCargaView resumen;
         private final List<VideoView> videos;
 
         CargaView(UUID id, UUID leagueId, UUID editionId, String descripcion, String rutaEscaneo,
-                  String fechaCreacion, ResumenCargaView resumen, List<VideoView> videos) {
+                  String fechaCreacion, String estado, ResumenCargaView resumen, List<VideoView> videos) {
             this.id = id;
             this.leagueId = leagueId;
             this.editionId = editionId;
             this.descripcion = descripcion;
             this.rutaEscaneo = rutaEscaneo;
             this.fechaCreacion = fechaCreacion;
+            this.estado = estado;
             this.resumen = resumen;
             this.videos = videos;
         }
@@ -306,6 +308,10 @@ final class TikTokViews {
 
         public String getFechaCreacion() {
             return fechaCreacion;
+        }
+
+        public String getEstado() {
+            return estado;
         }
 
         public ResumenCargaView getResumen() {

@@ -58,10 +58,10 @@ public class VideoWatermarkService {
 
         int margin = Math.max(0, properties.getWatermarkMargin());
         double pct = properties.getWatermarkHeightPct() <= 0 ? 0.24 : properties.getWatermarkHeightPct();
-        // Escala al % del alto del video y fuerza alpha=1 (sin transparencia).
+        // Escala al % del alto; píxeles del logo quedan totalmente opacos (sin alpha parcial).
         String filter = String.format(Locale.US,
                 "[1:v][0:v]scale2ref=w=oh*mdar:h=ih*%.4f[logo][base];"
-                        + "[logo]format=rgba,colorchannelmixer=aa=1[logoopaco];"
+                        + "[logo]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(gt(alpha(X,Y)\\,0)\\,255\\,0)'[logoopaco];"
                         + "[base][logoopaco]overlay=%d:%d",
                 pct, margin, margin);
 

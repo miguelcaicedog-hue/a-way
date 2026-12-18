@@ -1668,6 +1668,10 @@ button.con-icono svg.icono-arbitro {
   align-items: flex-end;
 }
 
+.tiktok-cargas-filtros {
+  margin: 0.75rem 0;
+}
+
 .tiktok-cargas-tabla tbody tr {
   cursor: pointer;
 }
