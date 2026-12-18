@@ -18,6 +18,12 @@ public class TikTokVideoCola {
     @Column(name = "id_liga", nullable = false)
     private UUID idLiga;
 
+    @Column(name = "id_edicion", nullable = false)
+    private UUID idEdicion;
+
+    @Column(name = "id_tiktok_carga")
+    private UUID idTiktokCarga;
+
     @Column(name = "ruta_archivo", nullable = false, length = 1024)
     private String rutaArchivo;
 
@@ -77,6 +83,22 @@ public class TikTokVideoCola {
 
     public void setIdLiga(UUID idLiga) {
         this.idLiga = idLiga;
+    }
+
+    public UUID getIdEdicion() {
+        return idEdicion;
+    }
+
+    public void setIdEdicion(UUID idEdicion) {
+        this.idEdicion = idEdicion;
+    }
+
+    public UUID getIdTiktokCarga() {
+        return idTiktokCarga;
+    }
+
+    public void setIdTiktokCarga(UUID idTiktokCarga) {
+        this.idTiktokCarga = idTiktokCarga;
     }
 
     public String getRutaArchivo() {

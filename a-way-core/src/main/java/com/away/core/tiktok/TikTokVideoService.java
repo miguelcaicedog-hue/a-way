@@ -38,6 +38,7 @@ public class TikTokVideoService {
     private static final DateTimeFormatter ISO = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private final TikTokVideoColaRepository cola;
+    private final TikTokCargaRepository cargas;
     private final TikTokAccess access;
     private final TikTokProperties properties;
     private final TikTokOAuthService oauth;
@@ -45,17 +46,72 @@ public class TikTokVideoService {
     private final TikTokUploadService upload;
 
     public TikTokVideoService(TikTokVideoColaRepository cola,
+                              TikTokCargaRepository cargas,
                               TikTokAccess access,
                               TikTokProperties properties,
                               TikTokOAuthService oauth,
                               VideoWatermarkService watermark,
                               TikTokUploadService upload) {
         this.cola = cola;
+        this.cargas = cargas;
         this.access = access;
         this.properties = properties;
         this.oauth = oauth;
         this.watermark = watermark;
         this.upload = upload;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TikTokViews.CargaView> listarCargas(UUID leagueId, UUID editionId) {
+        access.assertRead(leagueId);
+        access.editionOfLeague(editionId, leagueId);
+        return cargas.listarPorLigaYEdicion(leagueId, editionId).stream()
+                .map(this::vistaCarga)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public TikTokViews.CargaView crearCarga(TikTokViews.CargaCreateRequest request) {
+        UUID leagueId = request.getLeagueId();
+        UUID editionId = request.getEditionId();
+        access.assertWrite(leagueId);
+        access.league(leagueId);
+        access.editionOfLeague(editionId, leagueId);
+
+        String descripcion = request.getDescripcion() == null ? "" : request.getDescripcion().trim();
+        if (descripcion.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La descripción de la carga es obligatoria");
+        }
+
+        String usuario = access.usuario();
+        TikTokCarga carga = new TikTokCarga();
+        carga.setId(UUID.randomUUID());
+        carga.setIdLiga(leagueId);
+        carga.setIdEdicion(editionId);
+        carga.setDescripcion(descripcion);
+        carga.setEstado("ACTIVO");
+        access.auditarNuevo(carga, usuario);
+        return vistaCarga(cargas.save(carga));
+    }
+
+    @Transactional
+    public TikTokViews.CargaView actualizarDescripcionCarga(UUID id, TikTokViews.DescripcionRequest request) {
+        TikTokCarga carga = carga(id);
+        access.assertWrite(carga.getIdLiga());
+        String texto = request.getDescripcion() == null ? "" : request.getDescripcion().trim();
+        if (texto.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La descripción de la carga es obligatoria");
+        }
+        String usuario = access.usuario();
+        carga.setDescripcion(texto);
+        access.auditar(carga, usuario);
+        cargas.save(carga);
+        for (TikTokVideoCola fila : cola.listarPorCarga(carga.getId())) {
+            fila.setDescripcion(texto);
+            access.auditar(fila, usuario);
+            cola.save(fila);
+        }
+        return vistaCarga(carga);
     }
 
     @Transactional(readOnly = true)
@@ -76,10 +132,13 @@ public class TikTokVideoService {
     }
 
     @Transactional
-    public List<TikTokViews.VideoView> escanear(TikTokViews.EscaneoRequest request) {
-        UUID leagueId = request.getLeagueId();
-        access.assertWrite(leagueId);
-        access.league(leagueId);
+    public TikTokViews.CargaView escanear(TikTokViews.EscaneoRequest request) {
+        TikTokCarga carga = carga(request.getIdCarga());
+        access.assertWrite(carga.getIdLiga());
+        if (carga.getDescripcion() == null || carga.getDescripcion().trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Asigna una descripción a la carga antes de escanear");
+        }
 
         Path carpeta = Paths.get(request.getRuta().trim());
         if (!Files.isDirectory(carpeta)) {
@@ -87,6 +146,8 @@ public class TikTokVideoService {
         }
 
         String usuario = access.usuario();
+        String rutaAbsCarpeta = carpeta.toAbsolutePath().normalize().toString();
+        int nuevos = 0;
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(carpeta)) {
             for (Path archivo : stream) {
                 if (!Files.isRegularFile(archivo) || !esVideo(archivo)) {
@@ -97,33 +158,47 @@ public class TikTokVideoService {
                 String nombre = archivo.getFileName().toString();
                 String rutaAbs = archivo.toAbsolutePath().normalize().toString();
 
-                TikTokVideoCola fila = cola.findByIdLigaAndHashArchivoAndEstadoNot(leagueId, hash, "ELIMINADO")
+                TikTokVideoCola existente = cola
+                        .findByIdLigaAndIdEdicionAndHashArchivoAndEstadoNot(
+                                carga.getIdLiga(), carga.getIdEdicion(), hash, "ELIMINADO")
                         .orElse(null);
-                if (fila == null) {
-                    fila = new TikTokVideoCola();
-                    fila.setId(UUID.randomUUID());
-                    fila.setIdLiga(leagueId);
-                    fila.setHashArchivo(hash);
-                    fila.setEstadoTiktok("PENDIENTE");
-                    fila.setEstado("ACTIVO");
-                    fila.setDescripcion(sinExtension(nombre));
-                    access.auditarNuevo(fila, usuario);
-                } else {
-                    access.auditar(fila, usuario);
+                if (existente != null) {
+                    access.auditar(existente, usuario);
+                    existente.setNombreArchivo(nombre);
+                    existente.setRutaArchivo(rutaAbs);
+                    existente.setTamanoBytes(size);
+                    cola.save(existente);
+                    continue;
                 }
+
+                TikTokVideoCola fila = new TikTokVideoCola();
+                fila.setId(UUID.randomUUID());
+                fila.setIdLiga(carga.getIdLiga());
+                fila.setIdEdicion(carga.getIdEdicion());
+                fila.setIdTiktokCarga(carga.getId());
+                fila.setHashArchivo(hash);
                 fila.setNombreArchivo(nombre);
                 fila.setRutaArchivo(rutaAbs);
                 fila.setTamanoBytes(size);
-                if (fila.getDescripcion() == null || fila.getDescripcion().trim().isEmpty()) {
-                    fila.setDescripcion(sinExtension(nombre));
-                }
+                fila.setEstadoTiktok("PENDIENTE");
+                fila.setEstado("ACTIVO");
+                fila.setDescripcion(carga.getDescripcion());
+                access.auditarNuevo(fila, usuario);
                 cola.save(fila);
+                nuevos++;
             }
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No se pudo leer la carpeta: " + ex.getMessage());
         }
-        return listar(leagueId);
+
+        if (nuevos == 0 && (carga.getRutaEscaneo() == null || carga.getRutaEscaneo().trim().isEmpty())) {
+            // Primer escaneo sin archivos nuevos: igual guarda la ruta intentada.
+        }
+        carga.setRutaEscaneo(rutaAbsCarpeta);
+        access.auditar(carga, usuario);
+        cargas.save(carga);
+        return vistaCarga(carga);
     }
 
     @Transactional
@@ -134,6 +209,15 @@ public class TikTokVideoService {
         fila.setDescripcion(texto.isEmpty() ? null : texto);
         access.auditar(fila, access.usuario());
         return vista(cola.save(fila));
+    }
+
+    @Transactional
+    public void eliminarVideo(UUID id) {
+        TikTokVideoCola fila = video(id);
+        access.assertWrite(fila.getIdLiga());
+        fila.setEstado("ELIMINADO");
+        access.auditar(fila, access.usuario());
+        cola.save(fila);
     }
 
     @Transactional(readOnly = true)
@@ -175,7 +259,6 @@ public class TikTokVideoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No hay videos pendientes para enviar");
         }
 
-        // Más antiguos primero (fecha_creacion asc); desempate por nombre.
         seleccion.sort(Comparator
                 .comparing(TikTokVideoCola::getFechaCreacion, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(TikTokVideoCola::getNombreArchivo, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
@@ -251,6 +334,21 @@ public class TikTokVideoService {
         return out;
     }
 
+    private TikTokViews.CargaView vistaCarga(TikTokCarga carga) {
+        List<TikTokViews.VideoView> videos = cola.listarPorCarga(carga.getId()).stream()
+                .map(this::vista)
+                .collect(Collectors.toList());
+        return new TikTokViews.CargaView(
+                carga.getId(),
+                carga.getIdLiga(),
+                carga.getIdEdicion(),
+                carga.getDescripcion(),
+                carga.getRutaEscaneo(),
+                formatear(carga.getFechaCreacion()),
+                videos
+        );
+    }
+
     private TikTokViews.VideoView vista(TikTokVideoCola fila) {
         boolean warning = "EN_BORRADOR".equals(fila.getEstadoTiktok())
                 || "PUBLICADO_EN_APP".equals(fila.getEstadoTiktok())
@@ -258,6 +356,8 @@ public class TikTokVideoService {
         return new TikTokViews.VideoView(
                 fila.getId(),
                 fila.getIdLiga(),
+                fila.getIdEdicion(),
+                fila.getIdTiktokCarga(),
                 fila.getNombreArchivo(),
                 fila.getRutaArchivo(),
                 fila.getHashArchivo(),
@@ -270,6 +370,12 @@ public class TikTokVideoService {
                 formatear(fila.getFechaEnvio()),
                 formatear(fila.getFechaPublicadoApp())
         );
+    }
+
+    private TikTokCarga carga(UUID id) {
+        return cargas.findById(id)
+                .filter(c -> !"ELIMINADO".equals(c.getEstado()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La carga no existe"));
     }
 
     private TikTokVideoCola video(UUID id) {
@@ -285,11 +391,6 @@ public class TikTokVideoService {
             return false;
         }
         return EXTENSIONES.contains(name.substring(dot));
-    }
-
-    private static String sinExtension(String name) {
-        int dot = name.lastIndexOf('.');
-        return dot > 0 ? name.substring(0, dot) : name;
     }
 
     private static String sha256(Path archivo) throws IOException {

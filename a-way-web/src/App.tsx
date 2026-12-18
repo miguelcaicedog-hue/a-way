@@ -821,7 +821,9 @@ function App() {
         {section === 'desempate-goleadores' && <DesempateGoleadoresScreen key={editionId} profile={profile} editionId={editionId} />}
         {section === 'desempate-equipos' && <DesempateEquiposScreen key={editionId} profile={profile} editionId={editionId} />}
         {section === 'publicaciones' && <PublicacionesScreen key={leagueId} profile={profile} leagueId={leagueId} editionId={editionId} />}
-        {section === 'tiktok-videos' && <TikTokVideosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
+        {section === 'tiktok-videos' && (
+          <TikTokVideosScreen key={`${leagueId}-${editionId}`} profile={profile} leagueId={leagueId} editionId={editionId} />
+        )}
         {section === 'usuarios' && <UsuariosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} />}
         {section === 'cambio-clave' && <CambioClaveScreen />}

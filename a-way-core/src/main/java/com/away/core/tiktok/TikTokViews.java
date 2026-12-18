@@ -11,11 +11,13 @@ final class TikTokViews {
     private TikTokViews() {
     }
 
-    static class EscaneoRequest {
+    static class CargaCreateRequest {
         @NotNull
         private UUID leagueId;
+        @NotNull
+        private UUID editionId;
         @NotBlank
-        private String ruta;
+        private String descripcion;
 
         public UUID getLeagueId() {
             return leagueId;
@@ -23,6 +25,37 @@ final class TikTokViews {
 
         public void setLeagueId(UUID leagueId) {
             this.leagueId = leagueId;
+        }
+
+        public UUID getEditionId() {
+            return editionId;
+        }
+
+        public void setEditionId(UUID editionId) {
+            this.editionId = editionId;
+        }
+
+        public String getDescripcion() {
+            return descripcion;
+        }
+
+        public void setDescripcion(String descripcion) {
+            this.descripcion = descripcion;
+        }
+    }
+
+    static class EscaneoRequest {
+        @NotNull
+        private UUID idCarga;
+        @NotBlank
+        private String ruta;
+
+        public UUID getIdCarga() {
+            return idCarga;
+        }
+
+        public void setIdCarga(UUID idCarga) {
+            this.idCarga = idCarga;
         }
 
         public String getRuta() {
@@ -144,9 +177,60 @@ final class TikTokViews {
         }
     }
 
+    static class CargaView {
+        private final UUID id;
+        private final UUID leagueId;
+        private final UUID editionId;
+        private final String descripcion;
+        private final String rutaEscaneo;
+        private final String fechaCreacion;
+        private final List<VideoView> videos;
+
+        CargaView(UUID id, UUID leagueId, UUID editionId, String descripcion, String rutaEscaneo,
+                  String fechaCreacion, List<VideoView> videos) {
+            this.id = id;
+            this.leagueId = leagueId;
+            this.editionId = editionId;
+            this.descripcion = descripcion;
+            this.rutaEscaneo = rutaEscaneo;
+            this.fechaCreacion = fechaCreacion;
+            this.videos = videos;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public UUID getLeagueId() {
+            return leagueId;
+        }
+
+        public UUID getEditionId() {
+            return editionId;
+        }
+
+        public String getDescripcion() {
+            return descripcion;
+        }
+
+        public String getRutaEscaneo() {
+            return rutaEscaneo;
+        }
+
+        public String getFechaCreacion() {
+            return fechaCreacion;
+        }
+
+        public List<VideoView> getVideos() {
+            return videos;
+        }
+    }
+
     static class VideoView {
         private final UUID id;
         private final UUID leagueId;
+        private final UUID editionId;
+        private final UUID idCarga;
         private final String nombreArchivo;
         private final String rutaArchivo;
         private final String hashArchivo;
@@ -159,11 +243,13 @@ final class TikTokViews {
         private final String fechaEnvio;
         private final String fechaPublicadoApp;
 
-        VideoView(UUID id, UUID leagueId, String nombreArchivo, String rutaArchivo, String hashArchivo,
-                  String descripcion, Long tamanoBytes, String estadoTiktok, String publishId,
+        VideoView(UUID id, UUID leagueId, UUID editionId, UUID idCarga, String nombreArchivo, String rutaArchivo,
+                  String hashArchivo, String descripcion, Long tamanoBytes, String estadoTiktok, String publishId,
                   String mensajeError, boolean yaProcesadoAntes, String fechaEnvio, String fechaPublicadoApp) {
             this.id = id;
             this.leagueId = leagueId;
+            this.editionId = editionId;
+            this.idCarga = idCarga;
             this.nombreArchivo = nombreArchivo;
             this.rutaArchivo = rutaArchivo;
             this.hashArchivo = hashArchivo;
@@ -183,6 +269,14 @@ final class TikTokViews {
 
         public UUID getLeagueId() {
             return leagueId;
+        }
+
+        public UUID getEditionId() {
+            return editionId;
+        }
+
+        public UUID getIdCarga() {
+            return idCarga;
         }
 
         public String getNombreArchivo() {

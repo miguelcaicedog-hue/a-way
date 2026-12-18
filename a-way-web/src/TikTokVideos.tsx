@@ -24,6 +24,8 @@ type Cupos = {
 type VideoCola = {
   id: string
   leagueId: string
+  editionId: string
+  idCarga: string | null
   nombreArchivo: string
   rutaArchivo: string
   hashArchivo: string
@@ -35,6 +37,16 @@ type VideoCola = {
   yaProcesadoAntes: boolean
   fechaEnvio: string | null
   fechaPublicadoApp: string | null
+}
+
+type Carga = {
+  id: string
+  leagueId: string
+  editionId: string
+  descripcion: string
+  rutaEscaneo: string | null
+  fechaCreacion: string | null
+  videos: VideoCola[]
 }
 
 type EnvioResultado = {
@@ -62,41 +74,70 @@ function bytesLabel(value: number | null) {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; leagueId: string }) {
-  const [ruta, setRuta] = useState('')
+function fechaCorta(value: string | null) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString()
+}
+
+export function TikTokVideosScreen({
+  profile,
+  leagueId,
+  editionId,
+}: {
+  profile: Profile
+  leagueId: string
+  editionId: string
+}) {
   const [oauth, setOauth] = useState<OauthEstado | null>(null)
   const [cupos, setCupos] = useState<Cupos | null>(null)
-  const [rows, setRows] = useState<VideoCola[]>([])
+  const [cargas, setCargas] = useState<Carga[]>([])
+  const [rutas, setRutas] = useState<Record<string, string>>({})
+  const [descripciones, setDescripciones] = useState<Record<string, string>>({})
   const [seleccion, setSeleccion] = useState<Record<string, boolean>>({})
+  const [creando, setCreando] = useState(false)
+  const [nuevaDescripcion, setNuevaDescripcion] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const writable = canWrite(profile)
 
-  const idsSeleccionados = useMemo(
-    () => rows.filter((row) => seleccion[row.id]).map((row) => row.id),
-    [rows, seleccion],
-  )
-
   async function cargar() {
-    if (!leagueId) {
-      setRows([])
+    if (!leagueId || !editionId) {
+      setCargas([])
       setOauth(null)
       setCupos(null)
       return
     }
     const [estado, lista, cupo] = await Promise.all([
       api<OauthEstado>(`/api/tiktok/oauth/estado?leagueId=${leagueId}`),
-      api<VideoCola[]>(`/api/tiktok/videos?leagueId=${leagueId}`),
+      api<Carga[]>(`/api/tiktok/cargas?leagueId=${leagueId}&editionId=${editionId}`),
       api<Cupos>(`/api/tiktok/videos/cupos?leagueId=${leagueId}`),
     ])
     setOauth(estado)
-    setRows(lista)
+    setCargas(lista)
     setCupos(cupo)
+    setDescripciones((prev) => {
+      const next: Record<string, string> = {}
+      for (const carga of lista) {
+        next[carga.id] = prev[carga.id] ?? carga.descripcion
+      }
+      return next
+    })
+    setRutas((prev) => {
+      const next: Record<string, string> = {}
+      for (const carga of lista) {
+        next[carga.id] = prev[carga.id] ?? carga.rutaEscaneo ?? ''
+      }
+      return next
+    })
     setSeleccion((prev) => {
       const next: Record<string, boolean> = {}
-      for (const row of lista) {
-        next[row.id] = prev[row.id] ?? true
+      for (const carga of lista) {
+        for (const video of carga.videos) {
+          next[video.id] = prev[video.id] ?? true
+        }
       }
       return next
     })
@@ -105,6 +146,8 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
   useEffect(() => {
     setError(null)
     setInfo(null)
+    setCreando(false)
+    setNuevaDescripcion('')
     const params = new URLSearchParams(window.location.search)
     const oauthOk = params.get('tiktok') === 'ok'
     if (oauthOk) {
@@ -112,7 +155,7 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
       setInfo('Sesión de TikTok guardada en esta liga.')
     }
     cargar().catch((reason: Error) => setError(reason.message))
-  }, [leagueId])
+  }, [leagueId, editionId])
 
   async function iniciarSesionTiktok() {
     if (!leagueId || !writable) return
@@ -128,9 +171,56 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
     }
   }
 
-  async function escanear(event: FormEvent) {
+  async function crearCarga(event: FormEvent) {
     event.preventDefault()
-    if (!leagueId || !ruta.trim()) {
+    if (!leagueId || !editionId) return
+    const descripcion = nuevaDescripcion.trim()
+    if (!descripcion) {
+      setError('Escribe una descripción para la nueva carga')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      await api<Carga>('/api/tiktok/cargas', {
+        method: 'POST',
+        body: JSON.stringify({ leagueId, editionId, descripcion }),
+      })
+      setCreando(false)
+      setNuevaDescripcion('')
+      await cargar()
+      setInfo('Carga creada. Ya puedes escanear videos en ese bloque.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo crear la carga')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function guardarDescripcionCarga(cargaId: string) {
+    const descripcion = (descripciones[cargaId] ?? '').trim()
+    if (!descripcion) {
+      setError('La descripción de la carga es obligatoria')
+      return
+    }
+    setError(null)
+    try {
+      const saved = await api<Carga>(`/api/tiktok/cargas/${cargaId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ descripcion }),
+      })
+      setCargas((prev) => prev.map((item) => (item.id === cargaId ? saved : item)))
+      setDescripciones((prev) => ({ ...prev, [cargaId]: saved.descripcion }))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo guardar la descripción')
+    }
+  }
+
+  async function escanear(cargaId: string, event: FormEvent) {
+    event.preventDefault()
+    const ruta = (rutas[cargaId] ?? '').trim()
+    if (!ruta) {
       setError('Indica una ruta absoluta de carpeta')
       return
     }
@@ -138,14 +228,21 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
     setError(null)
     setInfo(null)
     try {
-      const lista = await api<VideoCola[]>('/api/tiktok/videos/escanear', {
+      const saved = await api<Carga>('/api/tiktok/videos/escanear', {
         method: 'POST',
-        body: JSON.stringify({ leagueId, ruta: ruta.trim() }),
+        body: JSON.stringify({ idCarga: cargaId, ruta }),
       })
-      setRows(lista)
-      setSeleccion(Object.fromEntries(lista.map((row) => [row.id, true])))
+      setCargas((prev) => prev.map((item) => (item.id === cargaId ? saved : item)))
+      setRutas((prev) => ({ ...prev, [cargaId]: saved.rutaEscaneo ?? ruta }))
+      setSeleccion((prev) => {
+        const next = { ...prev }
+        for (const video of saved.videos) {
+          next[video.id] = prev[video.id] ?? true
+        }
+        return next
+      })
       setCupos(await api<Cupos>(`/api/tiktok/videos/cupos?leagueId=${leagueId}`))
-      setInfo(`Se cargaron ${lista.length} video(s) en la cola.`)
+      setInfo(`Escaneo listo: ${saved.videos.length} video(s) en la carga.`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo escanear')
     } finally {
@@ -153,23 +250,14 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
     }
   }
 
-  async function guardarDescripcion(id: string, descripcion: string) {
-    setError(null)
-    try {
-      const saved = await api<VideoCola>(`/api/tiktok/videos/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ descripcion }),
-      })
-      setRows((prev) => prev.map((row) => (row.id === id ? saved : row)))
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo guardar la descripción')
-    }
+  function idsSeleccionadosDe(carga: Carga, estados: string[]) {
+    return carga.videos
+      .filter((row) => seleccion[row.id] && estados.includes(row.estadoTiktok))
+      .map((row) => row.id)
   }
 
-  async function enviar() {
-    const ids = rows
-      .filter((row) => seleccion[row.id] && (row.estadoTiktok === 'PENDIENTE' || row.estadoTiktok === 'ERROR'))
-      .map((row) => row.id)
+  async function enviar(carga: Carga) {
+    const ids = idsSeleccionadosDe(carga, ['PENDIENTE', 'ERROR'])
     if (ids.length === 0) {
       setError('Selecciona videos pendientes para enviar')
       return
@@ -193,8 +281,8 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
     }
   }
 
-  async function marcarPublicado() {
-    const ids = rows.filter((row) => seleccion[row.id] && row.estadoTiktok === 'EN_BORRADOR').map((row) => row.id)
+  async function marcarPublicado(carga: Carga) {
+    const ids = idsSeleccionadosDe(carga, ['EN_BORRADOR'])
     if (ids.length === 0) {
       setError('Selecciona videos en borrador para marcar como publicados')
       return
@@ -216,19 +304,43 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
     }
   }
 
-  function toggleTodos(checked: boolean) {
-    setSeleccion(Object.fromEntries(rows.map((row) => [row.id, checked])))
+  async function eliminarVideo(videoId: string, nombre: string) {
+    if (!window.confirm(`¿Eliminar el video "${nombre}" de la carga?`)) {
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      await api(`/api/tiktok/videos/${videoId}`, { method: 'DELETE' })
+      await cargar()
+      setInfo('Video eliminado de la carga.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar el video')
+    } finally {
+      setBusy(false)
+    }
   }
 
-  if (!leagueId) {
+  function toggleTodos(carga: Carga, checked: boolean) {
+    setSeleccion((prev) => {
+      const next = { ...prev }
+      for (const video of carga.videos) {
+        next[video.id] = checked
+      }
+      return next
+    })
+  }
+
+  const puedeOperar = useMemo(() => Boolean(leagueId && editionId), [leagueId, editionId])
+
+  if (!leagueId || !editionId) {
     return (
       <section className="catalog">
-        <p className="down">Selecciona una liga para gestionar videos de TikTok.</p>
+        <p className="down">Selecciona una liga y una edición para gestionar videos de TikTok.</p>
       </section>
     )
   }
-
-  const todosMarcados = rows.length > 0 && rows.every((row) => seleccion[row.id])
 
   return (
     <section className="catalog">
@@ -264,110 +376,197 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
         </p>
       )}
       <p>
-        Flujo: inicia sesión (si hace falta) → escanea la carpeta → envía hasta 5 borradores → en TikTok agrega
+        Flujo: crea una carga con descripción → escanea la carpeta → envía hasta 5 borradores → en TikTok agrega
         música de Favoritos y publica → marca publicados aquí → siguiente oleada.
       </p>
 
-      <form className="filtros" onSubmit={escanear}>
-        <label>
-          Ruta de videos
-          <input
-            value={ruta}
-            onChange={(event) => setRuta(event.target.value)}
-            placeholder="C:\Videos\Jornada5"
-            disabled={!writable || busy}
-          />
-        </label>
-        {writable && (
-          <button type="submit" disabled={busy}>
-            Escanear
-          </button>
-        )}
-      </form>
-
-      {writable && (
+      {writable && !creando && (
         <div className="actions">
-          <button type="button" disabled={busy || !oauth?.conectada || idsSeleccionados.length === 0} onClick={enviar}>
-            Enviar a borradores TikTok
-          </button>
-          <button type="button" className="ghost" disabled={busy} onClick={marcarPublicado}>
-            Marcar publicado en TikTok
+          <button type="button" disabled={busy || !puedeOperar} onClick={() => setCreando(true)}>
+            Crear nueva carga de videos
           </button>
         </div>
       )}
 
-      <table>
-        <thead>
-          <tr>
-            <th>
-              <input
-                type="checkbox"
-                checked={todosMarcados}
-                onChange={(event) => toggleTodos(event.target.checked)}
-                aria-label="Seleccionar todos"
-              />
-            </th>
-            <th>Video</th>
-            <th>Descripción</th>
-            <th>Tamaño</th>
-            <th>Estado</th>
-            <th>Preview</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td>
+      {writable && creando && (
+        <form className="tiktok-carga-nueva" onSubmit={crearCarga}>
+          <label>
+            Descripción de la carga
+            <input
+              value={nuevaDescripcion}
+              onChange={(event) => setNuevaDescripcion(event.target.value)}
+              placeholder="Ej. Jornada 5 — highlights"
+              disabled={busy}
+              autoFocus
+            />
+          </label>
+          <div className="actions">
+            <button type="submit" disabled={busy || !nuevaDescripcion.trim()}>
+              Guardar carga
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              disabled={busy}
+              onClick={() => {
+                setCreando(false)
+                setNuevaDescripcion('')
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+
+      {cargas.length === 0 && !creando && (
+        <p>No hay cargas en esta edición. Crea una carga y asígnale una descripción para empezar.</p>
+      )}
+
+      {cargas.map((carga) => {
+        const descripcionOk = (descripciones[carga.id] ?? carga.descripcion).trim().length > 0
+        const todosMarcados = carga.videos.length > 0 && carga.videos.every((row) => seleccion[row.id])
+        const idsSeleccionados = carga.videos.filter((row) => seleccion[row.id]).map((row) => row.id)
+        return (
+          <article key={carga.id} className="tiktok-carga">
+            <header className="tiktok-carga-cabecera">
+              <div>
+                <strong>{fechaCorta(carga.fechaCreacion)}</strong>
+                {carga.rutaEscaneo && <div className="muted">Ruta: {carga.rutaEscaneo}</div>}
+              </div>
+              <label className="tiktok-carga-descripcion">
+                Descripción
                 <input
-                  type="checkbox"
-                  checked={!!seleccion[row.id]}
-                  onChange={(event) => setSeleccion({ ...seleccion, [row.id]: event.target.checked })}
-                />
-              </td>
-              <td>
-                <div>{row.nombreArchivo}</div>
-                {row.yaProcesadoAntes && (
-                  <span className="down" title="Este video ya fue procesado antes">
-                    Ya procesado
-                  </span>
-                )}
-                {row.mensajeError && <div className="down">{row.mensajeError}</div>}
-              </td>
-              <td>
-                <input
-                  value={row.descripcion ?? ''}
+                  value={descripciones[carga.id] ?? carga.descripcion}
                   disabled={!writable || busy}
                   onChange={(event) =>
-                    setRows((prev) =>
-                      prev.map((item) => (item.id === row.id ? { ...item, descripcion: event.target.value } : item)),
-                    )
+                    setDescripciones((prev) => ({ ...prev, [carga.id]: event.target.value }))
                   }
-                  onBlur={(event) => {
+                  onBlur={() => {
                     if (writable) {
-                      void guardarDescripcion(row.id, event.target.value)
+                      void guardarDescripcionCarga(carga.id)
                     }
                   }}
                 />
-              </td>
-              <td>{bytesLabel(row.tamanoBytes)}</td>
-              <td>{etiquetaEstado(row.estadoTiktok)}</td>
-              <td>
-                <video
-                  className="tiktok-preview"
-                  controls
-                  preload="metadata"
-                  src={`/api/tiktok/videos/${row.id}/preview`}
-                />
-              </td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={6}>No hay videos en la cola. Escanea una carpeta.</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+              </label>
+            </header>
+
+            {descripcionOk ? (
+              <>
+                <form className="filtros" onSubmit={(event) => escanear(carga.id, event)}>
+                  <label>
+                    Ruta de videos
+                    <input
+                      value={rutas[carga.id] ?? ''}
+                      onChange={(event) => setRutas((prev) => ({ ...prev, [carga.id]: event.target.value }))}
+                      placeholder="C:\Videos\Jornada5"
+                      disabled={!writable || busy}
+                    />
+                  </label>
+                  {writable && (
+                    <button type="submit" disabled={busy}>
+                      Escanear
+                    </button>
+                  )}
+                </form>
+
+                {writable && (
+                  <div className="actions">
+                    <button
+                      type="button"
+                      disabled={busy || !oauth?.conectada || idsSeleccionados.length === 0}
+                      onClick={() => void enviar(carga)}
+                    >
+                      Enviar a borradores TikTok
+                    </button>
+                    <button
+                      type="button"
+                      className="ghost"
+                      disabled={busy}
+                      onClick={() => void marcarPublicado(carga)}
+                    >
+                      Marcar publicado en TikTok
+                    </button>
+                  </div>
+                )}
+
+                <table>
+                  <thead>
+                    <tr>
+                      <th>
+                        <input
+                          type="checkbox"
+                          checked={todosMarcados}
+                          onChange={(event) => toggleTodos(carga, event.target.checked)}
+                          aria-label="Seleccionar todos"
+                        />
+                      </th>
+                      <th>Video</th>
+                      <th>Tamaño</th>
+                      <th>Estado</th>
+                      <th>Preview</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {carga.videos.map((row) => (
+                      <tr key={row.id}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={!!seleccion[row.id]}
+                            onChange={(event) =>
+                              setSeleccion({ ...seleccion, [row.id]: event.target.checked })
+                            }
+                          />
+                        </td>
+                        <td>
+                          <div>{row.nombreArchivo}</div>
+                          {row.yaProcesadoAntes && (
+                            <span className="down" title="Este video ya fue procesado antes">
+                              Ya procesado
+                            </span>
+                          )}
+                          {row.mensajeError && <div className="down">{row.mensajeError}</div>}
+                        </td>
+                        <td>{bytesLabel(row.tamanoBytes)}</td>
+                        <td>{etiquetaEstado(row.estadoTiktok)}</td>
+                        <td>
+                          <video
+                            className="tiktok-preview"
+                            controls
+                            preload="metadata"
+                            src={`/api/tiktok/videos/${row.id}/preview`}
+                          />
+                        </td>
+                        <td>
+                          {writable && (
+                            <button
+                              type="button"
+                              className="ghost"
+                              disabled={busy}
+                              onClick={() => void eliminarVideo(row.id, row.nombreArchivo)}
+                            >
+                              Eliminar
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {carga.videos.length === 0 && (
+                      <tr>
+                        <td colSpan={6}>Sin videos. Escanea una carpeta en esta carga.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </>
+            ) : (
+              <p className="down">Guarda una descripción para habilitar el escaneo y la selección.</p>
+            )}
+          </article>
+        )
+      })}
 
       {info && <p className="ok">{info}</p>}
       {error && <p className="down">{error}</p>}

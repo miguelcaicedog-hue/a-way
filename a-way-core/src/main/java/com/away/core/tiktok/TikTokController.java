@@ -54,6 +54,23 @@ public class TikTokController {
         oauth.desconectar(leagueId);
     }
 
+    @GetMapping("/cargas")
+    public List<TikTokViews.CargaView> listarCargas(@RequestParam UUID leagueId,
+                                                    @RequestParam UUID editionId) {
+        return videos.listarCargas(leagueId, editionId);
+    }
+
+    @PostMapping("/cargas")
+    public TikTokViews.CargaView crearCarga(@Valid @RequestBody TikTokViews.CargaCreateRequest request) {
+        return videos.crearCarga(request);
+    }
+
+    @PutMapping("/cargas/{id}")
+    public TikTokViews.CargaView actualizarCarga(@PathVariable UUID id,
+                                                 @RequestBody TikTokViews.DescripcionRequest request) {
+        return videos.actualizarDescripcionCarga(id, request);
+    }
+
     @GetMapping("/videos")
     public List<TikTokViews.VideoView> listar(@RequestParam UUID leagueId) {
         return videos.listar(leagueId);
@@ -65,7 +82,7 @@ public class TikTokController {
     }
 
     @PostMapping("/videos/escanear")
-    public List<TikTokViews.VideoView> escanear(@Valid @RequestBody TikTokViews.EscaneoRequest request) {
+    public TikTokViews.CargaView escanear(@Valid @RequestBody TikTokViews.EscaneoRequest request) {
         return videos.escanear(request);
     }
 
@@ -73,6 +90,12 @@ public class TikTokController {
     public TikTokViews.VideoView actualizar(@PathVariable UUID id,
                                             @RequestBody TikTokViews.DescripcionRequest request) {
         return videos.actualizarDescripcion(id, request);
+    }
+
+    @DeleteMapping("/videos/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminar(@PathVariable UUID id) {
+        videos.eliminarVideo(id);
     }
 
     @GetMapping("/videos/{id}/preview")
