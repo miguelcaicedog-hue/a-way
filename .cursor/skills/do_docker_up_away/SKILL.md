@@ -23,7 +23,7 @@ powershell -File .cursor/skills/do_docker_up_away/scripts/up.ps1
 4. Comprueba que `postgres` ya esté en marcha. Si no, se detiene sin levantarlo.
 5. Si hay un Vite en el puerto 443 o una API local en el 8080, el script los detiene para no pelear con los contenedores.
 6. Si el contenedor **ffmpeg** (`away-ffmpeg`, imagen `lscr.io/linuxserver/ffmpeg`) no está corriendo, lo levanta con Compose. Si ya corre, lo reutiliza (no lo recrea).
-7. Si el contenedor **cloudflared** (`away-cloudflared`) no está corriendo, lo levanta con Compose (imagen `cloudflare/cloudflared`). Si ya corre, lo reutiliza. Exporta `TIKTOK_REDIRECT_URI` / `APP_CORS_ALLOWED_ORIGINS` (inyectados a `a-way-core`) y guarda la URL en `.tiktok-tunnel-url`.
+7. Si el contenedor **cloudflared** (`away-cloudflared`) no está corriendo, o está Up pero el túnel quick **no responde** (p. ej. `Tunnel not found` / DNS muerto), lo recrea con Compose y obtiene una URL nueva. Solo reutiliza si el túnel responde. Exporta `TIKTOK_REDIRECT_URI` / `APP_CORS_ALLOWED_ORIGINS` (inyectados a `a-way-core`) y guarda la URL en `.tiktok-tunnel-url`.
 8. Ejecuta `docker compose up --build -d --no-deps a-way-core a-way-web` (no detiene `ffmpeg`, `cloudflared` ni `postgres`), espera a que `http://localhost:8080/api/health` responda `UP` e informa las URLs y la versión.
 9. Confirma al usuario:
    - Pantalla: https://away

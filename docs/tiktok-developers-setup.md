@@ -35,7 +35,7 @@ Haz esto la primera vez. No lo repitas cada día salvo que cambies de PC o de ap
    - No hace falta instalar cloudflared en Windows.
    - Está definido en `docker-compose.yml` (imagen `cloudflare/cloudflared`, contenedor `away-cloudflared`).
    - Apunta a `http://host.docker.internal:8080` (API publicada en el puerto 8080 del PC, ya sea Docker o Maven).
-   - `/do_vite_maven_up_away` y `/do_docker_up_away` lo **levantan si no está corriendo**; si ya corre, **reutilizan** el mismo túnel (misma URL).
+   - `/do_vite_maven_up_away` y `/do_docker_up_away` lo **levantan si no está corriendo**; si ya corre **y el túnel responde**, reutilizan la misma URL; si el túnel caducó, recrean y sale URL nueva.
    - Requisito: **Docker Desktop** en marcha.
 
 ### A2. Página pública (GitHub Pages)
@@ -100,7 +100,7 @@ En Cursor, ejecuta una de estas skills:
 El script, entre otras cosas:
 
 1. Si `away-ffmpeg` no está arriba → `docker compose up -d ffmpeg` (si ya corre, lo reutiliza)
-2. Si `away-cloudflared` no está arriba → `docker compose up -d cloudflared` (si ya corre, reutiliza el túnel)
+2. Si `away-cloudflared` no está arriba **o el túnel no responde** (contenedor Up pero hostname muerto / `Tunnel not found`) → recrea cloudflared y obtiene URL nueva; solo reutiliza si el túnel responde de verdad
 3. Lee la URL pública de los logs del contenedor
 4. Exporta `TIKTOK_REDIRECT_URI` y CORS
 5. Guarda la base del túnel en `.tiktok-tunnel-url`
@@ -193,7 +193,8 @@ Con Docker, una ruta tipo `C:\Videos\…` **falla** con “La ruta no es una car
 
 | Síntoma | Qué revisar |
 | --- | --- |
-| Fallo al iniciar cloudflared / sin URL de túnel | Docker Desktop en marcha; `docker logs away-cloudflared`; `docker compose up -d cloudflared` |
+| Fallo al iniciar cloudflared / sin URL de túnel | Docker Desktop en marcha; `docker logs away-cloudflared`; los ups recrean el túnel si está muerto |
+| `ERR_NAME_NOT_RESOLVED` en trycloudflare | Túnel quick caducado: vuelve a correr el up (recrea URL) y actualiza Redirect URI en TikTok |
 | “Configura TIKTOK_CLIENT_KEY…” | Falta `.env` o variables; Client Key/Secret |
 | Error al autorizar en TikTok / redirect inválido | El Redirect URI del portal **no coincide** con el `tiktok-redirect` de este arranque |
 | Conectar cuenta abre TikTok pero no vuelve a A-WAY | Túnel caído, o redirect mal pegado, o `TIKTOK_SUCCESS_REDIRECT` distinto de `https://away/` |
@@ -253,6 +254,6 @@ CADA ARRANQUE
 ### Estabilidad de la URL del túnel
 
 - El servicio usa **quick tunnel** (`trycloudflare.com`).
-- Mientras el contenedor `away-cloudflared` siga corriendo, los ups **reutilizan** la misma URL.
-- Si borras/recreas el contenedor (`docker rm -f away-cloudflared`), saldrá una URL nueva y habrá que actualizar el Redirect URI en TikTok Developers.
+- Si el contenedor sigue arriba **y** el túnel responde, los ups **reutilizan** la misma URL.
+- Si el túnel caduca (hostname sin DNS / `Tunnel not found`) o recreas el contenedor, saldrá una URL nueva y habrá que actualizar el Redirect URI en TikTok Developers.
 - Para un hostname permanente (sin `trycloudflare`), haría falta un Named Tunnel con dominio propio (no cableado aún).

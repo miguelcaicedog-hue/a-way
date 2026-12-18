@@ -29,10 +29,11 @@ function Get-AwayCloudflaredUrlFromLogs {
     param([string]$ContainerName = 'away-cloudflared')
 
     $result = Invoke-DockerQuiet -Args @('logs', $ContainerName)
-    if ($result.Output -match 'https://[a-zA-Z0-9-]+\.trycloudflare\.com') {
-        return $Matches[0].TrimEnd('/')
+    $matchesUrl = [regex]::Matches($result.Output, 'https://[a-zA-Z0-9-]+\.trycloudflare\.com')
+    if ($matchesUrl.Count -eq 0) {
+        return $null
     }
-    return $null
+    return $matchesUrl[$matchesUrl.Count - 1].Value.TrimEnd('/')
 }
 
 function Test-AwayCloudflaredRunning {
@@ -41,6 +42,77 @@ function Test-AwayCloudflaredRunning {
     $result = Invoke-DockerQuiet -Args @('inspect', '-f', '{{.State.Running}}', $ContainerName)
     $estado = $result.Output.Trim()
     return ($estado -eq 'true')
+}
+
+function Test-AwayCloudflaredLogsHealthy {
+    param([string]$ContainerName = 'away-cloudflared')
+
+    $result = Invoke-DockerQuiet -Args @('logs', '--tail', '80', $ContainerName)
+    $texto = $result.Output
+    if ([string]::IsNullOrWhiteSpace($texto)) {
+        return $false
+    }
+
+    # Quick tunnel caducado / huérfano: el contenedor sigue Up pero Cloudflare ya no tiene el túnel.
+    if ($texto -match 'Tunnel not found|Unauthorized:\s*Tunnel not found|failed to sufficiently increase receive buffer') {
+        if ($texto -match 'Tunnel not found|Unauthorized:\s*Tunnel not found') {
+            return $false
+        }
+    }
+
+    return ($texto -match 'Registered tunnel connection|Connected to Cloudflare|INF.*trycloudflare\.com')
+}
+
+function Test-AwayCloudflaredUrlReachable {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$TunnelUrl
+    )
+
+    $probe = $TunnelUrl.TrimEnd('/') + '/api/health'
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        try {
+            $response = Invoke-WebRequest -Uri $probe -UseBasicParsing -TimeoutSec 12
+            # Cualquier HTTP significa que el edge/túnel responde (API puede estar aún arrancando).
+            return ($null -ne $response.StatusCode)
+        } catch {
+            $resp = $_.Exception.Response
+            if ($null -ne $resp) {
+                return $true
+            }
+            $msg = $_.Exception.Message
+            if ($msg -match 'resolv|nombre remoto|Name or service not known|No such host|ERR_NAME_NOT_RESOLVED|timed out|tiempo de espera') {
+                return $false
+            }
+            # Conexión rechazada / reset hacia el origen: el hostname del túnel sí resolvió.
+            if ($msg -match 'connection|conexión|actively refused|reset') {
+                return $true
+            }
+            return $false
+        }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
+function Test-AwayCloudflaredHealthy {
+    param(
+        [string]$ContainerName = 'away-cloudflared',
+        [string]$TunnelUrl
+    )
+
+    if (-not (Test-AwayCloudflaredRunning -ContainerName $ContainerName)) {
+        return $false
+    }
+    if ([string]::IsNullOrWhiteSpace($TunnelUrl)) {
+        return $false
+    }
+    if (-not (Test-AwayCloudflaredLogsHealthy -ContainerName $ContainerName)) {
+        return $false
+    }
+    return (Test-AwayCloudflaredUrlReachable -TunnelUrl $TunnelUrl)
 }
 
 function Start-AwayCloudflaredTunnel {
@@ -67,14 +139,20 @@ function Start-AwayCloudflaredTunnel {
         $outLog = Join-Path $LogsDir 'cloudflared.docker.log'
 
         $url = $null
+        $reused = $false
         if (Test-AwayCloudflaredRunning -ContainerName $ContainerName) {
-            Write-Output "cloudflared ya está en marcha ($ContainerName); reutilizando túnel"
-            $url = Get-AwayCloudflaredUrlFromLogs -ContainerName $ContainerName
+            $candidate = Get-AwayCloudflaredUrlFromLogs -ContainerName $ContainerName
+            if ($candidate -and (Test-AwayCloudflaredHealthy -ContainerName $ContainerName -TunnelUrl $candidate)) {
+                Write-Output "cloudflared ya está en marcha ($ContainerName) y el túnel responde; reutilizando"
+                $url = $candidate
+                $reused = $true
+            } else {
+                Write-Output "cloudflared está Up pero el túnel no responde (o caducó); recreando para obtener URL nueva..."
+            }
         }
 
         if (-not $url) {
             Write-Output "Iniciando cloudflared (Docker) tunnel --url $TargetUrl ..."
-            # Recrear para obtener URL limpia si estaba caído o sin URL parseable.
             cmd /c "docker compose stop cloudflared >nul 2>&1"
             cmd /c "docker rm -f $ContainerName >nul 2>&1"
             $up = Invoke-DockerQuiet -Args @('compose', 'up', '-d', 'cloudflared')
@@ -90,10 +168,18 @@ function Start-AwayCloudflaredTunnel {
                     throw "El contenedor $ContainerName no quedó en ejecución. Revisa: docker logs $ContainerName"
                 }
                 $url = Get-AwayCloudflaredUrlFromLogs -ContainerName $ContainerName
-                if ($url) {
-                    break
+                if ($url -and (Test-AwayCloudflaredLogsHealthy -ContainerName $ContainerName)) {
+                    # Dar un momento a DNS del hostname nuevo.
+                    Start-Sleep -Seconds 2
+                    if (Test-AwayCloudflaredUrlReachable -TunnelUrl $url) {
+                        break
+                    }
+                    Write-Output "tunnel-dns-wait $i ($url)"
+                } elseif ($url) {
+                    Write-Output "tunnel-wait $i (url en logs, esperando registro)"
+                } else {
+                    Write-Output "tunnel-wait $i"
                 }
-                Write-Output "tunnel-wait $i"
                 Start-Sleep -Seconds 2
             }
         }
@@ -103,6 +189,22 @@ function Start-AwayCloudflaredTunnel {
             Set-Content -Path $outLog -Value $failLogs.Output -Encoding utf8
             Write-Output $failLogs.Output.Trim()
             throw "No se obtuvo la URL pública de cloudflared. Revisa docker logs $ContainerName o $outLog"
+        }
+
+        # Tras recrear, si DNS aún no propaga, reintentar un poco más sin fallar si ya hay URL registrada.
+        if (-not $reused) {
+            $ok = $false
+            for ($j = 1; $j -le 15; $j++) {
+                if (Test-AwayCloudflaredUrlReachable -TunnelUrl $url) {
+                    $ok = $true
+                    break
+                }
+                Write-Output "tunnel-ready-wait $j"
+                Start-Sleep -Seconds 2
+            }
+            if (-not $ok) {
+                Write-Output "Aviso: el túnel $url aún no responde por HTTP; se usará igual (revisa DNS/red)."
+            }
         }
 
         $allLogs = Invoke-DockerQuiet -Args @('logs', $ContainerName)
@@ -122,12 +224,16 @@ function Start-AwayCloudflaredTunnel {
         Write-Output "tunnel $url"
         Write-Output "tiktok-redirect $redirect"
         Write-Output "cors $cors"
+        if (-not $reused) {
+            Write-Output "Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect."
+        }
 
         return [pscustomobject]@{
             ContainerName = $ContainerName
             TunnelUrl     = $url
             RedirectUri   = $redirect
             Cors          = $cors
+            Reused        = $reused
         }
     } finally {
         Pop-Location

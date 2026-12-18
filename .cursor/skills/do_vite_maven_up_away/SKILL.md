@@ -23,7 +23,7 @@ powershell -File .cursor/skills/do_vite_maven_up_away/scripts/up.ps1
 4. Detiene solo los contenedores `a-way-core` y `a-way-web` si están arriba, para liberar `8080` y `443`. No toca `postgres`.
 5. Si ya hay Vite o una API local de Maven, los detiene y vuelve a arrancarlos con el código actual.
 6. Si el contenedor **ffmpeg** (`away-ffmpeg`, imagen `lscr.io/linuxserver/ffmpeg`) no está corriendo, lo levanta con Compose. Si ya corre, lo reutiliza. La API local usa `docker exec` sobre el volumen compartido `a-way_away-volumns` (`APP_SECRETOS_DIR/tiktok-work` ↔ `/away-data/tiktok-work`).
-7. Si el contenedor **cloudflared** (`away-cloudflared` en `docker-compose.yml`) no está corriendo, lo levanta con Docker (`cloudflare/cloudflared` → `http://host.docker.internal:8080`). Si ya corre, lo reutiliza. Obtiene la URL `https://….trycloudflare.com`, exporta `TIKTOK_REDIRECT_URI` y `APP_CORS_ALLOWED_ORIGINS`, y guarda la URL en `.tiktok-tunnel-url`. Requiere Docker Desktop (no hace falta instalar cloudflared ni ffmpeg en Windows).
+7. Si el contenedor **cloudflared** (`away-cloudflared` en `docker-compose.yml`) no está corriendo, o está Up pero el túnel quick **no responde** (p. ej. `Tunnel not found` / DNS muerto), lo recrea (`cloudflare/cloudflared` → `http://host.docker.internal:8080`) y obtiene una URL nueva. Solo reutiliza si el túnel responde. Exporta `TIKTOK_REDIRECT_URI` y `APP_CORS_ALLOWED_ORIGINS`, y guarda la URL en `.tiktok-tunnel-url`. Requiere Docker Desktop (no hace falta instalar cloudflared ni ffmpeg en Windows).
 8. Espera a que `http://localhost:8080/api/health` responda `UP` y a que Vite quede listo.
 9. Confirma al usuario:
    - Pantalla: https://away
