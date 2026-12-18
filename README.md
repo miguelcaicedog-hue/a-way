@@ -11,6 +11,7 @@ Plataforma para la administración de campeonatos. `a-way-web` es el front en Re
 | `a-way-web` | Front (Nginx) |
 | `ffmpeg` | Contenedor idle `away-ffmpeg` (`lscr.io/linuxserver/ffmpeg`) para watermark TikTok |
 | `cloudflared` | Túnel HTTPS para OAuth de TikTok (`away-cloudflared` → puerto `8080` del host) |
+| `cloudflared-guard` | Vigila el quick tunnel; si caduca lo recrea y reinicia `a-way-core` con el redirect nuevo |
 
 ## Arranque
 
@@ -23,7 +24,7 @@ docker compose up --build
 - Pantalla: https://away
 - API: http://localhost:8080/api/health
 
-Los ups de Cursor levantan `ffmpeg` y `cloudflared` si no están corriendo; si ya están arriba, los reutilizan.
+Los ups de Cursor levantan `ffmpeg`, `cloudflared` y `cloudflared-guard`. El guard también corre con un `docker compose up` / Docker Desktop y recupera túneles quick caducados.
 
 ## TikTok (borradores)
 

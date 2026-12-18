@@ -46,7 +46,7 @@ Hay dos formas de abrir la pantalla. Las dos usan el puerto 443, así que solo u
 
 ## Levantar con Docker
 
-Hace falta Docker Desktop. Los servicios (postgres, API, web, ffmpeg, cloudflared) quedan en contenedores. Nginx sirve el front ya construido y reenvía `/api/` a la API.
+Hace falta Docker Desktop. Los servicios (postgres, API, web, ffmpeg, cloudflared, cloudflared-guard) quedan en contenedores. Nginx sirve el front ya construido y reenvía `/api/` a la API.
 
 Reconstruir las imágenes y levantar todo:
 
@@ -142,8 +142,8 @@ Las skills viven en `.cursor/skills/`. En el chat se invocan con `/nombre`.
 | Skill | Qué hace | Cómo usarla |
 | --- | --- | --- |
 | `do_backup_away` | Copia lógica de la base `away` en `backups/away-AAAA-MM-DD-HHmm.dump` | En el chat: `/do_backup_away` |
-| `do_docker_up_away` | Reconstruye e inicia API y web con Docker; asegura `ffmpeg` y el túnel `cloudflared` (TikTok); no toca postgres | En el chat: `/do_docker_up_away` |
-| `do_vite_maven_up_away` | Levanta API con Maven y pantalla con Vite; asegura `ffmpeg` y el túnel `cloudflared` (TikTok, vía Docker); no toca postgres | En el chat: `/do_vite_maven_up_away` |
+| `do_docker_up_away` | Reconstruye e inicia API y web con Docker; asegura `ffmpeg`, `cloudflared` y `cloudflared-guard` (TikTok); no toca postgres | En el chat: `/do_docker_up_away` |
+| `do_vite_maven_up_away` | Levanta API con Maven y pantalla con Vite; asegura `ffmpeg`, `cloudflared` y `cloudflared-guard` (TikTok, vía Docker); no toca postgres | En el chat: `/do_vite_maven_up_away` |
 
 También desde la raíz del repositorio:
 
@@ -155,9 +155,9 @@ powershell -File .cursor/skills/do_vite_maven_up_away/scripts/up.ps1
 
 `do_backup_away` levanta solo el contenedor `postgres` si está detenido. No restaura la base ni borra volcados anteriores. La carpeta `backups/` no se sube a git. Para recuperar un volcado, sigue [BACKUP.md](BACKUP.md).
 
-`do_docker_up_away` hace `docker compose up --build -d --no-deps a-way-core a-way-web`, necesita `APP_CIFRADO_LLAVE` en el entorno, libera el 443/8080 si Vite o Maven local los ocupan, y no toca `postgres`. Antes asegura **`ffmpeg`** (`away-ffmpeg`) y **`cloudflared`** (`away-cloudflared`): los levanta si no corren y, si ya corren, los reutiliza. Exporta `TIKTOK_REDIRECT_URI` / CORS e imprime `tunnel` y `tiktok-redirect`. En cada build incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
+`do_docker_up_away` hace `docker compose up --build -d --no-deps a-way-core a-way-web`, necesita `APP_CIFRADO_LLAVE` en el entorno, libera el 443/8080 si Vite o Maven local los ocupan, y no toca `postgres`. Antes asegura **`ffmpeg`**, **`cloudflared`** y **`cloudflared-guard`**: valida el túnel (lo recrea si caducó), exporta `TIKTOK_REDIRECT_URI` / CORS e imprime `tunnel` y `tiktok-redirect`. El guard sigue vigilando aunque luego uses solo Docker Desktop. En cada build incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
 
-`do_vite_maven_up_away` arranca Maven y Vite en local con el código del disco, necesita `APP_CIFRADO_LLAVE`, libera `a-way-core` y `a-way-web` en Docker si ocupan puertos, y no toca `postgres`. También asegura **`ffmpeg`** y **`cloudflared`** por Compose (hace falta Docker Desktop aunque la API sea Maven). Misma lógica de túnel / `tiktok-redirect`. En cada arranque incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
+`do_vite_maven_up_away` arranca Maven y Vite en local con el código del disco, necesita `APP_CIFRADO_LLAVE`, libera `a-way-core` y `a-way-web` en Docker si ocupan puertos, y no toca `postgres`. También asegura **`ffmpeg`**, **`cloudflared`** y **`cloudflared-guard`** por Compose (hace falta Docker Desktop aunque la API sea Maven). Misma lógica de túnel / `tiktok-redirect`. En cada arranque incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
 
 El contador vive en el archivo `BUILD_NUMBER` de la raíz del repo (ignorado por git). Docker Compose pasa el valor como build arg a `a-way-core` y `a-way-web`.
 

@@ -24,11 +24,12 @@ powershell -File .cursor/skills/do_vite_maven_up_away/scripts/up.ps1
 5. Si ya hay Vite o una API local de Maven, los detiene y vuelve a arrancarlos con el código actual.
 6. Si el contenedor **ffmpeg** (`away-ffmpeg`, imagen `lscr.io/linuxserver/ffmpeg`) no está corriendo, lo levanta con Compose. Si ya corre, lo reutiliza. La API local usa `docker exec` sobre el volumen compartido `a-way_away-volumns` (`APP_SECRETOS_DIR/tiktok-work` ↔ `/away-data/tiktok-work`).
 7. Si el contenedor **cloudflared** (`away-cloudflared` en `docker-compose.yml`) no está corriendo, o está Up pero el túnel quick **no responde** (p. ej. `Tunnel not found` / DNS muerto), lo recrea (`cloudflare/cloudflared` → `http://host.docker.internal:8080`) y obtiene una URL nueva. Solo reutiliza si el túnel responde. Exporta `TIKTOK_REDIRECT_URI` y `APP_CORS_ALLOWED_ORIGINS`, y guarda la URL en `.tiktok-tunnel-url`. Requiere Docker Desktop (no hace falta instalar cloudflared ni ffmpeg en Windows).
-8. Espera a que `http://localhost:8080/api/health` responda `UP` y a que Vite quede listo.
-9. Confirma al usuario:
+8. Asegura **cloudflared-guard** para que, si el túnel caduca con Docker Desktop, se recree solo (y se reinicie `a-way-core` con el redirect nuevo cuando corre en Compose).
+9. Espera a que `http://localhost:8080/api/health` responda `UP` y a que Vite quede listo.
+10. Confirma al usuario:
    - Pantalla: https://away
    - API: http://localhost:8080/api/health
    - Túnel TikTok: URL pública + Redirect URI (`…/api/tiktok/oauth/callback`)
    - Versión: `yyyy.MM.dd.BUILD_NUMBER`
    - Si el túnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers.
-10. No hagas commit ni push. No uses Docker para la API ni para la web en esta skill.
+11. No hagas commit ni push. No uses Docker para la API ni para la web en esta skill.

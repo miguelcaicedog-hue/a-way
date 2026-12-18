@@ -8,6 +8,7 @@ if (-not (Test-Path 'docker-compose.yml')) {
 
 . (Join-Path $PSScriptRoot '..\..\lib\Bump-BuildNumber.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-CloudflaredTunnel.ps1')
+. (Join-Path $PSScriptRoot '..\..\lib\Start-AwayCloudflaredGuard.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayFfmpeg.ps1')
 $buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
 
@@ -55,6 +56,7 @@ if ($servicios -notcontains 'postgres') {
 $logs = Join-Path $PSScriptRoot 'logs'
 $null = Start-AwayFfmpeg -RepoRoot $repoRoot
 $tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
+Start-AwayCloudflaredGuard -RepoRoot $repoRoot
 
 Write-Output "Reconstruyendo e iniciando solo a-way-core y a-way-web con BUILD_NUMBER=$buildNumber (postgres no se toca)..."
 docker compose up --build -d --no-deps a-way-core a-way-web

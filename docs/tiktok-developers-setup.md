@@ -36,6 +36,7 @@ Haz esto la primera vez. No lo repitas cada día salvo que cambies de PC o de ap
    - Está definido en `docker-compose.yml` (imagen `cloudflare/cloudflared`, contenedor `away-cloudflared`).
    - Apunta a `http://host.docker.internal:8080` (API publicada en el puerto 8080 del PC, ya sea Docker o Maven).
    - `/do_vite_maven_up_away` y `/do_docker_up_away` lo **levantan si no está corriendo**; si ya corre **y el túnel responde**, reutilizan la misma URL; si el túnel caducó, recrean y sale URL nueva.
+   - Servicio Compose **`cloudflared-guard`**: si levantas con Docker Desktop / `docker compose up` y el túnel caduca, lo recrea solo, escribe `.tiktok-tunnel-url` y reinicia `a-way-core` con el redirect nuevo (sigue haciendo falta pegar el Redirect URI en TikTok Developers si cambió).
    - Requisito: **Docker Desktop** en marcha.
 
 ### A2. Página pública (GitHub Pages)
@@ -194,7 +195,7 @@ Con Docker, una ruta tipo `C:\Videos\…` **falla** con “La ruta no es una car
 | Síntoma | Qué revisar |
 | --- | --- |
 | Fallo al iniciar cloudflared / sin URL de túnel | Docker Desktop en marcha; `docker logs away-cloudflared`; los ups recrean el túnel si está muerto |
-| `ERR_NAME_NOT_RESOLVED` en trycloudflare | Túnel quick caducado: vuelve a correr el up (recrea URL) y actualiza Redirect URI en TikTok |
+| `ERR_NAME_NOT_RESOLVED` en trycloudflare | Túnel quick caducado: el up o `cloudflared-guard` recrean URL; actualiza Redirect URI en TikTok |
 | “Configura TIKTOK_CLIENT_KEY…” | Falta `.env` o variables; Client Key/Secret |
 | Error al autorizar en TikTok / redirect inválido | El Redirect URI del portal **no coincide** con el `tiktok-redirect` de este arranque |
 | Conectar cuenta abre TikTok pero no vuelve a A-WAY | Túnel caído, o redirect mal pegado, o `TIKTOK_SUCCESS_REDIRECT` distinto de `https://away/` |
@@ -255,5 +256,5 @@ CADA ARRANQUE
 
 - El servicio usa **quick tunnel** (`trycloudflare.com`).
 - Si el contenedor sigue arriba **y** el túnel responde, los ups **reutilizan** la misma URL.
-- Si el túnel caduca (hostname sin DNS / `Tunnel not found`) o recreas el contenedor, saldrá una URL nueva y habrá que actualizar el Redirect URI en TikTok Developers.
+- Si el túnel caduca (hostname sin DNS / `Tunnel not found`), el up o el servicio **`cloudflared-guard`** recrean el túnel (URL nueva) y reinician la API con el redirect; hay que actualizar el Redirect URI en TikTok Developers.
 - Para un hostname permanente (sin `trycloudflare`), haría falta un Named Tunnel con dominio propio (no cableado aún).

@@ -14,6 +14,7 @@ if (-not (Test-Path 'a-way-web\package.json')) {
 
 . (Join-Path $PSScriptRoot '..\..\lib\Bump-BuildNumber.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-CloudflaredTunnel.ps1')
+. (Join-Path $PSScriptRoot '..\..\lib\Start-AwayCloudflaredGuard.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayFfmpeg.ps1')
 $buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
 
@@ -65,6 +66,7 @@ if (-not $npm) { throw 'No se encontró npm en el PATH.' }
 
 $null = Start-AwayFfmpeg -RepoRoot $repoRoot
 $tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
+Start-AwayCloudflaredGuard -RepoRoot $repoRoot
 
 Write-Output "Iniciando API con Maven (BUILD_NUMBER=$buildNumber)..."
 $api = Start-Process -FilePath $mvn.Source `

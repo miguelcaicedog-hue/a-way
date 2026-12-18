@@ -70,6 +70,28 @@ services:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
+  # Si el quick tunnel caduca con el contenedor aún Up (Docker Desktop / compose up),
+  # recrea cloudflared, escribe .tiktok-tunnel-url y reinicia a-way-core con el redirect nuevo.
+  cloudflared-guard:
+    image: docker:27-cli
+    container_name: away-cloudflared-guard
+    working_dir: /work
+    environment:
+      CLOUDFLARED_CONTAINER: away-cloudflared
+      COMPOSE_FILE: /work/docker-compose.yml
+      URL_FILE: /work/.tiktok-tunnel-url
+      CHECK_INTERVAL_SEC: ${CLOUDFLARED_GUARD_INTERVAL_SEC:-60}
+      RECREATE_COOLDOWN_SEC: ${CLOUDFLARED_GUARD_COOLDOWN_SEC:-120}
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-a-way}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/work
+      - ./scripts/cloudflared-guard.sh:/guard.sh:ro
+    entrypoint: ["/bin/sh", "/guard.sh"]
+    depends_on:
+      - cloudflared
+    restart: unless-stopped
+
   # Contenedor idle: la API invoca ffmpeg con `docker exec away-ffmpeg ffmpeg ...`
   # sobre el volumen compartido /away-data (mismo path en core y en ffmpeg).
   ffmpeg:
