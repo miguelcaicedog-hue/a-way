@@ -25,7 +25,7 @@ public class TikTokUploadService {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build();
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public String subirBorrador(String accessToken, Path video) throws IOException, InterruptedException {
+    public ResultadoSubida subirBorrador(String accessToken, Path video) throws IOException, InterruptedException {
         long size = Files.size(video);
         if (size <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El video está vacío");
@@ -90,32 +90,37 @@ public class TikTokUploadService {
             }
         }
 
-        esperarProcesado(accessToken, publishId);
-        return publishId;
+        String estadoRemoto = esperarProcesado(accessToken, publishId);
+        return new ResultadoSubida(publishId, estadoRemoto);
     }
 
-    private void esperarProcesado(String accessToken, String publishId) throws IOException, InterruptedException {
+    public EstadoRemoto consultarEstado(String accessToken, String publishId) throws IOException, InterruptedException {
         Map<String, Object> body = new HashMap<String, Object>();
         body.put("publish_id", publishId);
-        String payload = mapper.writeValueAsString(body);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("https://open.tiktokapis.com/v2/post/publish/status/fetch/"))
+                .timeout(Duration.ofSeconds(30))
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                .build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        JsonNode json = mapper.readTree(response.body());
+        asegurarOk(json, "No se pudo consultar el estado en TikTok");
+        String status = text(json, "data", "status");
+        String fail = text(json, "data", "fail_reason");
+        return new EstadoRemoto(status, fail);
+    }
 
+    private String esperarProcesado(String accessToken, String publishId) throws IOException, InterruptedException {
         for (int i = 0; i < 40; i++) {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://open.tiktokapis.com/v2/post/publish/status/fetch/"))
-                    .timeout(Duration.ofSeconds(30))
-                    .header("Authorization", "Bearer " + accessToken)
-                    .header("Content-Type", "application/json; charset=UTF-8")
-                    .POST(HttpRequest.BodyPublishers.ofString(payload))
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            JsonNode json = mapper.readTree(response.body());
-            asegurarOk(json, "No se pudo consultar el estado en TikTok");
-            String status = text(json, "data", "status");
+            EstadoRemoto remoto = consultarEstado(accessToken, publishId);
+            String status = remoto.getStatus();
             if ("PUBLISH_COMPLETE".equals(status) || "SEND_TO_USER_INBOX".equals(status)) {
-                return;
+                return status;
             }
             if ("FAILED".equals(status)) {
-                String fail = text(json, "data", "fail_reason");
+                String fail = remoto.getFailReason();
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                         "TikTok rechazó el video" + (fail == null ? "" : ": " + fail));
             }
@@ -123,6 +128,42 @@ public class TikTokUploadService {
         }
         throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                 "TikTok no terminó de procesar el video a tiempo");
+    }
+
+    public static final class ResultadoSubida {
+        private final String publishId;
+        private final String estadoRemoto;
+
+        public ResultadoSubida(String publishId, String estadoRemoto) {
+            this.publishId = publishId;
+            this.estadoRemoto = estadoRemoto;
+        }
+
+        public String getPublishId() {
+            return publishId;
+        }
+
+        public String getEstadoRemoto() {
+            return estadoRemoto;
+        }
+    }
+
+    public static final class EstadoRemoto {
+        private final String status;
+        private final String failReason;
+
+        public EstadoRemoto(String status, String failReason) {
+            this.status = status;
+            this.failReason = failReason;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public String getFailReason() {
+            return failReason;
+        }
     }
 
     private void asegurarOk(JsonNode json, String mensaje) {

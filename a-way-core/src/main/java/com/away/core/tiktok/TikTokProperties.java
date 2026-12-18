@@ -22,7 +22,7 @@ public class TikTokProperties {
     private String containerWorkDir = "/away-data/tiktok-work";
     private String ffmpegPath = "ffmpeg";
     private int watermarkMargin = 24;
-    private double watermarkHeightPct = 0.12;
+    private double watermarkHeightPct = 0.24;
     private int maxPendingDrafts = 5;
 
     public String getClientKey() {

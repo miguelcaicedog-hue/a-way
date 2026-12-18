@@ -51,6 +51,9 @@ public class TikTokVideoCola {
     @Column(name = "publish_id", length = 80)
     private String publishId;
 
+    @Column(name = "estado_remoto_tiktok", length = 40)
+    private String estadoRemotoTiktok;
+
     @Column(name = "mensaje_error", columnDefinition = "text")
     private String mensajeError;
 
@@ -171,6 +174,14 @@ public class TikTokVideoCola {
 
     public void setPublishId(String publishId) {
         this.publishId = publishId;
+    }
+
+    public String getEstadoRemotoTiktok() {
+        return estadoRemotoTiktok;
+    }
+
+    public void setEstadoRemotoTiktok(String estadoRemotoTiktok) {
+        this.estadoRemotoTiktok = estadoRemotoTiktok;
     }
 
     public String getMensajeError() {

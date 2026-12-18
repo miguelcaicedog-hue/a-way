@@ -71,6 +71,11 @@ public class TikTokController {
         return videos.actualizarDescripcionCarga(id, request);
     }
 
+    @PostMapping("/cargas/{id}/sincronizar-estados")
+    public TikTokViews.CargaView sincronizarEstados(@PathVariable UUID id) {
+        return videos.sincronizarEstadosCarga(id);
+    }
+
     @GetMapping("/videos")
     public List<TikTokViews.VideoView> listar(@RequestParam UUID leagueId) {
         return videos.listar(leagueId);

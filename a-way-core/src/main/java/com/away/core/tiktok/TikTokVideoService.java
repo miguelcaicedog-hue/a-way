@@ -262,18 +262,21 @@ public class TikTokVideoService {
                         "No se encuentra el archivo: " + fila.getNombreArchivo());
             }
             estampado = watermark.estampar(leagueId, origen);
-            String publishId = upload.subirBorrador(accessToken, estampado);
-            fila.setEstadoTiktok("EN_BORRADOR");
-            fila.setPublishId(publishId);
+            TikTokUploadService.ResultadoSubida subida = upload.subirBorrador(accessToken, estampado);
+            aplicarEstadoRemoto(fila, subida.getEstadoRemoto(), null);
+            fila.setPublishId(subida.getPublishId());
             fila.setFechaEnvio(OffsetDateTime.now());
-            fila.setMensajeError(null);
+            if (!"FAILED".equals(subida.getEstadoRemoto())) {
+                fila.setMensajeError(null);
+            }
             access.auditar(fila, usuario);
             cola.save(fila);
             return new TikTokViews.EnvioResultadoView(fila.getId(), fila.getNombreArchivo(),
-                    true, fila.getEstadoTiktok(), "Enviado a borradores TikTok");
+                    true, fila.getEstadoTiktok(), mensajeEnvio(fila.getEstadoRemotoTiktok()));
         } catch (Exception ex) {
             String mensaje = mensajeError(ex);
             fila.setEstadoTiktok("ERROR");
+            fila.setEstadoRemotoTiktok("FAILED");
             fila.setMensajeError(mensaje);
             access.auditar(fila, usuario);
             cola.save(fila);
@@ -282,6 +285,30 @@ public class TikTokVideoService {
         } finally {
             watermark.limpiarTemp(estampado);
         }
+    }
+
+    @Transactional
+    public TikTokViews.CargaView sincronizarEstadosCarga(UUID idCarga) {
+        TikTokCarga carga = carga(idCarga);
+        access.assertWrite(carga.getIdLiga());
+        String accessToken = oauth.accessTokenVigente(carga.getIdLiga());
+        String usuario = access.usuario();
+        for (TikTokVideoCola fila : cola.listarPorCarga(carga.getId())) {
+            if (fila.getPublishId() == null || fila.getPublishId().trim().isEmpty()) {
+                continue;
+            }
+            try {
+                TikTokUploadService.EstadoRemoto remoto = upload.consultarEstado(accessToken, fila.getPublishId());
+                aplicarEstadoRemoto(fila, remoto.getStatus(), remoto.getFailReason());
+                access.auditar(fila, usuario);
+                cola.save(fila);
+            } catch (Exception ex) {
+                fila.setMensajeError(mensajeError(ex));
+                access.auditar(fila, usuario);
+                cola.save(fila);
+            }
+        }
+        return vistaCarga(carga);
     }
 
     @Transactional
@@ -369,6 +396,7 @@ public class TikTokVideoService {
                 carga.getDescripcion(),
                 carga.getRutaEscaneo(),
                 formatear(carga.getFechaCreacion()),
+                resumenDe(videos),
                 videos
         );
     }
@@ -388,12 +416,83 @@ public class TikTokVideoService {
                 fila.getDescripcion(),
                 fila.getTamanoBytes(),
                 fila.getEstadoTiktok(),
+                fila.getEstadoRemotoTiktok(),
+                etiquetaEstadoRemoto(fila.getEstadoRemotoTiktok()),
                 fila.getPublishId(),
                 fila.getMensajeError(),
                 warning,
                 formatear(fila.getFechaEnvio()),
                 formatear(fila.getFechaPublicadoApp())
         );
+    }
+
+    private void aplicarEstadoRemoto(TikTokVideoCola fila, String status, String failReason) {
+        if (status == null || status.trim().isEmpty()) {
+            return;
+        }
+        fila.setEstadoRemotoTiktok(status.trim());
+        if ("PUBLISH_COMPLETE".equals(status)) {
+            fila.setEstadoTiktok("PUBLICADO_EN_APP");
+            if (fila.getFechaPublicadoApp() == null) {
+                fila.setFechaPublicadoApp(OffsetDateTime.now());
+            }
+            fila.setMensajeError(null);
+        } else if ("SEND_TO_USER_INBOX".equals(status)) {
+            fila.setEstadoTiktok("EN_BORRADOR");
+            fila.setMensajeError(null);
+        } else if ("FAILED".equals(status)) {
+            fila.setEstadoTiktok("ERROR");
+            if (failReason != null && !failReason.trim().isEmpty()) {
+                fila.setMensajeError(failReason.trim());
+            }
+        }
+    }
+
+    private static TikTokViews.ResumenCargaView resumenDe(List<TikTokViews.VideoView> videos) {
+        int cargados = videos.size();
+        int pendientes = 0;
+        int publicados = 0;
+        int fallidos = 0;
+        for (TikTokViews.VideoView video : videos) {
+            String remoto = video.getEstadoRemotoTiktok();
+            if ("PUBLISH_COMPLETE".equals(remoto) || "PUBLICADO_EN_APP".equals(video.getEstadoTiktok())) {
+                publicados++;
+            } else if ("FAILED".equals(remoto) || "ERROR".equals(video.getEstadoTiktok())) {
+                fallidos++;
+            } else if ("SEND_TO_USER_INBOX".equals(remoto) || "EN_BORRADOR".equals(video.getEstadoTiktok())) {
+                pendientes++;
+            }
+        }
+        return new TikTokViews.ResumenCargaView(cargados, pendientes, publicados, fallidos);
+    }
+
+    private static String etiquetaEstadoRemoto(String status) {
+        if (status == null || status.trim().isEmpty()) {
+            return null;
+        }
+        if ("SEND_TO_USER_INBOX".equals(status)) {
+            return "Pendiente de edición/publicación";
+        }
+        if ("PUBLISH_COMPLETE".equals(status)) {
+            return "Publicado";
+        }
+        if ("FAILED".equals(status)) {
+            return "Error en el envío";
+        }
+        if ("PROCESSING_UPLOAD".equals(status) || "PROCESSING_DOWNLOAD".equals(status)) {
+            return "Procesando en TikTok";
+        }
+        return status;
+    }
+
+    private static String mensajeEnvio(String estadoRemoto) {
+        if ("PUBLISH_COMPLETE".equals(estadoRemoto)) {
+            return "Publicado en TikTok";
+        }
+        if ("SEND_TO_USER_INBOX".equals(estadoRemoto)) {
+            return "Enviado a borradores TikTok";
+        }
+        return "Enviado a TikTok";
     }
 
     private TikTokCarga carga(UUID id) {

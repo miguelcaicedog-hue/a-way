@@ -32,11 +32,20 @@ type VideoCola = {
   descripcion: string | null
   tamanoBytes: number | null
   estadoTiktok: string
+  estadoRemotoTiktok: string | null
+  etiquetaEstadoRemoto: string | null
   publishId: string | null
   mensajeError: string | null
   yaProcesadoAntes: boolean
   fechaEnvio: string | null
   fechaPublicadoApp: string | null
+}
+
+type ResumenCarga = {
+  cargados: number
+  pendientes: number
+  publicados: number
+  fallidos: number
 }
 
 type Carga = {
@@ -46,6 +55,7 @@ type Carga = {
   descripcion: string
   rutaEscaneo: string | null
   fechaCreacion: string | null
+  resumen: ResumenCarga
   videos: VideoCola[]
 }
 
@@ -92,23 +102,45 @@ function fechaCorta(value: string | null) {
   return date.toLocaleString()
 }
 
-function resumenVideos(videos: VideoCola[]) {
-  let pendientes = 0
-  let borradores = 0
-  let publicados = 0
-  let errores = 0
-  for (const video of videos) {
-    if (video.estadoTiktok === 'EN_BORRADOR') borradores += 1
-    else if (video.estadoTiktok === 'PUBLICADO_EN_APP') publicados += 1
-    else if (video.estadoTiktok === 'ERROR') errores += 1
-    else pendientes += 1
-  }
-  const partes: string[] = []
-  if (pendientes) partes.push(`${pendientes} pend.`)
-  if (borradores) partes.push(`${borradores} borrador`)
-  if (publicados) partes.push(`${publicados} pub.`)
-  if (errores) partes.push(`${errores} error`)
-  return partes.length > 0 ? partes.join(' · ') : 'Sin videos'
+function resumenDe(carga: Carga): ResumenCarga {
+  return (
+    carga.resumen ?? {
+      cargados: carga.videos.length,
+      pendientes: 0,
+      publicados: 0,
+      fallidos: 0,
+    }
+  )
+}
+
+function claseEstadoRemoto(status: string | null | undefined) {
+  if (status === 'PUBLISH_COMPLETE') return 'tiktok-estado-pub'
+  if (status === 'FAILED') return 'tiktok-estado-fail'
+  if (status === 'SEND_TO_USER_INBOX') return 'tiktok-estado-pend'
+  return ''
+}
+
+function ResumenCargaBlock({ resumen }: { resumen: ResumenCarga }) {
+  return (
+    <div className="tiktok-resumen" aria-label="Resumen de la carga">
+      <div>
+        <strong>{resumen.cargados}</strong>
+        <span>Cargados</span>
+      </div>
+      <div className="tiktok-estado-pend">
+        <strong>{resumen.pendientes}</strong>
+        <span>Pendientes</span>
+      </div>
+      <div className="tiktok-estado-pub">
+        <strong>{resumen.publicados}</strong>
+        <span>Publicados</span>
+      </div>
+      <div className="tiktok-estado-fail">
+        <strong>{resumen.fallidos}</strong>
+        <span>Fallidos</span>
+      </div>
+    </div>
+  )
 }
 
 export function TikTokVideosScreen({
@@ -463,6 +495,25 @@ export function TikTokVideosScreen({
     }
   }
 
+  async function sincronizarEstados() {
+    if (!cargaActiva) return
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const saved = await api<Carga>(`/api/tiktok/cargas/${cargaActiva.id}/sincronizar-estados`, {
+        method: 'POST',
+      })
+      setCargas((prev) => prev.map((item) => (item.id === saved.id ? saved : item)))
+      setCupos(await api<Cupos>(`/api/tiktok/videos/cupos?leagueId=${leagueId}`))
+      setInfo('Estados de TikTok actualizados.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudieron sincronizar los estados')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function toggleTodos(checked: boolean) {
     if (!cargaActiva) return
     setSeleccion(Object.fromEntries(cargaActiva.videos.map((video) => [video.id, checked])))
@@ -565,8 +616,7 @@ export function TikTokVideosScreen({
           <tr>
             <th>Fecha</th>
             <th>Descripción</th>
-            <th className="numero">Videos</th>
-            <th>Estado</th>
+            <th>Resumen</th>
           </tr>
         </thead>
         <tbody>
@@ -587,13 +637,14 @@ export function TikTokVideosScreen({
             >
               <td>{fechaCorta(carga.fechaCreacion)}</td>
               <td>{carga.descripcion}</td>
-              <td className="numero">{carga.videos.length}</td>
-              <td>{resumenVideos(carga.videos)}</td>
+              <td>
+                <ResumenCargaBlock resumen={resumenDe(carga)} />
+              </td>
             </tr>
           ))}
           {cargas.length === 0 && (
             <tr>
-              <td colSpan={4}>No hay cargas en esta edición.</td>
+              <td colSpan={3}>No hay cargas en esta edición.</td>
             </tr>
           )}
         </tbody>
@@ -610,20 +661,34 @@ export function TikTokVideosScreen({
               <h3>Detalle de la carga</h3>
               <p className="tiktok-detalle-meta">{fechaCorta(cargaActiva.fechaCreacion)}</p>
             </div>
-            <button
-              type="button"
-              className="ghost"
-              disabled={busy}
-              onClick={() => {
-                setCargaIdActiva(null)
-                setDescripcionEdicion('')
-                setRuta('')
-                setSeleccion({})
-              }}
-            >
-              Cerrar detalle
-            </button>
+            <div className="actions">
+              {writable && (
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={busy || !oauth?.conectada}
+                  onClick={() => void sincronizarEstados()}
+                >
+                  Actualizar estados TikTok
+                </button>
+              )}
+              <button
+                type="button"
+                className="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setCargaIdActiva(null)
+                  setDescripcionEdicion('')
+                  setRuta('')
+                  setSeleccion({})
+                }}
+              >
+                Cerrar detalle
+              </button>
+            </div>
           </div>
+
+          <ResumenCargaBlock resumen={resumenDe(cargaActiva)} />
 
           <label className="tiktok-detalle-descripcion">
             Descripción
@@ -709,7 +774,8 @@ export function TikTokVideosScreen({
                 </th>
                 <th>Video</th>
                 <th>Tamaño</th>
-                <th>Estado</th>
+                <th>Estado app</th>
+                <th>Estado TikTok</th>
                 <th>Progreso</th>
                 <th>Preview</th>
                 <th>Acción</th>
@@ -736,9 +802,19 @@ export function TikTokVideosScreen({
                         <div className="down">{progreso.mensaje}</div>
                       )}
                     </td>
-                    <td>{bytesLabel(row.tamanoBytes)}</td>
-                    <td>{etiquetaEstado(row.estadoTiktok)}</td>
-                    <td className="tiktok-progreso-celda">
+                  <td>{bytesLabel(row.tamanoBytes)}</td>
+                  <td>{etiquetaEstado(row.estadoTiktok)}</td>
+                  <td>
+                    {row.etiquetaEstadoRemoto || row.estadoRemotoTiktok ? (
+                      <span className={claseEstadoRemoto(row.estadoRemotoTiktok)}>
+                        {row.etiquetaEstadoRemoto ?? row.estadoRemotoTiktok}
+                        {row.estadoRemotoTiktok === 'PUBLISH_COMPLETE' ? ' ✓' : ''}
+                      </span>
+                    ) : (
+                      <span className="tiktok-hint">Sin enviar</span>
+                    )}
+                  </td>
+                  <td className="tiktok-progreso-celda">
                       {!progreso ? (
                         '—'
                       ) : (
@@ -805,7 +881,7 @@ export function TikTokVideosScreen({
               })}
               {cargaActiva.videos.length === 0 && (
                 <tr>
-                  <td colSpan={7}>Sin videos. Escanea una carpeta en esta carga.</td>
+                  <td colSpan={8}>Sin videos. Escanea una carpeta en esta carga.</td>
                 </tr>
               )}
             </tbody>

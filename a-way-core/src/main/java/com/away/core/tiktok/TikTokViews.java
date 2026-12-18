@@ -177,6 +177,36 @@ final class TikTokViews {
         }
     }
 
+    static class ResumenCargaView {
+        private final int cargados;
+        private final int pendientes;
+        private final int publicados;
+        private final int fallidos;
+
+        ResumenCargaView(int cargados, int pendientes, int publicados, int fallidos) {
+            this.cargados = cargados;
+            this.pendientes = pendientes;
+            this.publicados = publicados;
+            this.fallidos = fallidos;
+        }
+
+        public int getCargados() {
+            return cargados;
+        }
+
+        public int getPendientes() {
+            return pendientes;
+        }
+
+        public int getPublicados() {
+            return publicados;
+        }
+
+        public int getFallidos() {
+            return fallidos;
+        }
+    }
+
     static class CargaView {
         private final UUID id;
         private final UUID leagueId;
@@ -184,16 +214,18 @@ final class TikTokViews {
         private final String descripcion;
         private final String rutaEscaneo;
         private final String fechaCreacion;
+        private final ResumenCargaView resumen;
         private final List<VideoView> videos;
 
         CargaView(UUID id, UUID leagueId, UUID editionId, String descripcion, String rutaEscaneo,
-                  String fechaCreacion, List<VideoView> videos) {
+                  String fechaCreacion, ResumenCargaView resumen, List<VideoView> videos) {
             this.id = id;
             this.leagueId = leagueId;
             this.editionId = editionId;
             this.descripcion = descripcion;
             this.rutaEscaneo = rutaEscaneo;
             this.fechaCreacion = fechaCreacion;
+            this.resumen = resumen;
             this.videos = videos;
         }
 
@@ -221,6 +253,10 @@ final class TikTokViews {
             return fechaCreacion;
         }
 
+        public ResumenCargaView getResumen() {
+            return resumen;
+        }
+
         public List<VideoView> getVideos() {
             return videos;
         }
@@ -237,6 +273,8 @@ final class TikTokViews {
         private final String descripcion;
         private final Long tamanoBytes;
         private final String estadoTiktok;
+        private final String estadoRemotoTiktok;
+        private final String etiquetaEstadoRemoto;
         private final String publishId;
         private final String mensajeError;
         private final boolean yaProcesadoAntes;
@@ -244,7 +282,8 @@ final class TikTokViews {
         private final String fechaPublicadoApp;
 
         VideoView(UUID id, UUID leagueId, UUID editionId, UUID idCarga, String nombreArchivo, String rutaArchivo,
-                  String hashArchivo, String descripcion, Long tamanoBytes, String estadoTiktok, String publishId,
+                  String hashArchivo, String descripcion, Long tamanoBytes, String estadoTiktok,
+                  String estadoRemotoTiktok, String etiquetaEstadoRemoto, String publishId,
                   String mensajeError, boolean yaProcesadoAntes, String fechaEnvio, String fechaPublicadoApp) {
             this.id = id;
             this.leagueId = leagueId;
@@ -256,6 +295,8 @@ final class TikTokViews {
             this.descripcion = descripcion;
             this.tamanoBytes = tamanoBytes;
             this.estadoTiktok = estadoTiktok;
+            this.estadoRemotoTiktok = estadoRemotoTiktok;
+            this.etiquetaEstadoRemoto = etiquetaEstadoRemoto;
             this.publishId = publishId;
             this.mensajeError = mensajeError;
             this.yaProcesadoAntes = yaProcesadoAntes;
@@ -301,6 +342,14 @@ final class TikTokViews {
 
         public String getEstadoTiktok() {
             return estadoTiktok;
+        }
+
+        public String getEstadoRemotoTiktok() {
+            return estadoRemotoTiktok;
+        }
+
+        public String getEtiquetaEstadoRemoto() {
+            return etiquetaEstadoRemoto;
         }
 
         public String getPublishId() {

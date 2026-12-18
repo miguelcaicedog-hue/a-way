@@ -57,9 +57,12 @@ public class VideoWatermarkService {
         Path salida = jobDir.resolve(outName);
 
         int margin = Math.max(0, properties.getWatermarkMargin());
-        double pct = properties.getWatermarkHeightPct() <= 0 ? 0.12 : properties.getWatermarkHeightPct();
+        double pct = properties.getWatermarkHeightPct() <= 0 ? 0.24 : properties.getWatermarkHeightPct();
+        // Escala al % del alto del video y fuerza alpha=1 (sin transparencia).
         String filter = String.format(Locale.US,
-                "[1:v][0:v]scale2ref=w=oh*mdar:h=ih*%.4f[logo][base];[base][logo]overlay=%d:%d",
+                "[1:v][0:v]scale2ref=w=oh*mdar:h=ih*%.4f[logo][base];"
+                        + "[logo]format=rgba,colorchannelmixer=aa=1[logoopaco];"
+                        + "[base][logoopaco]overlay=%d:%d",
                 pct, margin, margin);
 
         if (properties.isDockerExecMode()) {
