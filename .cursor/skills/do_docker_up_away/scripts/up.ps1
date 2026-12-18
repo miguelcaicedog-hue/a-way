@@ -1,4 +1,9 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param(
+    [switch]$ForceBuild,
+    [switch]$SkipBuild
+)
+
+$ErrorActionPreference = 'Stop'
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')
 Set-Location $repoRoot
 
@@ -10,7 +15,7 @@ if (-not (Test-Path 'docker-compose.yml')) {
 . (Join-Path $PSScriptRoot '..\..\lib\Start-CloudflaredTunnel.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayCloudflaredGuard.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayFfmpeg.ps1')
-$buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
+. (Join-Path $PSScriptRoot '..\..\lib\Wait-AwayApiHealth.ps1')
 
 $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
 if (-not $llave) {
@@ -29,7 +34,6 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Docker Compose no respondió. Comprueba que Docker Desktop esté en ejecución.'
 }
 
-# Vite y Nginx no pueden compartir el 443. Si hay un Vite local, detenerlo antes.
 Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -match 'vite' } |
     ForEach-Object {
@@ -37,7 +41,6 @@ Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyC
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
     }
 
-# La API local de Maven también pelea por el 8080.
 Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -match 'a-way-core|spring-boot:run|AwayCoreApplication' } |
     ForEach-Object {
@@ -53,32 +56,51 @@ if ($servicios -notcontains 'postgres') {
     throw 'postgres no está en marcha. Esta skill no lo levanta ni lo detiene; arráncalo aparte y vuelve a intentar.'
 }
 
+$coreStale = Test-AwayComposeImageStale -RepoRoot $repoRoot -Service 'a-way-core' -WatchPaths @(
+    'a-way-core\pom.xml', 'a-way-core\Dockerfile', 'a-way-core\src'
+)
+$webStale = Test-AwayComposeImageStale -RepoRoot $repoRoot -Service 'a-way-web' -WatchPaths @(
+    'a-way-web\package.json', 'a-way-web\package-lock.json', 'a-way-web\Dockerfile',
+    'a-way-web\src', 'a-way-web\index.html', 'a-way-web\vite.config.ts', 'a-way-web\nginx.conf'
+)
+
+$doBuild = $true
+if ($SkipBuild) {
+    $doBuild = $false
+} elseif (-not $ForceBuild -and -not $coreStale -and -not $webStale) {
+    $doBuild = $false
+}
+
+$buildNumber = $null
+if ($doBuild) {
+    $buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
+} elseif (Test-Path (Join-Path $repoRoot 'BUILD_NUMBER')) {
+    $buildNumber = (Get-Content (Join-Path $repoRoot 'BUILD_NUMBER') -Raw).Trim()
+} else {
+    $buildNumber = '0'
+}
+
 $logs = Join-Path $PSScriptRoot 'logs'
 $null = Start-AwayFfmpeg -RepoRoot $repoRoot
 $tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
 Start-AwayCloudflaredGuard -RepoRoot $repoRoot
 
-Write-Output "Reconstruyendo e iniciando solo a-way-core y a-way-web con BUILD_NUMBER=$buildNumber (postgres no se toca)..."
-docker compose up --build -d --no-deps a-way-core a-way-web
-if ($LASTEXITCODE -ne 0) {
-    throw 'docker compose up --build -d --no-deps a-way-core a-way-web falló.'
+$env:DOCKER_BUILDKIT = '1'
+if ($doBuild) {
+    Write-Output "Reconstruyendo e iniciando a-way-core y a-way-web con BUILD_NUMBER=$buildNumber (postgres no se toca)..."
+    docker compose up --build -d --no-deps a-way-core a-way-web
+    if ($LASTEXITCODE -ne 0) {
+        throw 'docker compose up --build -d --no-deps a-way-core a-way-web falló.'
+    }
+} else {
+    Write-Output "Imágenes al día; reinicio rápido sin --build (usa -ForceBuild para forzar). BUILD_NUMBER=$buildNumber"
+    docker compose up -d --no-deps a-way-core a-way-web
+    if ($LASTEXITCODE -ne 0) {
+        throw 'docker compose up -d --no-deps a-way-core a-way-web falló.'
+    }
 }
 
-$ok = $false
-for ($i = 1; $i -le 36; $i++) {
-    try {
-        $respuesta = Invoke-WebRequest -Uri 'http://localhost:8080/api/health' -UseBasicParsing -TimeoutSec 5
-        if ($respuesta.StatusCode -eq 200 -and $respuesta.Content -match '"status"\s*:\s*"UP"') {
-            Write-Output "api $($respuesta.Content)"
-            $ok = $true
-            break
-        }
-    } catch {
-        Write-Output "api-wait $i"
-    }
-    Start-Sleep -Seconds 5
-}
-if (-not $ok) {
+if (-not (Wait-AwayApiHealth -Attempts 45 -DelaySec 2 -TimeoutSec 3)) {
     docker compose logs --tail 40 a-way-core
     throw 'La API no respondió UP a tiempo.'
 }
@@ -86,9 +108,12 @@ if (-not $ok) {
 docker compose ps
 Write-Output "BUILD_NUMBER=$buildNumber"
 Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
+Write-Output "build=$( if ($doBuild) { 'full' } else { 'skip' } )"
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
 Write-Output "tunnel $($tunnel.TunnelUrl)"
 Write-Output "tiktok-redirect $($tunnel.RedirectUri)"
-Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
+if (-not $tunnel.Reused) {
+    Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
+}
 Write-Output 'postgres no se tocó'

@@ -74,7 +74,7 @@ function Test-AwayCloudflaredUrlReachable {
     $ErrorActionPreference = 'Continue'
     try {
         try {
-            $response = Invoke-WebRequest -Uri $probe -UseBasicParsing -TimeoutSec 12
+            $response = Invoke-WebRequest -Uri $probe -UseBasicParsing -TimeoutSec 5
             # Cualquier HTTP significa que el edge/túnel responde (API puede estar aún arrancando).
             return ($null -ne $response.StatusCode)
         } catch {
@@ -161,7 +161,7 @@ function Start-AwayCloudflaredTunnel {
                 throw 'No se pudo iniciar el servicio cloudflared (docker compose up -d cloudflared).'
             }
 
-            for ($i = 1; $i -le 40; $i++) {
+            for ($i = 1; $i -le 30; $i++) {
                 if (-not (Test-AwayCloudflaredRunning -ContainerName $ContainerName)) {
                     $failLogs = Invoke-DockerQuiet -Args @('logs', '--tail', '40', $ContainerName)
                     Write-Output $failLogs.Output.Trim()
@@ -169,8 +169,7 @@ function Start-AwayCloudflaredTunnel {
                 }
                 $url = Get-AwayCloudflaredUrlFromLogs -ContainerName $ContainerName
                 if ($url -and (Test-AwayCloudflaredLogsHealthy -ContainerName $ContainerName)) {
-                    # Dar un momento a DNS del hostname nuevo.
-                    Start-Sleep -Seconds 2
+                    Start-Sleep -Seconds 1
                     if (Test-AwayCloudflaredUrlReachable -TunnelUrl $url) {
                         break
                     }
@@ -180,7 +179,7 @@ function Start-AwayCloudflaredTunnel {
                 } else {
                     Write-Output "tunnel-wait $i"
                 }
-                Start-Sleep -Seconds 2
+                Start-Sleep -Seconds 1
             }
         }
 
@@ -194,13 +193,13 @@ function Start-AwayCloudflaredTunnel {
         # Tras recrear, si DNS aún no propaga, reintentar un poco más sin fallar si ya hay URL registrada.
         if (-not $reused) {
             $ok = $false
-            for ($j = 1; $j -le 15; $j++) {
+            for ($j = 1; $j -le 10; $j++) {
                 if (Test-AwayCloudflaredUrlReachable -TunnelUrl $url) {
                     $ok = $true
                     break
                 }
                 Write-Output "tunnel-ready-wait $j"
-                Start-Sleep -Seconds 2
+                Start-Sleep -Seconds 1
             }
             if (-not $ok) {
                 Write-Output "Aviso: el túnel $url aún no responde por HTTP; se usará igual (revisa DNS/red)."

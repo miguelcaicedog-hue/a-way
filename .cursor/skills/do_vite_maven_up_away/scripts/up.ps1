@@ -1,4 +1,8 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param(
+    [switch]$ForceRestart
+)
+
+$ErrorActionPreference = 'Stop'
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')
 Set-Location $repoRoot
 
@@ -16,7 +20,7 @@ if (-not (Test-Path 'a-way-web\package.json')) {
 . (Join-Path $PSScriptRoot '..\..\lib\Start-CloudflaredTunnel.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayCloudflaredGuard.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayFfmpeg.ps1')
-$buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
+. (Join-Path $PSScriptRoot '..\..\lib\Wait-AwayApiHealth.ps1')
 
 $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
 if (-not $llave) {
@@ -30,30 +34,64 @@ if (-not $llave) {
 }
 $env:APP_CIFRADO_LLAVE = $llave
 
-# No tocar postgres. Solo liberar 8080 y 443 de los contenedores de API y web.
-# Docker escribe progreso en stderr; con Stop eso aborta el script.
-cmd /c "docker compose stop a-way-core a-way-web >nul 2>&1"
-
-Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -match 'vite' } |
-    ForEach-Object {
-        Write-Output "Deteniendo Vite pid=$($_.ProcessId)"
-        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-    }
-
-Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -match 'a-way-core|spring-boot:run|AwayCoreApplication' } |
-    ForEach-Object {
-        Write-Output "Deteniendo API local pid=$($_.ProcessId)"
-        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-    }
-
 $logs = Join-Path $PSScriptRoot 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $apiOut = Join-Path $logs 'api.out.log'
 $apiErr = Join-Path $logs 'api.err.log'
 $webOut = Join-Path $logs 'web.out.log'
 $webErr = Join-Path $logs 'web.err.log'
+
+function Get-AwayMavenApiProcess {
+    Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match 'a-way-core|spring-boot:run|AwayCoreApplication' }
+}
+
+function Get-AwayViteProcess {
+    Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match 'vite' }
+}
+
+$null = Start-AwayFfmpeg -RepoRoot $repoRoot
+$tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
+Start-AwayCloudflaredGuard -RepoRoot $repoRoot
+
+$apiAlive = (Get-AwayMavenApiProcess) -and (Test-AwayApiHealthy)
+$webAlive = $null -ne (Get-AwayViteProcess)
+
+if (-not $ForceRestart -and $apiAlive -and $webAlive) {
+    $buildNumber = if (Test-Path (Join-Path $repoRoot 'BUILD_NUMBER')) {
+        (Get-Content (Join-Path $repoRoot 'BUILD_NUMBER') -Raw).Trim()
+    } else { '0' }
+    Write-Output "Maven y Vite ya están sanos; reutilizando (usa -ForceRestart para reiniciar). BUILD_NUMBER=$buildNumber"
+    Write-Output "BUILD_NUMBER=$buildNumber"
+    Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
+    Write-Output 'mode=reuse'
+    Write-Output 'pantalla https://away'
+    Write-Output 'api http://localhost:8080/api/health'
+    Write-Output "tunnel $($tunnel.TunnelUrl)"
+    Write-Output "tiktok-redirect $($tunnel.RedirectUri)"
+    if (-not $tunnel.Reused) {
+        Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
+    }
+    Write-Output 'postgres no se tocó'
+    exit 0
+}
+
+$buildNumber = Bump-BuildNumber -RepoRoot $repoRoot
+
+# Liberar 8080/443 de contenedores Docker de API/web.
+cmd /c "docker compose stop a-way-core a-way-web >nul 2>&1"
+
+Get-AwayViteProcess | ForEach-Object {
+    Write-Output "Deteniendo Vite pid=$($_.ProcessId)"
+    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+}
+
+Get-AwayMavenApiProcess | ForEach-Object {
+    Write-Output "Deteniendo API local pid=$($_.ProcessId)"
+    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+}
+
 Remove-Item $apiOut, $apiErr, $webOut, $webErr -ErrorAction SilentlyContinue
 
 $mvn = Get-Command mvn.cmd -ErrorAction SilentlyContinue
@@ -63,10 +101,6 @@ if (-not $mvn) { throw 'No se encontró mvn en el PATH.' }
 $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
 if (-not $npm) { $npm = Get-Command npm -ErrorAction SilentlyContinue }
 if (-not $npm) { throw 'No se encontró npm en el PATH.' }
-
-$null = Start-AwayFfmpeg -RepoRoot $repoRoot
-$tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
-Start-AwayCloudflaredGuard -RepoRoot $repoRoot
 
 Write-Output "Iniciando API con Maven (BUILD_NUMBER=$buildNumber)..."
 $api = Start-Process -FilePath $mvn.Source `
@@ -88,22 +122,21 @@ Write-Output "api-pid=$($api.Id)"
 Write-Output "web-pid=$($web.Id)"
 
 $okApi = $false
-for ($i = 1; $i -le 60; $i++) {
+for ($i = 1; $i -le 90; $i++) {
     if ($api.HasExited) {
         Get-Content $apiOut, $apiErr -ErrorAction SilentlyContinue | Select-Object -Last 40
         throw "La API terminó antes de tiempo (exit=$($api.ExitCode)). Revisa $apiOut / $apiErr"
     }
-    try {
-        $respuesta = Invoke-WebRequest -Uri 'http://localhost:8080/api/health' -UseBasicParsing -TimeoutSec 5
-        if ($respuesta.StatusCode -eq 200 -and $respuesta.Content -match '"status"\s*:\s*"UP"') {
+    if (Test-AwayApiHealthy -TimeoutSec 2) {
+        try {
+            $respuesta = Invoke-WebRequest -Uri 'http://localhost:8080/api/health' -UseBasicParsing -TimeoutSec 2
             Write-Output "api $($respuesta.Content)"
-            $okApi = $true
-            break
-        }
-    } catch {
-        Write-Output "api-wait $i"
+        } catch { }
+        $okApi = $true
+        break
     }
-    Start-Sleep -Seconds 5
+    Write-Output "api-wait $i"
+    Start-Sleep -Seconds 2
 }
 if (-not $okApi) {
     Get-Content $apiOut, $apiErr -ErrorAction SilentlyContinue | Select-Object -Last 40
@@ -111,7 +144,7 @@ if (-not $okApi) {
 }
 
 $okWeb = $false
-for ($i = 1; $i -le 24; $i++) {
+for ($i = 1; $i -le 30; $i++) {
     if ($web.HasExited) {
         Get-Content $webOut, $webErr -ErrorAction SilentlyContinue | Select-Object -Last 40
         throw "Vite terminó antes de tiempo (exit=$($web.ExitCode)). Revisa $webOut / $webErr"
@@ -125,7 +158,7 @@ for ($i = 1; $i -le 24; $i++) {
         break
     }
     Write-Output "web-wait $i"
-    Start-Sleep -Seconds 2
+    Start-Sleep -Seconds 1
 }
 if (-not $okWeb) {
     Get-Content $webOut, $webErr -ErrorAction SilentlyContinue | Select-Object -Last 40
@@ -134,9 +167,12 @@ if (-not $okWeb) {
 
 Write-Output "BUILD_NUMBER=$buildNumber"
 Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
+Write-Output 'mode=restart'
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
 Write-Output "tunnel $($tunnel.TunnelUrl)"
 Write-Output "tiktok-redirect $($tunnel.RedirectUri)"
-Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
+if (-not $tunnel.Reused) {
+    Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
+}
 Write-Output 'postgres no se tocó'

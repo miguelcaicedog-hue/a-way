@@ -155,9 +155,9 @@ powershell -File .cursor/skills/do_vite_maven_up_away/scripts/up.ps1
 
 `do_backup_away` levanta solo el contenedor `postgres` si está detenido. No restaura la base ni borra volcados anteriores. La carpeta `backups/` no se sube a git. Para recuperar un volcado, sigue [BACKUP.md](BACKUP.md).
 
-`do_docker_up_away` hace `docker compose up --build -d --no-deps a-way-core a-way-web`, necesita `APP_CIFRADO_LLAVE` en el entorno, libera el 443/8080 si Vite o Maven local los ocupan, y no toca `postgres`. Antes asegura **`ffmpeg`**, **`cloudflared`** y **`cloudflared-guard`**: valida el túnel (lo recrea si caducó), exporta `TIKTOK_REDIRECT_URI` / CORS e imprime `tunnel` y `tiktok-redirect`. El guard sigue vigilando aunque luego uses solo Docker Desktop. En cada build incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
+`do_docker_up_away` necesita `APP_CIFRADO_LLAVE`, libera 443/8080 si Vite/Maven local los ocupan, y no toca `postgres`. Asegura **`ffmpeg`**, **`cloudflared`** (con health del túnel) y **`cloudflared-guard`**. Solo hace `--build` si el código/Dockerfiles son más nuevos que las imágenes (o con `-ForceBuild`); si no, reinicio rápido. Poll de health ~2s. En rebuild incrementa `BUILD_NUMBER`.
 
-`do_vite_maven_up_away` arranca Maven y Vite en local con el código del disco, necesita `APP_CIFRADO_LLAVE`, libera `a-way-core` y `a-way-web` en Docker si ocupan puertos, y no toca `postgres`. También asegura **`ffmpeg`**, **`cloudflared`** y **`cloudflared-guard`** por Compose (hace falta Docker Desktop aunque la API sea Maven). Misma lógica de túnel / `tiktok-redirect`. En cada arranque incrementa `BUILD_NUMBER` (versión `yyyy.MM.dd.N`).
+`do_vite_maven_up_away` necesita `APP_CIFRADO_LLAVE` y Docker Desktop (ffmpeg/túnel/guard). Si Maven+Vite ya están sanos, **reutiliza** (usa `-ForceRestart` para reiniciar). Si reinicia, libera contenedores core/web, arranca Maven+Vite en paralelo e incrementa `BUILD_NUMBER`.
 
 El contador vive en el archivo `BUILD_NUMBER` de la raíz del repo (ignorado por git). Docker Compose pasa el valor como build arg a `a-way-core` y `a-way-web`.
 

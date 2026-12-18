@@ -1,9 +1,13 @@
+# syntax=docker/dockerfile:1
 FROM maven:3.9.11-eclipse-temurin-11 AS build
 WORKDIR /src
 ARG BUILD_NUMBER=1
 COPY pom.xml .
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -DskipTests dependency:go-offline
 COPY src ./src
-RUN mvn -B -DskipTests "-Dbuild.number=${BUILD_NUMBER}" package
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -DskipTests "-Dbuild.number=${BUILD_NUMBER}" package
 
 FROM tomcat:9.0-jdk11-temurin
 # CLI mínimo para `docker exec` hacia away-ffmpeg (socket montado en runtime).

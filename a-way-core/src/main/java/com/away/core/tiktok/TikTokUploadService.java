@@ -69,11 +69,11 @@ public class TikTokUploadService {
             System.arraycopy(bytes, (int) offset, chunk, 0, chunk.length);
             String range = "bytes " + offset + "-" + (endExclusive - 1) + "/" + size;
 
+            // Content-Length lo pone HttpClient solo; no se puede fijar a mano (restricted header).
             HttpRequest put = HttpRequest.newBuilder()
                     .uri(URI.create(uploadUrl))
                     .timeout(Duration.ofMinutes(10))
                     .header("Content-Type", "video/mp4")
-                    .header("Content-Length", String.valueOf(chunk.length))
                     .header("Content-Range", range)
                     .PUT(HttpRequest.BodyPublishers.ofByteArray(chunk))
                     .build();
