@@ -106,10 +106,34 @@ public class TikTokUploadService {
                 .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         JsonNode json = mapper.readTree(response.body());
-        asegurarOk(json, "No se pudo consultar el estado en TikTok");
+        String code = text(json, "error", "code");
+        String detail = text(json, "error", "message");
+        if (code != null && !"ok".equalsIgnoreCase(code)) {
+            if (parecePublishIdInaccesible(code, detail)) {
+                return new EstadoRemoto("NOT_FOUND", detail == null || detail.isEmpty() ? code : detail);
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "No se pudo consultar el estado en TikTok"
+                            + (detail == null || detail.isEmpty() ? " (" + code + ")" : ": " + detail));
+        }
         String status = text(json, "data", "status");
         String fail = text(json, "data", "fail_reason");
         return new EstadoRemoto(status, fail);
+    }
+
+    /** publish_id ya no existe / borrador eliminado en TikTok. */
+    static boolean parecePublishIdInaccesible(String code, String detail) {
+        String c = code == null ? "" : code.toLowerCase();
+        String d = detail == null ? "" : detail.toLowerCase();
+        if (c.contains("not_found") || c.contains("invalid_publish") || c.contains("publish_id")) {
+            return true;
+        }
+        return d.contains("not found")
+                || d.contains("does not exist")
+                || d.contains("invalid publish")
+                || d.contains("publish_id")
+                || d.contains("no longer")
+                || d.contains("deleted");
     }
 
     private String esperarProcesado(String accessToken, String publishId) throws IOException, InterruptedException {

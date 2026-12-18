@@ -155,7 +155,7 @@ public class TikTokVideoService {
         int limite = Math.max(1, properties.getMaxPendingDrafts());
         int enBorrador = (int) cola.countByIdLigaAndEstadoTiktokAndEstado(leagueId, "EN_BORRADOR", "ACTIVO");
         long pendientes = cola.listarPorLiga(leagueId).stream()
-                .filter(v -> "PENDIENTE".equals(v.getEstadoTiktok()) || "ERROR".equals(v.getEstadoTiktok()))
+                .filter(v -> esReenviable(v.getEstadoTiktok()))
                 .count();
         return new TikTokViews.CuposView(enBorrador, limite, Math.max(0, limite - enBorrador), pendientes);
     }
@@ -279,9 +279,10 @@ public class TikTokVideoService {
         TikTokVideoCola fila = video(id);
         UUID leagueId = fila.getIdLiga();
         access.assertWrite(leagueId);
-        if (!"PENDIENTE".equals(fila.getEstadoTiktok()) && !"ERROR".equals(fila.getEstadoTiktok())) {
+        if (!esReenviable(fila.getEstadoTiktok())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Solo se pueden enviar videos pendientes o con error: " + fila.getNombreArchivo());
+                    "Solo se pueden enviar videos pendientes, con error o eliminados en TikTok: "
+                            + fila.getNombreArchivo());
         }
 
         int limite = Math.max(1, properties.getMaxPendingDrafts());
@@ -342,7 +343,13 @@ public class TikTokVideoService {
                 access.auditar(fila, usuario);
                 cola.save(fila);
             } catch (Exception ex) {
-                fila.setMensajeError(mensajeError(ex));
+                String msg = mensajeError(ex);
+                if ("EN_BORRADOR".equals(fila.getEstadoTiktok())
+                        && TikTokUploadService.parecePublishIdInaccesible("", msg)) {
+                    aplicarEstadoRemoto(fila, "NOT_FOUND", msg);
+                } else {
+                    fila.setMensajeError(msg);
+                }
                 access.auditar(fila, usuario);
                 cola.save(fila);
             }
@@ -365,7 +372,7 @@ public class TikTokVideoService {
             } else if (!leagueId.equals(fila.getIdLiga())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Todos los videos deben ser de la misma liga");
             }
-            if (!"PENDIENTE".equals(fila.getEstadoTiktok()) && !"ERROR".equals(fila.getEstadoTiktok())) {
+            if (!esReenviable(fila.getEstadoTiktok())) {
                 continue;
             }
             seleccion.add(fila);
@@ -470,6 +477,17 @@ public class TikTokVideoService {
         if (status == null || status.trim().isEmpty()) {
             return;
         }
+        if ("NOT_FOUND".equals(status)) {
+            // Borrador eliminado en TikTok: libera cupo (ya no cuenta como EN_BORRADOR).
+            if ("EN_BORRADOR".equals(fila.getEstadoTiktok()) || "ERROR".equals(fila.getEstadoTiktok())) {
+                fila.setEstadoTiktok("ELIMINADO_EN_TIKTOK");
+                fila.setEstadoRemotoTiktok("NOT_FOUND");
+                fila.setMensajeError(failReason != null && !failReason.trim().isEmpty()
+                        ? failReason.trim()
+                        : "Eliminado de borradores TikTok (publish_id no encontrado)");
+            }
+            return;
+        }
         fila.setEstadoRemotoTiktok(status.trim());
         if ("PUBLISH_COMPLETE".equals(status)) {
             fila.setEstadoTiktok("PUBLICADO_EN_APP");
@@ -488,6 +506,12 @@ public class TikTokVideoService {
         }
     }
 
+    private static boolean esReenviable(String estadoTiktok) {
+        return "PENDIENTE".equals(estadoTiktok)
+                || "ERROR".equals(estadoTiktok)
+                || "ELIMINADO_EN_TIKTOK".equals(estadoTiktok);
+    }
+
     private static TikTokViews.ResumenCargaView resumenDe(List<TikTokViews.VideoView> videos) {
         int cargados = videos.size();
         int pendientes = 0;
@@ -497,7 +521,10 @@ public class TikTokVideoService {
             String remoto = video.getEstadoRemotoTiktok();
             if ("PUBLISH_COMPLETE".equals(remoto) || "PUBLICADO_EN_APP".equals(video.getEstadoTiktok())) {
                 publicados++;
-            } else if ("FAILED".equals(remoto) || "ERROR".equals(video.getEstadoTiktok())) {
+            } else if ("FAILED".equals(remoto)
+                    || "NOT_FOUND".equals(remoto)
+                    || "ERROR".equals(video.getEstadoTiktok())
+                    || "ELIMINADO_EN_TIKTOK".equals(video.getEstadoTiktok())) {
                 fallidos++;
             } else if ("SEND_TO_USER_INBOX".equals(remoto) || "EN_BORRADOR".equals(video.getEstadoTiktok())) {
                 pendientes++;
@@ -518,6 +545,9 @@ public class TikTokVideoService {
         }
         if ("FAILED".equals(status)) {
             return "Error en el envío";
+        }
+        if ("NOT_FOUND".equals(status)) {
+            return "Eliminado en TikTok";
         }
         if ("PROCESSING_UPLOAD".equals(status) || "PROCESSING_DOWNLOAD".equals(status)) {
             return "Procesando en TikTok";

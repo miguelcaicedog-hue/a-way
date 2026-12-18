@@ -100,7 +100,7 @@ function progresoDesdeVideos(videos: VideoCola[], ids: string[]): {
     if (video.estadoTiktok === 'EN_BORRADOR' || video.estadoTiktok === 'PUBLICADO_EN_APP') {
       porVideo[video.id] = { fase: 'ok' }
       hecho += 1
-    } else if (video.estadoTiktok === 'ERROR') {
+    } else if (video.estadoTiktok === 'ERROR' || video.estadoTiktok === 'ELIMINADO_EN_TIKTOK') {
       porVideo[video.id] = { fase: 'error', mensaje: video.mensajeError ?? undefined }
       hecho += 1
     } else {
@@ -129,6 +129,7 @@ function etiquetaEstado(estado: string) {
   if (estado === 'EN_BORRADOR') return 'En borrador'
   if (estado === 'PUBLICADO_EN_APP') return 'Publicado'
   if (estado === 'ERROR') return 'Error'
+  if (estado === 'ELIMINADO_EN_TIKTOK') return 'Eliminado en TikTok'
   return 'Pendiente'
 }
 
@@ -158,7 +159,7 @@ function resumenDe(carga: Carga): ResumenCarga {
 
 function claseEstadoRemoto(status: string | null | undefined) {
   if (status === 'PUBLISH_COMPLETE') return 'tiktok-estado-pub'
-  if (status === 'FAILED') return 'tiktok-estado-fail'
+  if (status === 'FAILED' || status === 'NOT_FOUND') return 'tiktok-estado-fail'
   if (status === 'SEND_TO_USER_INBOX') return 'tiktok-estado-pend'
   return ''
 }
@@ -481,7 +482,13 @@ export function TikTokVideosScreen({
       return
     }
     const colaIds = cargaActiva.videos
-      .filter((row) => seleccion[row.id] && (row.estadoTiktok === 'PENDIENTE' || row.estadoTiktok === 'ERROR'))
+      .filter(
+        (row) =>
+          seleccion[row.id] &&
+          (row.estadoTiktok === 'PENDIENTE' ||
+            row.estadoTiktok === 'ERROR' ||
+            row.estadoTiktok === 'ELIMINADO_EN_TIKTOK'),
+      )
       .map((row) => row.id)
     if (colaIds.length === 0) {
       setError('Selecciona videos pendientes para enviar')

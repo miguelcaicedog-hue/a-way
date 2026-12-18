@@ -273,7 +273,9 @@ public class TikTokEnvioAutoService {
                 : new HashSet<UUID>(idsFiltro);
         List<TikTokVideoCola> out = new ArrayList<TikTokVideoCola>();
         for (TikTokVideoCola fila : todos) {
-            if (!"PENDIENTE".equals(fila.getEstadoTiktok()) && !"ERROR".equals(fila.getEstadoTiktok())) {
+            if (!"PENDIENTE".equals(fila.getEstadoTiktok())
+                    && !"ERROR".equals(fila.getEstadoTiktok())
+                    && !"ELIMINADO_EN_TIKTOK".equals(fila.getEstadoTiktok())) {
                 continue;
             }
             if (filtro != null && !filtro.contains(fila.getId())) {
