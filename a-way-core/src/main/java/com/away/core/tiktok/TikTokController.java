@@ -103,6 +103,11 @@ public class TikTokController {
         return videos.preview(id);
     }
 
+    @PostMapping("/videos/{id}/enviar")
+    public TikTokViews.EnvioResultadoView enviarUno(@PathVariable UUID id) {
+        return videos.enviarUno(id);
+    }
+
     @PostMapping("/videos/enviar")
     public List<TikTokViews.EnvioResultadoView> enviar(@Valid @RequestBody TikTokViews.IdsRequest request) {
         return videos.enviar(request);

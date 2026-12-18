@@ -57,6 +57,17 @@ type EnvioResultado = {
   mensaje: string
 }
 
+type ProgresoTotal = {
+  hecho: number
+  total: number
+  nombre: string
+}
+
+type ProgresoVideo = {
+  fase: 'pendiente' | 'enviando' | 'ok' | 'error'
+  mensaje?: string
+}
+
 function canWrite(profile: Profile) {
   return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
 }
@@ -121,6 +132,8 @@ export function TikTokVideosScreen({
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [progresoTotal, setProgresoTotal] = useState<ProgresoTotal | null>(null)
+  const [progresoVideos, setProgresoVideos] = useState<Record<string, ProgresoVideo>>({})
   const writable = canWrite(profile)
 
   const cargaActiva = useMemo(
@@ -178,6 +191,8 @@ export function TikTokVideosScreen({
     setCreando(false)
     setNuevaDescripcion('')
     setCargaIdActiva(null)
+    setProgresoTotal(null)
+    setProgresoVideos({})
     const params = new URLSearchParams(window.location.search)
     const oauthOk = params.get('tiktok') === 'ok'
     if (oauthOk) {
@@ -302,27 +317,106 @@ export function TikTokVideosScreen({
 
   async function enviar() {
     if (!cargaActiva) return
-    const ids = idsSeleccionados(['PENDIENTE', 'ERROR'])
-    if (ids.length === 0) {
+    const colaIds = cargaActiva.videos
+      .filter((row) => seleccion[row.id] && (row.estadoTiktok === 'PENDIENTE' || row.estadoTiktok === 'ERROR'))
+      .map((row) => row.id)
+    if (colaIds.length === 0) {
       setError('Selecciona videos pendientes para enviar')
       return
     }
+
+    let disponibles = cupos?.disponibles ?? 0
+    if (disponibles <= 0) {
+      setError('No hay cupos disponibles. Marca borradores como publicados para liberar cupo.')
+      return
+    }
+    const pendientes = colaIds.slice(0, disponibles)
+
     setBusy(true)
     setError(null)
     setInfo(null)
+    setProgresoVideos(
+      Object.fromEntries(pendientes.map((id) => [id, { fase: 'pendiente' as const }])),
+    )
+    setProgresoTotal({
+      hecho: 0,
+      total: pendientes.length,
+      nombre: cargaActiva.videos.find((item) => item.id === pendientes[0])?.nombreArchivo ?? '',
+    })
+
+    let ok = 0
+    let fail = 0
     try {
-      const resultados = await api<EnvioResultado[]>('/api/tiktok/videos/enviar', {
-        method: 'POST',
-        body: JSON.stringify({ ids }),
-      })
+      for (let index = 0; index < pendientes.length; index += 1) {
+        const id = pendientes[index]
+        const nombre =
+          cargaActiva.videos.find((item) => item.id === id)?.nombreArchivo ?? `Video ${index + 1}`
+        setProgresoTotal({ hecho: index, total: pendientes.length, nombre })
+        setProgresoVideos((prev) => ({ ...prev, [id]: { fase: 'enviando' } }))
+
+        try {
+          const resultado = await api<EnvioResultado>(`/api/tiktok/videos/${id}/enviar`, {
+            method: 'POST',
+          })
+          if (resultado.ok) {
+            ok += 1
+            disponibles = Math.max(0, disponibles - 1)
+            setProgresoVideos((prev) => ({
+              ...prev,
+              [id]: { fase: 'ok', mensaje: resultado.mensaje },
+            }))
+          } else {
+            fail += 1
+            setProgresoVideos((prev) => ({
+              ...prev,
+              [id]: { fase: 'error', mensaje: resultado.mensaje },
+            }))
+          }
+          setCargas((prev) =>
+            prev.map((carga) =>
+              carga.id !== cargaActiva.id
+                ? carga
+                : {
+                    ...carga,
+                    videos: carga.videos.map((video) =>
+                      video.id !== id
+                        ? video
+                        : {
+                            ...video,
+                            estadoTiktok: resultado.estadoTiktok,
+                            mensajeError: resultado.ok ? null : resultado.mensaje,
+                            yaProcesadoAntes: resultado.ok ? true : video.yaProcesadoAntes,
+                          },
+                    ),
+                  },
+            ),
+          )
+        } catch (reason) {
+          fail += 1
+          const mensaje = reason instanceof Error ? reason.message : 'No se pudo enviar'
+          setProgresoVideos((prev) => ({ ...prev, [id]: { fase: 'error', mensaje } }))
+          if (mensaje.includes('borradores pendientes') || mensaje.includes('cupo')) {
+            setError(mensaje)
+            break
+          }
+        }
+
+        setProgresoTotal({ hecho: index + 1, total: pendientes.length, nombre })
+        if (index < pendientes.length - 1 && disponibles > 0) {
+          await new Promise((resolve) => setTimeout(resolve, 1200))
+        }
+      }
+
+      setCupos(await api<Cupos>(`/api/tiktok/videos/cupos?leagueId=${leagueId}`))
       await cargar(cargaActiva.id)
-      const ok = resultados.filter((item) => item.ok).length
-      const fail = resultados.length - ok
-      setInfo(`Enviados a borradores: ${ok}. Fallidos: ${fail}. Abre TikTok, agrega música de Favoritos y publica.`)
+      setInfo(
+        `Enviados a borradores: ${ok}. Fallidos: ${fail}. Abre TikTok, agrega música de Favoritos y publica.`,
+      )
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo enviar a TikTok')
     } finally {
       setBusy(false)
+      setProgresoTotal(null)
     }
   }
 
@@ -577,6 +671,30 @@ export function TikTokVideosScreen({
             </div>
           )}
 
+          {progresoTotal && (
+            <div className="progreso tiktok-progreso-total">
+              <p>
+                Enviando {Math.min(progresoTotal.hecho + 1, progresoTotal.total)} de {progresoTotal.total}:{' '}
+                {progresoTotal.nombre}
+              </p>
+              <div
+                className="progreso-pista"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={progresoTotal.total}
+                aria-valuenow={progresoTotal.hecho}
+                aria-label="Avance total del envío"
+              >
+                <div
+                  className="progreso-valor"
+                  style={{
+                    width: `${progresoTotal.total === 0 ? 0 : (progresoTotal.hecho / progresoTotal.total) * 100}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           <table>
             <thead>
               <tr>
@@ -586,58 +704,108 @@ export function TikTokVideosScreen({
                     checked={todosMarcados}
                     onChange={(event) => toggleTodos(event.target.checked)}
                     aria-label="Seleccionar todos"
-                    disabled={cargaActiva.videos.length === 0}
+                    disabled={cargaActiva.videos.length === 0 || busy}
                   />
                 </th>
                 <th>Video</th>
                 <th>Tamaño</th>
                 <th>Estado</th>
+                <th>Progreso</th>
                 <th>Preview</th>
                 <th>Acción</th>
               </tr>
             </thead>
             <tbody>
-              {cargaActiva.videos.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={!!seleccion[row.id]}
-                      onChange={(event) => setSeleccion({ ...seleccion, [row.id]: event.target.checked })}
-                    />
-                  </td>
-                  <td>
-                    <div>{row.nombreArchivo}</div>
-                    {row.yaProcesadoAntes && <span className="down">Ya procesado</span>}
-                    {row.mensajeError && <div className="down">{row.mensajeError}</div>}
-                  </td>
-                  <td>{bytesLabel(row.tamanoBytes)}</td>
-                  <td>{etiquetaEstado(row.estadoTiktok)}</td>
-                  <td>
-                    <video
-                      className="tiktok-preview"
-                      controls
-                      preload="metadata"
-                      src={`/api/tiktok/videos/${row.id}/preview`}
-                    />
-                  </td>
-                  <td>
-                    {writable && (
-                      <button
-                        type="button"
-                        className="ghost"
+              {cargaActiva.videos.map((row) => {
+                const progreso = progresoVideos[row.id]
+                return (
+                  <tr key={row.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={!!seleccion[row.id]}
                         disabled={busy}
-                        onClick={() => void eliminarVideo(row.id, row.nombreArchivo)}
-                      >
-                        Eliminar
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                        onChange={(event) => setSeleccion({ ...seleccion, [row.id]: event.target.checked })}
+                      />
+                    </td>
+                    <td>
+                      <div>{row.nombreArchivo}</div>
+                      {row.yaProcesadoAntes && <span className="down">Ya procesado</span>}
+                      {row.mensajeError && <div className="down">{row.mensajeError}</div>}
+                      {progreso?.fase === 'error' && progreso.mensaje && (
+                        <div className="down">{progreso.mensaje}</div>
+                      )}
+                    </td>
+                    <td>{bytesLabel(row.tamanoBytes)}</td>
+                    <td>{etiquetaEstado(row.estadoTiktok)}</td>
+                    <td className="tiktok-progreso-celda">
+                      {!progreso ? (
+                        '—'
+                      ) : (
+                        <div className="tiktok-progreso-video">
+                          <span>
+                            {progreso.fase === 'pendiente' && 'En cola'}
+                            {progreso.fase === 'enviando' && 'Enviando…'}
+                            {progreso.fase === 'ok' && 'Listo'}
+                            {progreso.fase === 'error' && 'Error'}
+                          </span>
+                          <div
+                            className={`progreso-pista${progreso.fase === 'enviando' ? ' tiktok-progreso-activo' : ''}`}
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={
+                              progreso.fase === 'ok' || progreso.fase === 'error'
+                                ? 100
+                                : progreso.fase === 'enviando'
+                                  ? 60
+                                  : 0
+                            }
+                            aria-label={`Progreso de ${row.nombreArchivo}`}
+                          >
+                            <div
+                              className={`progreso-valor${progreso.fase === 'error' ? ' tiktok-progreso-error' : ''}${
+                                progreso.fase === 'enviando' ? ' tiktok-progreso-indeterminado' : ''
+                              }`}
+                              style={{
+                                width:
+                                  progreso.fase === 'ok' || progreso.fase === 'error'
+                                    ? '100%'
+                                    : progreso.fase === 'enviando'
+                                      ? '60%'
+                                      : '0%',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <video
+                        className="tiktok-preview"
+                        controls
+                        preload="metadata"
+                        src={`/api/tiktok/videos/${row.id}/preview`}
+                      />
+                    </td>
+                    <td>
+                      {writable && (
+                        <button
+                          type="button"
+                          className="ghost"
+                          disabled={busy}
+                          onClick={() => void eliminarVideo(row.id, row.nombreArchivo)}
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
               {cargaActiva.videos.length === 0 && (
                 <tr>
-                  <td colSpan={6}>Sin videos. Escanea una carpeta en esta carga.</td>
+                  <td colSpan={7}>Sin videos. Escanea una carpeta en esta carga.</td>
                 </tr>
               )}
             </tbody>

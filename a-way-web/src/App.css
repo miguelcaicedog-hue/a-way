@@ -1717,6 +1717,43 @@ button.con-icono svg.icono-arbitro {
   max-width: 36rem;
 }
 
+.tiktok-progreso-total {
+  margin: 0;
+}
+
+.tiktok-progreso-celda {
+  min-width: 8.5rem;
+}
+
+.tiktok-progreso-video {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.tiktok-progreso-video .progreso-pista {
+  height: 0.45rem;
+}
+
+.tiktok-progreso-error {
+  background: #b00020;
+}
+
+.tiktok-progreso-indeterminado {
+  animation: tiktok-progreso-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes tiktok-progreso-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .league-logo.preview {
   height: 96px;
   max-width: 160px;

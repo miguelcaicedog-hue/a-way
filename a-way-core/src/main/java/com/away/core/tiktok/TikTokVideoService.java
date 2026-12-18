@@ -236,6 +236,55 @@ public class TikTokVideoService {
     }
 
     @Transactional
+    public TikTokViews.EnvioResultadoView enviarUno(UUID id) {
+        TikTokVideoCola fila = video(id);
+        UUID leagueId = fila.getIdLiga();
+        access.assertWrite(leagueId);
+        if (!"PENDIENTE".equals(fila.getEstadoTiktok()) && !"ERROR".equals(fila.getEstadoTiktok())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Solo se pueden enviar videos pendientes o con error: " + fila.getNombreArchivo());
+        }
+
+        int limite = Math.max(1, properties.getMaxPendingDrafts());
+        int enBorrador = (int) cola.countByIdLigaAndEstadoTiktokAndEstado(leagueId, "EN_BORRADOR", "ACTIVO");
+        if (enBorrador >= limite) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Ya hay " + limite + " borradores pendientes en TikTok. Márcalos como publicados para liberar cupo.");
+        }
+
+        String accessToken = oauth.accessTokenVigente(leagueId);
+        String usuario = access.usuario();
+        Path estampado = null;
+        try {
+            Path origen = Paths.get(fila.getRutaArchivo());
+            if (!Files.isRegularFile(origen)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "No se encuentra el archivo: " + fila.getNombreArchivo());
+            }
+            estampado = watermark.estampar(leagueId, origen);
+            String publishId = upload.subirBorrador(accessToken, estampado);
+            fila.setEstadoTiktok("EN_BORRADOR");
+            fila.setPublishId(publishId);
+            fila.setFechaEnvio(OffsetDateTime.now());
+            fila.setMensajeError(null);
+            access.auditar(fila, usuario);
+            cola.save(fila);
+            return new TikTokViews.EnvioResultadoView(fila.getId(), fila.getNombreArchivo(),
+                    true, fila.getEstadoTiktok(), "Enviado a borradores TikTok");
+        } catch (Exception ex) {
+            String mensaje = mensajeError(ex);
+            fila.setEstadoTiktok("ERROR");
+            fila.setMensajeError(mensaje);
+            access.auditar(fila, usuario);
+            cola.save(fila);
+            return new TikTokViews.EnvioResultadoView(fila.getId(), fila.getNombreArchivo(),
+                    false, fila.getEstadoTiktok(), mensaje);
+        } finally {
+            watermark.limpiarTemp(estampado);
+        }
+    }
+
+    @Transactional
     public List<TikTokViews.EnvioResultadoView> enviar(TikTokViews.IdsRequest request) {
         if (request.getIds() == null || request.getIds().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona al menos un video");
@@ -274,39 +323,14 @@ public class TikTokVideoService {
             seleccion = new ArrayList<TikTokVideoCola>(seleccion.subList(0, cupos));
         }
 
-        String accessToken = oauth.accessTokenVigente(leagueId);
-        String usuario = access.usuario();
         List<TikTokViews.EnvioResultadoView> resultados = new ArrayList<TikTokViews.EnvioResultadoView>();
-
         for (TikTokVideoCola fila : seleccion) {
-            Path estampado = null;
+            resultados.add(enviarUno(fila.getId()));
             try {
-                Path origen = Paths.get(fila.getRutaArchivo());
-                if (!Files.isRegularFile(origen)) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                            "No se encuentra el archivo: " + fila.getNombreArchivo());
-                }
-                estampado = watermark.estampar(leagueId, origen);
-                String publishId = upload.subirBorrador(accessToken, estampado);
-                fila.setEstadoTiktok("EN_BORRADOR");
-                fila.setPublishId(publishId);
-                fila.setFechaEnvio(OffsetDateTime.now());
-                fila.setMensajeError(null);
-                access.auditar(fila, usuario);
-                cola.save(fila);
-                resultados.add(new TikTokViews.EnvioResultadoView(fila.getId(), fila.getNombreArchivo(),
-                        true, fila.getEstadoTiktok(), "Enviado a borradores TikTok"));
                 Thread.sleep(1200L);
-            } catch (Exception ex) {
-                String mensaje = mensajeError(ex);
-                fila.setEstadoTiktok("ERROR");
-                fila.setMensajeError(mensaje);
-                access.auditar(fila, usuario);
-                cola.save(fila);
-                resultados.add(new TikTokViews.EnvioResultadoView(fila.getId(), fila.getNombreArchivo(),
-                        false, fila.getEstadoTiktok(), mensaje));
-            } finally {
-                watermark.limpiarTemp(estampado);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                break;
             }
         }
         return resultados;
