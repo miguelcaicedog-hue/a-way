@@ -105,8 +105,28 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
   useEffect(() => {
     setError(null)
     setInfo(null)
+    const params = new URLSearchParams(window.location.search)
+    const oauthOk = params.get('tiktok') === 'ok'
+    if (oauthOk) {
+      window.history.replaceState({}, '', window.location.pathname)
+      setInfo('Sesión de TikTok guardada en esta liga.')
+    }
     cargar().catch((reason: Error) => setError(reason.message))
   }, [leagueId])
+
+  async function iniciarSesionTiktok() {
+    if (!leagueId || !writable) return
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const { url } = await api<{ url: string }>(`/api/tiktok/oauth/url?leagueId=${leagueId}`)
+      window.location.href = url
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo iniciar sesión en TikTok')
+      setBusy(false)
+    }
+  }
 
   async function escanear(event: FormEvent) {
     event.preventDefault()
@@ -212,11 +232,31 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
 
   return (
     <section className="catalog">
-      <p>
-        {oauth?.conectada
-          ? `Cuenta TikTok: @${oauth.username || oauth.displayName || 'conectada'}`
-          : 'Sin conectar — configura la cuenta TikTok en Ligas.'}
-      </p>
+      {oauth == null ? null : !oauth.conectada ? (
+        <div className="tiktok-cuenta tiktok-sesion-aviso">
+          <p className="down">
+            No has iniciado sesión en TikTok en esta página. La sesión queda guardada en la liga seleccionada.
+          </p>
+          {writable && (
+            <button type="button" disabled={busy} onClick={iniciarSesionTiktok}>
+              Iniciar sesión
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="tiktok-cuenta">
+          {oauth.avatarUrl && <img src={oauth.avatarUrl} alt="" />}
+          <p>
+            Cuenta TikTok: @{oauth.username || oauth.displayName || 'conectada'}
+            <span className="ok"> · sesión guardada en esta liga</span>
+          </p>
+          {writable && (
+            <button type="button" className="ghost" disabled={busy} onClick={iniciarSesionTiktok}>
+              Cambiar cuenta
+            </button>
+          )}
+        </div>
+      )}
       {cupos && (
         <p className="ok">
           Cupos TikTok: {cupos.enBorrador}/{cupos.limite} en borrador · {cupos.pendientesLocales} pendientes locales ·
@@ -224,8 +264,8 @@ export function TikTokVideosScreen({ profile, leagueId }: { profile: Profile; le
         </p>
       )}
       <p>
-        Flujo: escanea la carpeta → envía hasta 5 borradores → en TikTok agrega música de Favoritos y publica →
-        marca publicados aquí → siguiente oleada.
+        Flujo: inicia sesión (si hace falta) → escanea la carpeta → envía hasta 5 borradores → en TikTok agrega
+        música de Favoritos y publica → marca publicados aquí → siguiente oleada.
       </p>
 
       <form className="filtros" onSubmit={escanear}>

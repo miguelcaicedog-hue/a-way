@@ -137,21 +137,30 @@ También puedes abrir el archivo `.tiktok-tunnel-url` en la raíz del repo: ahí
 
 ### B4. Conectar la cuenta TikTok a la liga (en A-WAY)
 
-1. Abre https://away e inicia sesión.
-2. Menú **Competencia → Ligas** → **Editar** la liga.
-3. Bloque **TikTok**:
+Puedes iniciar sesión desde cualquiera de estos sitios (queda **guardada por liga** en la base):
+
+**Opción A — pantalla Videos TikTok**
+
+1. Abre https://away e inicia sesión en A-WAY.
+2. Menú **Administración → Publicaciones → Videos TikTok**.
+3. Si no hay sesión TikTok verás: *“No has iniciado sesión en TikTok en esta página”* → **Iniciar sesión**.
+4. Autoriza en TikTok y vuelve a A-WAY; la cuenta queda ligada a la **liga seleccionada**.
+
+**Opción B — ficha de Liga**
+
+1. Menú **Competencia → Ligas** → **Editar** la liga.
+2. Bloque **TikTok**:
    - Si dice “No conectada” → **Conectar cuenta**
    - Si ya hay otra cuenta → **Cambiar cuenta** o **Desconectar**
-4. Autoriza en la ventana/página de TikTok.
-5. Deberías volver a A-WAY y ver la cuenta conectada (`@usuario`).
+3. Autoriza en TikTok.
 
-Eso queda **guardado por liga** (no lo pierdes al reiniciar), hasta que desconectes o cambies de cuenta.
+La sesión **no se pierde** al reiniciar A-WAY ni al cerrar el navegador, hasta que desconectes o cambies de cuenta.
 
 ### B5. Enviar videos a borradores
 
 1. La liga debe tener **logo** (se estampa arriba a la izquierda).
 2. Menú **Administración → Publicaciones → Videos TikTok**.
-3. En “Ruta de videos” pega una carpeta absoluta, por ejemplo: `C:\Videos\Jornada5`
+3. En “Ruta de videos” pega una carpeta absoluta **visible para la API** (ver abajo).
 4. **Escanear** → revisa preview, descripción y checks (todos vienen marcados).
 5. **Enviar a borradores TikTok** (como máximo 5 pendientes en TikTok).
 6. En el **teléfono**, con la misma cuenta:
@@ -160,6 +169,17 @@ Eso queda **guardado por liga** (no lo pierdes al reiniciar), hasta que desconec
    - Publica (o descarta)
 7. Vuelve a A-WAY → selecciona esos videos → **Marcar publicado en TikTok**  
    Así liberas cupo y puedes enviar la siguiente oleada de hasta 5.
+
+#### Ruta de videos: Docker vs Maven
+
+La API lee la carpeta en **el proceso donde corre `a-way-core`**, no en el navegador.
+
+| Cómo levantaste A-WAY | Qué ruta pegar | Ejemplo |
+| --- | --- | --- |
+| `/do_docker_up_away` | Ruta **dentro del contenedor**, bajo el volumen `/away-data` (en el host: carpeta del volumen `a-way_away-volumns`, p. ej. `C:\Users\Usuario\a_way\VOLUMNS\…`) | Host: copia videos a `C:\Users\Usuario\a_way\VOLUMNS\videos\por_pasar` → en A-WAY: `/away-data/videos/por_pasar` |
+| `/do_vite_maven_up_away` | Ruta **de Windows** (Java corre en el PC) | `C:\Videos\por_pasar` |
+
+Con Docker, una ruta tipo `C:\Videos\…` **falla** con “La ruta no es una carpeta válida”: el contenedor Linux no ve el disco `C:` de Windows, solo lo montado en `/away-data`.
 
 #### Límite de TikTok (importante)
 
@@ -179,8 +199,9 @@ Eso queda **guardado por liga** (no lo pierdes al reiniciar), hasta que desconec
 | Conectar cuenta abre TikTok pero no vuelve a A-WAY | Túnel caído, o redirect mal pegado, o `TIKTOK_SUCCESS_REDIRECT` distinto de `https://away/` |
 | “La liga no tiene logo…” | Sube logo en la ficha de la liga |
 | “ffmpeg no pudo…” / docker exec | `docker ps` debe mostrar `away-ffmpeg`; `docker compose up -d ffmpeg`; ups `do_*_up_away` |
+| “La ruta no es una carpeta válida” | Docker: usa `/away-data/…` (copia videos al volumen en el host). Maven: usa `C:\…` real. Ver § B5 |
 | Error de cupos / spam pending | Hay 5 en borrador: publica/descarta en TikTok y **Marcar publicado** en A-WAY |
-| Preview no carga el video | La ruta del archivo ya no existe en disco |
+| Preview no carga el video | La ruta del archivo ya no existe en disco (misma regla Docker vs host) |
 
 ---
 
@@ -198,7 +219,9 @@ CADA ARRANQUE
   /do_vite_maven_up_away  (o docker)  → asegura ffmpeg + túnel
   Si el túnel es nuevo: copiar "tiktok-redirect" → TikTok Developers → Login Kit
   (si aún no) Ligas → Conectar cuenta TikTok
-  Publicaciones → Videos TikTok → escanear → enviar (máx 5)
+  Publicaciones → Videos TikTok → escanear
+    Docker: /away-data/...   |   Maven: C:\...
+  → enviar (máx 5)
   En el móvil: Favoritos → publicar
   En A-WAY: Marcar publicado → siguiente oleada
 ```

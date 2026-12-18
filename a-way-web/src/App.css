@@ -1615,6 +1615,18 @@ button.con-icono svg.icono-arbitro {
   object-fit: cover;
 }
 
+.tiktok-sesion-aviso {
+  align-items: flex-start;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--danger, #b00020) 35%, transparent);
+  background: color-mix(in srgb, var(--danger, #b00020) 8%, transparent);
+}
+
+.tiktok-sesion-aviso p {
+  margin: 0;
+  flex: 1 1 16rem;
+}
+
 .league-logo.preview {
   height: 96px;
   max-width: 160px;
