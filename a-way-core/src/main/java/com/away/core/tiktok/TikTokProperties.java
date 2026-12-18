@@ -24,6 +24,7 @@ public class TikTokProperties {
     private int watermarkMargin = 24;
     private double watermarkHeightPct = 0.24;
     private int maxPendingDrafts = 5;
+    private int envioAutoIntervalSeconds = 20;
 
     public String getClientKey() {
         return clientKey;
@@ -135,6 +136,14 @@ public class TikTokProperties {
 
     public void setMaxPendingDrafts(int maxPendingDrafts) {
         this.maxPendingDrafts = maxPendingDrafts;
+    }
+
+    public int getEnvioAutoIntervalSeconds() {
+        return envioAutoIntervalSeconds;
+    }
+
+    public void setEnvioAutoIntervalSeconds(int envioAutoIntervalSeconds) {
+        this.envioAutoIntervalSeconds = envioAutoIntervalSeconds;
     }
 
     public boolean isDockerExecMode() {

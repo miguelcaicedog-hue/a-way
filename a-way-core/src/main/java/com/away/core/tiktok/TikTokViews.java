@@ -92,6 +92,61 @@ final class TikTokViews {
         }
     }
 
+    static class EnvioAutoIniciarRequest {
+        private List<UUID> ids;
+
+        public List<UUID> getIds() {
+            return ids;
+        }
+
+        public void setIds(List<UUID> ids) {
+            this.ids = ids;
+        }
+    }
+
+    static class TrabajoEnvioView {
+        private final UUID id;
+        private final UUID idCarga;
+        private final String estadoTrabajo;
+        private final String mensaje;
+        private final String fechaInicio;
+        private final String fechaFin;
+
+        TrabajoEnvioView(UUID id, UUID idCarga, String estadoTrabajo, String mensaje,
+                         String fechaInicio, String fechaFin) {
+            this.id = id;
+            this.idCarga = idCarga;
+            this.estadoTrabajo = estadoTrabajo;
+            this.mensaje = mensaje;
+            this.fechaInicio = fechaInicio;
+            this.fechaFin = fechaFin;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public UUID getIdCarga() {
+            return idCarga;
+        }
+
+        public String getEstadoTrabajo() {
+            return estadoTrabajo;
+        }
+
+        public String getMensaje() {
+            return mensaje;
+        }
+
+        public String getFechaInicio() {
+            return fechaInicio;
+        }
+
+        public String getFechaFin() {
+            return fechaFin;
+        }
+    }
+
     static class OauthEstadoView {
         private final boolean conectada;
         private final String openId;

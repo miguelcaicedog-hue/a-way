@@ -59,12 +59,13 @@ type Carga = {
   videos: VideoCola[]
 }
 
-type EnvioResultado = {
+type TrabajoEnvio = {
   id: string
-  nombreArchivo: string
-  ok: boolean
-  estadoTiktok: string
-  mensaje: string
+  idCarga: string
+  estadoTrabajo: string
+  mensaje: string | null
+  fechaInicio: string | null
+  fechaFin: string | null
 }
 
 type ProgresoTotal = {
@@ -76,6 +77,47 @@ type ProgresoTotal = {
 type ProgresoVideo = {
   fase: 'pendiente' | 'enviando' | 'ok' | 'error'
   mensaje?: string
+}
+
+function etiquetaTrabajo(estado: string) {
+  if (estado === 'CORRIENDO') return 'Envío automático en curso'
+  if (estado === 'PAUSADO') return 'Envío automático pausado'
+  if (estado === 'CANCELADO') return 'Envío automático cancelado'
+  if (estado === 'TERMINADO') return 'Envío automático terminado'
+  return estado
+}
+
+function progresoDesdeVideos(videos: VideoCola[], ids: string[]): {
+  total: ProgresoTotal | null
+  porVideo: Record<string, ProgresoVideo>
+} {
+  const objetivo = ids.length > 0 ? videos.filter((v) => ids.includes(v.id)) : videos
+  const porVideo: Record<string, ProgresoVideo> = {}
+  let hecho = 0
+  let nombre = ''
+  for (const video of objetivo) {
+    if (video.estadoTiktok === 'EN_BORRADOR' || video.estadoTiktok === 'PUBLICADO_EN_APP') {
+      porVideo[video.id] = { fase: 'ok' }
+      hecho += 1
+    } else if (video.estadoTiktok === 'ERROR') {
+      porVideo[video.id] = { fase: 'error', mensaje: video.mensajeError ?? undefined }
+      hecho += 1
+    } else {
+      porVideo[video.id] = { fase: 'pendiente' }
+      if (!nombre) nombre = video.nombreArchivo
+    }
+  }
+  return {
+    total:
+      objetivo.length === 0
+        ? null
+        : {
+            hecho,
+            total: objetivo.length,
+            nombre: nombre || 'esperando cupo…',
+          },
+    porVideo,
+  }
 }
 
 function canWrite(profile: Profile) {
@@ -166,7 +208,11 @@ export function TikTokVideosScreen({
   const [busy, setBusy] = useState(false)
   const [progresoTotal, setProgresoTotal] = useState<ProgresoTotal | null>(null)
   const [progresoVideos, setProgresoVideos] = useState<Record<string, ProgresoVideo>>({})
+  const [trabajoEnvio, setTrabajoEnvio] = useState<TrabajoEnvio | null>(null)
+  const [idsTrabajo, setIdsTrabajo] = useState<string[]>([])
   const writable = canWrite(profile)
+  const trabajoActivo =
+    trabajoEnvio?.estadoTrabajo === 'CORRIENDO' || trabajoEnvio?.estadoTrabajo === 'PAUSADO'
 
   const cargaActiva = useMemo(
     () => cargas.find((item) => item.id === cargaIdActiva) ?? null,
@@ -210,10 +256,18 @@ export function TikTokVideosScreen({
         }
         return next
       })
+      try {
+        const trabajo = await api<TrabajoEnvio | undefined>(`/api/tiktok/cargas/${carga.id}/envio-auto`)
+        setTrabajoEnvio(trabajo ?? null)
+      } catch {
+        setTrabajoEnvio(null)
+      }
     } else {
       setDescripcionEdicion('')
       setRuta('')
       setSeleccion({})
+      setTrabajoEnvio(null)
+      setIdsTrabajo([])
     }
   }
 
@@ -225,6 +279,8 @@ export function TikTokVideosScreen({
     setCargaIdActiva(null)
     setProgresoTotal(null)
     setProgresoVideos({})
+    setTrabajoEnvio(null)
+    setIdsTrabajo([])
     const params = new URLSearchParams(window.location.search)
     const oauthOk = params.get('tiktok') === 'ok'
     if (oauthOk) {
@@ -240,6 +296,10 @@ export function TikTokVideosScreen({
       setDescripcionEdicion('')
       setRuta('')
       setSeleccion({})
+      setTrabajoEnvio(null)
+      setIdsTrabajo([])
+      setProgresoTotal(null)
+      setProgresoVideos({})
       return
     }
     setCargaIdActiva(carga.id)
@@ -249,7 +309,45 @@ export function TikTokVideosScreen({
     setCreando(false)
     setError(null)
     setInfo(null)
+    setProgresoTotal(null)
+    setProgresoVideos({})
+    setIdsTrabajo([])
+    api<TrabajoEnvio | undefined>(`/api/tiktok/cargas/${carga.id}/envio-auto`)
+      .then((trabajo) => setTrabajoEnvio(trabajo ?? null))
+      .catch(() => setTrabajoEnvio(null))
   }
+
+  useEffect(() => {
+    if (!cargaIdActiva || !trabajoActivo) return
+    let cancelled = false
+    const tick = async () => {
+      try {
+        const [trabajo, cupo] = await Promise.all([
+          api<TrabajoEnvio | undefined>(`/api/tiktok/cargas/${cargaIdActiva}/envio-auto`),
+          api<Cupos>(`/api/tiktok/videos/cupos?leagueId=${leagueId}`),
+        ])
+        if (cancelled) return
+        setTrabajoEnvio(trabajo ?? null)
+        setCupos(cupo)
+        await cargar(cargaIdActiva)
+        if (cancelled) return
+      } catch {
+        /* poll silencioso */
+      }
+    }
+    const id = window.setInterval(() => void tick(), 8000)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
+  }, [cargaIdActiva, trabajoActivo, leagueId])
+
+  useEffect(() => {
+    if (!cargaActiva || !trabajoActivo) return
+    const { total, porVideo } = progresoDesdeVideos(cargaActiva.videos, idsTrabajo)
+    setProgresoTotal(total)
+    setProgresoVideos(porVideo)
+  }, [cargaActiva, trabajoActivo, idsTrabajo])
 
   async function iniciarSesionTiktok() {
     if (!leagueId || !writable) return
@@ -349,6 +447,10 @@ export function TikTokVideosScreen({
 
   async function enviar() {
     if (!cargaActiva) return
+    if (trabajoEnvio?.estadoTrabajo === 'CORRIENDO') {
+      setError('Ya hay un envío automático en curso para esta carga.')
+      return
+    }
     const colaIds = cargaActiva.videos
       .filter((row) => seleccion[row.id] && (row.estadoTiktok === 'PENDIENTE' || row.estadoTiktok === 'ERROR'))
       .map((row) => row.id)
@@ -357,98 +459,89 @@ export function TikTokVideosScreen({
       return
     }
 
-    let disponibles = cupos?.disponibles ?? 0
-    if (disponibles <= 0) {
-      setError('No hay cupos disponibles. Marca borradores como publicados para liberar cupo.')
-      return
-    }
-    const pendientes = colaIds.slice(0, disponibles)
-
     setBusy(true)
     setError(null)
     setInfo(null)
-    setProgresoVideos(
-      Object.fromEntries(pendientes.map((id) => [id, { fase: 'pendiente' as const }])),
-    )
+    setIdsTrabajo(colaIds)
+    setProgresoVideos(Object.fromEntries(colaIds.map((id) => [id, { fase: 'pendiente' as const }])))
     setProgresoTotal({
       hecho: 0,
-      total: pendientes.length,
-      nombre: cargaActiva.videos.find((item) => item.id === pendientes[0])?.nombreArchivo ?? '',
+      total: colaIds.length,
+      nombre: cargaActiva.videos.find((item) => item.id === colaIds[0])?.nombreArchivo ?? '',
     })
 
-    let ok = 0
-    let fail = 0
     try {
-      for (let index = 0; index < pendientes.length; index += 1) {
-        const id = pendientes[index]
-        const nombre =
-          cargaActiva.videos.find((item) => item.id === id)?.nombreArchivo ?? `Video ${index + 1}`
-        setProgresoTotal({ hecho: index, total: pendientes.length, nombre })
-        setProgresoVideos((prev) => ({ ...prev, [id]: { fase: 'enviando' } }))
-
-        try {
-          const resultado = await api<EnvioResultado>(`/api/tiktok/videos/${id}/enviar`, {
-            method: 'POST',
-          })
-          if (resultado.ok) {
-            ok += 1
-            disponibles = Math.max(0, disponibles - 1)
-            setProgresoVideos((prev) => ({
-              ...prev,
-              [id]: { fase: 'ok', mensaje: resultado.mensaje },
-            }))
-          } else {
-            fail += 1
-            setProgresoVideos((prev) => ({
-              ...prev,
-              [id]: { fase: 'error', mensaje: resultado.mensaje },
-            }))
-          }
-          setCargas((prev) =>
-            prev.map((carga) =>
-              carga.id !== cargaActiva.id
-                ? carga
-                : {
-                    ...carga,
-                    videos: carga.videos.map((video) =>
-                      video.id !== id
-                        ? video
-                        : {
-                            ...video,
-                            estadoTiktok: resultado.estadoTiktok,
-                            mensajeError: resultado.ok ? null : resultado.mensaje,
-                            yaProcesadoAntes: resultado.ok ? true : video.yaProcesadoAntes,
-                          },
-                    ),
-                  },
-            ),
-          )
-        } catch (reason) {
-          fail += 1
-          const mensaje = reason instanceof Error ? reason.message : 'No se pudo enviar'
-          setProgresoVideos((prev) => ({ ...prev, [id]: { fase: 'error', mensaje } }))
-          if (mensaje.includes('borradores pendientes') || mensaje.includes('cupo')) {
-            setError(mensaje)
-            break
-          }
-        }
-
-        setProgresoTotal({ hecho: index + 1, total: pendientes.length, nombre })
-        if (index < pendientes.length - 1 && disponibles > 0) {
-          await new Promise((resolve) => setTimeout(resolve, 1200))
-        }
-      }
-
+      const trabajo = await api<TrabajoEnvio>(`/api/tiktok/cargas/${cargaActiva.id}/envio-auto/iniciar`, {
+        method: 'POST',
+        body: JSON.stringify({ ids: colaIds }),
+      })
+      setTrabajoEnvio(trabajo)
       setCupos(await api<Cupos>(`/api/tiktok/videos/cupos?leagueId=${leagueId}`))
       await cargar(cargaActiva.id)
       setInfo(
-        `Enviados a borradores: ${ok}. Fallidos: ${fail}. Abre TikTok, agrega música de Favoritos y publica.`,
+        trabajo.estadoTrabajo === 'TERMINADO'
+          ? 'Envío automático terminado.'
+          : 'Demonio de envío iniciado. Puedes cerrar el navegador; el servidor sigue enviando al liberar cupo (PUBLISH_COMPLETE).',
       )
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo enviar a TikTok')
+      setError(reason instanceof Error ? reason.message : 'No se pudo iniciar el envío automático')
+      setProgresoTotal(null)
+      setProgresoVideos({})
+      setIdsTrabajo([])
     } finally {
       setBusy(false)
-      setProgresoTotal(null)
+    }
+  }
+
+  async function pausarEnvio() {
+    if (!cargaActiva) return
+    setBusy(true)
+    setError(null)
+    try {
+      const trabajo = await api<TrabajoEnvio>(`/api/tiktok/cargas/${cargaActiva.id}/envio-auto/pausar`, {
+        method: 'POST',
+      })
+      setTrabajoEnvio(trabajo)
+      setInfo('Envío automático pausado.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo pausar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function reanudarEnvio() {
+    if (!cargaActiva) return
+    setBusy(true)
+    setError(null)
+    try {
+      const trabajo = await api<TrabajoEnvio>(`/api/tiktok/cargas/${cargaActiva.id}/envio-auto/reanudar`, {
+        method: 'POST',
+      })
+      setTrabajoEnvio(trabajo)
+      await cargar(cargaActiva.id)
+      setInfo('Envío automático reanudado.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo reanudar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function cancelarEnvio() {
+    if (!cargaActiva) return
+    setBusy(true)
+    setError(null)
+    try {
+      const trabajo = await api<TrabajoEnvio>(`/api/tiktok/cargas/${cargaActiva.id}/envio-auto/cancelar`, {
+        method: 'POST',
+      })
+      setTrabajoEnvio(trabajo)
+      setInfo('Envío automático cancelado. Los borradores ya enviados se mantienen.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo cancelar')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -725,7 +818,12 @@ export function TikTokVideosScreen({
             <div className="actions">
               <button
                 type="button"
-                disabled={busy || !oauth?.conectada || idsMarcados.length === 0}
+                disabled={
+                  busy ||
+                  !oauth?.conectada ||
+                  idsMarcados.length === 0 ||
+                  trabajoEnvio?.estadoTrabajo === 'CORRIENDO'
+                }
                 onClick={() => void enviar()}
               >
                 Enviar a borradores TikTok
@@ -736,11 +834,37 @@ export function TikTokVideosScreen({
             </div>
           )}
 
+          {trabajoEnvio && (
+            <div className="tiktok-envio-auto" role="status">
+              <p>
+                <strong>{etiquetaTrabajo(trabajoEnvio.estadoTrabajo)}</strong>
+                {trabajoEnvio.mensaje ? <span className="down"> · {trabajoEnvio.mensaje}</span> : null}
+              </p>
+              {writable && (trabajoEnvio.estadoTrabajo === 'CORRIENDO' || trabajoEnvio.estadoTrabajo === 'PAUSADO') && (
+                <div className="actions">
+                  {trabajoEnvio.estadoTrabajo === 'CORRIENDO' ? (
+                    <button type="button" className="ghost" disabled={busy} onClick={() => void pausarEnvio()}>
+                      Pausar
+                    </button>
+                  ) : (
+                    <button type="button" disabled={busy || !oauth?.conectada} onClick={() => void reanudarEnvio()}>
+                      Reanudar
+                    </button>
+                  )}
+                  <button type="button" className="ghost" disabled={busy} onClick={() => void cancelarEnvio()}>
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {progresoTotal && (
             <div className="progreso tiktok-progreso-total">
               <p>
-                Enviando {Math.min(progresoTotal.hecho + 1, progresoTotal.total)} de {progresoTotal.total}:{' '}
-                {progresoTotal.nombre}
+                {trabajoActivo ? 'Progreso' : 'Enviando'} {Math.min(progresoTotal.hecho, progresoTotal.total)} de{' '}
+                {progresoTotal.total}
+                {progresoTotal.nombre ? `: ${progresoTotal.nombre}` : ''}
               </p>
               <div
                 className="progreso-pista"

@@ -25,10 +25,12 @@ public class TikTokController {
 
     private final TikTokOAuthService oauth;
     private final TikTokVideoService videos;
+    private final TikTokEnvioAutoService envioAuto;
 
-    public TikTokController(TikTokOAuthService oauth, TikTokVideoService videos) {
+    public TikTokController(TikTokOAuthService oauth, TikTokVideoService videos, TikTokEnvioAutoService envioAuto) {
         this.oauth = oauth;
         this.videos = videos;
+        this.envioAuto = envioAuto;
     }
 
     @GetMapping("/oauth/url")
@@ -74,6 +76,45 @@ public class TikTokController {
     @PostMapping("/cargas/{id}/sincronizar-estados")
     public TikTokViews.CargaView sincronizarEstados(@PathVariable UUID id) {
         return videos.sincronizarEstadosCarga(id);
+    }
+
+    @GetMapping("/cargas/{id}/envio-auto")
+    public ResponseEntity<TikTokViews.TrabajoEnvioView> envioAutoEstado(@PathVariable UUID id) {
+        TikTokViews.TrabajoEnvioView vista = envioAuto.obtener(id);
+        if (vista == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(vista);
+    }
+
+    @PostMapping("/cargas/{id}/envio-auto/iniciar")
+    public TikTokViews.TrabajoEnvioView envioAutoIniciar(@PathVariable UUID id,
+                                                         @RequestBody(required = false)
+                                                         TikTokViews.EnvioAutoIniciarRequest request) {
+        TikTokViews.TrabajoEnvioView iniciado = envioAuto.iniciar(id, request == null
+                ? new TikTokViews.EnvioAutoIniciarRequest()
+                : request);
+        envioAuto.procesarUno(iniciado.getId());
+        TikTokViews.TrabajoEnvioView actual = envioAuto.obtener(id);
+        return actual == null ? iniciado : actual;
+    }
+
+    @PostMapping("/cargas/{id}/envio-auto/pausar")
+    public TikTokViews.TrabajoEnvioView envioAutoPausar(@PathVariable UUID id) {
+        return envioAuto.pausar(id);
+    }
+
+    @PostMapping("/cargas/{id}/envio-auto/reanudar")
+    public TikTokViews.TrabajoEnvioView envioAutoReanudar(@PathVariable UUID id) {
+        TikTokViews.TrabajoEnvioView reanudado = envioAuto.reanudar(id);
+        envioAuto.procesarUno(reanudado.getId());
+        TikTokViews.TrabajoEnvioView actual = envioAuto.obtener(id);
+        return actual == null ? reanudado : actual;
+    }
+
+    @PostMapping("/cargas/{id}/envio-auto/cancelar")
+    public TikTokViews.TrabajoEnvioView envioAutoCancelar(@PathVariable UUID id) {
+        return envioAuto.cancelar(id);
     }
 
     @GetMapping("/videos")

@@ -37,6 +37,20 @@ interface TikTokCargaRepository extends JpaRepository<TikTokCarga, UUID> {
     List<TikTokCarga> listarPorLigaYEdicion(@Param("ligaId") UUID ligaId, @Param("edicionId") UUID edicionId);
 }
 
+interface TikTokTrabajoEnvioRepository extends JpaRepository<TikTokTrabajoEnvio, UUID> {
+
+    @Query("select t from TikTokTrabajoEnvio t where t.idTiktokCarga = :cargaId and t.estado <> 'ELIMINADO' "
+            + "and t.estadoTrabajo in ('CORRIENDO', 'PAUSADO')")
+    Optional<TikTokTrabajoEnvio> findActivoPorCarga(@Param("cargaId") UUID cargaId);
+
+    @Query("select t from TikTokTrabajoEnvio t where t.idTiktokCarga = :cargaId and t.estado <> 'ELIMINADO' "
+            + "order by t.fechaCreacion desc")
+    List<TikTokTrabajoEnvio> listarPorCarga(@Param("cargaId") UUID cargaId);
+
+    @Query("select t from TikTokTrabajoEnvio t where t.estado <> 'ELIMINADO' and t.estadoTrabajo = 'CORRIENDO'")
+    List<TikTokTrabajoEnvio> listarCorriendo();
+}
+
 interface TikTokOauthTokenRepository extends JpaRepository<TikTokOauthToken, UUID> {
 
     Optional<TikTokOauthToken> findByIdLigaAndEstado(UUID idLiga, String estado);

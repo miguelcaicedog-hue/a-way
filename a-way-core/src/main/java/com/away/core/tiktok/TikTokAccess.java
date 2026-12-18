@@ -111,4 +111,17 @@ class TikTokAccess {
         carga.setFechaModificacion(OffsetDateTime.now());
         carga.setUsuarioModificacion(usuario);
     }
+
+    void auditarNuevo(TikTokTrabajoEnvio trabajo, String usuario) {
+        OffsetDateTime ahora = OffsetDateTime.now();
+        trabajo.setFechaCreacion(ahora);
+        trabajo.setUsuarioCreacion(usuario);
+        trabajo.setFechaModificacion(ahora);
+        trabajo.setUsuarioModificacion(usuario);
+    }
+
+    void auditar(TikTokTrabajoEnvio trabajo, String usuario) {
+        trabajo.setFechaModificacion(OffsetDateTime.now());
+        trabajo.setUsuarioModificacion(usuario);
+    }
 }

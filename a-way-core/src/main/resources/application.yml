@@ -48,3 +48,4 @@ app:
     watermark-margin: ${TIKTOK_WATERMARK_MARGIN:24}
     watermark-height-pct: ${TIKTOK_WATERMARK_HEIGHT_PCT:0.24}
     max-pending-drafts: ${TIKTOK_MAX_PENDING_DRAFTS:5}
+    envio-auto-interval-seconds: ${TIKTOK_ENVIO_AUTO_INTERVAL_SECONDS:20}
