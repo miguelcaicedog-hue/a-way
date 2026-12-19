@@ -163,6 +163,8 @@ El contador vive en el archivo `BUILD_NUMBER` de la raíz del repo (ignorado por
 
 Configuración de la app TikTok, OAuth y flujo de videos: [docs/tiktok-developers-setup.md](docs/tiktok-developers-setup.md).
 
+Inventario de volúmenes de todos los contenedores: [docs/volumenes-contenedores.md](docs/volumenes-contenedores.md).
+
 ## Rutas del proyecto, el volumen y el tablespace
 
 El contenedor `postgres` tiene que estar en marcha para entrar a las carpetas de dentro.

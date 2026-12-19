@@ -1600,6 +1600,15 @@ button.con-icono svg.icono-arbitro {
   vertical-align: middle;
 }
 
+.tiktok-liga-bloque {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.tiktok-liga-resumen {
+  font-weight: 500;
+  color: #5c6b7a;
+}
+
 .tiktok-cuenta {
   display: flex;
   align-items: center;

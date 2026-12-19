@@ -26,6 +26,8 @@ docker compose up --build
 
 Los ups de Cursor levantan `ffmpeg`, `cloudflared` y `cloudflared-guard`. El guard también corre con un `docker compose up` / Docker Desktop y recupera túneles quick caducados.
 
+Volúmenes Docker, rutas en contenedor/host y uso de cada directorio: [docs/volumenes-contenedores.md](docs/volumenes-contenedores.md).
+
 ## TikTok (borradores)
 
 Módulo para escanear videos locales, estampar el logo de la liga y subirlos a borradores de TikTok. Guía completa:

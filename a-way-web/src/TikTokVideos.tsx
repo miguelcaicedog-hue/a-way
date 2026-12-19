@@ -920,7 +920,7 @@ export function TikTokVideosScreen({
               <input
                 value={ruta}
                 onChange={(event) => setRuta(event.target.value)}
-                placeholder="C:\Videos\Jornada5"
+                placeholder="/away-data/videos/por_pasar"
                 disabled={!writable || busy}
               />
             </label>
