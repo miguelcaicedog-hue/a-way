@@ -425,6 +425,7 @@ public class TikTokVideoService {
             }
             fila.setEstadoTiktok("PUBLICADO_EN_APP");
             fila.setFechaPublicadoApp(OffsetDateTime.now());
+            moverAPublicado(fila);
             access.auditar(fila, usuario);
             out.add(vista(cola.save(fila)));
         }
@@ -495,6 +496,7 @@ public class TikTokVideoService {
                 fila.setFechaPublicadoApp(OffsetDateTime.now());
             }
             fila.setMensajeError(null);
+            moverAPublicado(fila);
         } else if ("SEND_TO_USER_INBOX".equals(status)) {
             fila.setEstadoTiktok("EN_BORRADOR");
             fila.setMensajeError(null);
@@ -503,6 +505,64 @@ public class TikTokVideoService {
             if (failReason != null && !failReason.trim().isEmpty()) {
                 fila.setMensajeError(failReason.trim());
             }
+        }
+    }
+
+    /**
+     * Saca el archivo de la carpeta escaneada y lo deja en {@code <carpeta>/PUBLICADO}.
+     * No revierte el estado publicado si el movimiento falla.
+     */
+    private void moverAPublicado(TikTokVideoCola fila) {
+        String ruta = fila.getRutaArchivo();
+        if (ruta == null || ruta.trim().isEmpty()) {
+            fila.setMensajeError("No hay ruta de archivo para mover a PUBLICADO");
+            return;
+        }
+        Path origen = Paths.get(ruta.trim()).toAbsolutePath().normalize();
+        Path carpetaOrigen = origen.getParent();
+        if (carpetaOrigen == null) {
+            fila.setMensajeError("No se pudo determinar la carpeta del video para moverlo a PUBLICADO");
+            return;
+        }
+        Path nombreCarpeta = carpetaOrigen.getFileName();
+        if (nombreCarpeta != null && "PUBLICADO".equalsIgnoreCase(nombreCarpeta.toString())) {
+            return;
+        }
+        if (!Files.isRegularFile(origen)) {
+            fila.setMensajeError("El archivo de video ya no está en la ruta original; no se pudo mover a PUBLICADO");
+            return;
+        }
+        try {
+            Path carpetaPublicado = carpetaOrigen.resolve("PUBLICADO");
+            Files.createDirectories(carpetaPublicado);
+            Path destino = destinoUnico(carpetaPublicado, origen.getFileName().toString());
+            Files.move(origen, destino);
+            fila.setRutaArchivo(destino.toAbsolutePath().normalize().toString());
+            fila.setNombreArchivo(destino.getFileName().toString());
+        } catch (IOException ex) {
+            fila.setMensajeError("No se pudo mover el video a PUBLICADO: " + ex.getMessage());
+        }
+    }
+
+    private static Path destinoUnico(Path carpeta, String nombre) {
+        Path candidato = carpeta.resolve(nombre);
+        if (!Files.exists(candidato)) {
+            return candidato;
+        }
+        String base = nombre;
+        String ext = "";
+        int punto = nombre.lastIndexOf('.');
+        if (punto > 0) {
+            base = nombre.substring(0, punto);
+            ext = nombre.substring(punto);
+        }
+        int n = 2;
+        while (true) {
+            candidato = carpeta.resolve(base + "-" + n + ext);
+            if (!Files.exists(candidato)) {
+                return candidato;
+            }
+            n++;
         }
     }
 
