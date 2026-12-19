@@ -252,6 +252,17 @@ public class CobroPartidoService {
         }
         porPartido.put(partido.getId(), partido);
         contexto.fechaActual = fechaDe(partido, porJornada);
+        if (omitirPorEliminacion(equipoId, partido, porJornada)) {
+            contexto.cobroEquipo = BigDecimal.ZERO.setScale(2);
+            PartidoCobro cobroOmitido = null;
+            for (PartidoCobro existente : cobros.findByIdPartido(partido.getId())) {
+                if (equipoId.equals(existente.getIdEquipo()) && "ACTIVO".equals(existente.getEstado())) {
+                    cobroOmitido = existente;
+                }
+            }
+            contexto.cobro = cobroOmitido;
+            return contexto;
+        }
         TeamEntry entrada = entradas.findByTeam_IdAndCategory_Id(equipoId, categoria.getId()).orElse(null);
         Map<UUID, Player> porJugador = new HashMap<>();
         if (entrada != null) {
@@ -462,6 +473,34 @@ public class CobroPartidoService {
             total = total.add(arbitro.costo);
         }
         return total.setScale(2);
+    }
+
+    private boolean omitirPorEliminacion(UUID equipoId, Partido partido, Map<UUID, Jornada> porJornada) {
+        if (equipoId == null || partido == null) {
+            return false;
+        }
+        Team equipo = teams.findById(equipoId).orElse(null);
+        if (equipo == null) {
+            return false;
+        }
+        if (equipo.isEliminado() && equipo.getIdJornadaEliminacion() == null) {
+            return true;
+        }
+        if (equipo.getIdJornadaEliminacion() == null) {
+            return false;
+        }
+        Jornada desde = porJornada.get(equipo.getIdJornadaEliminacion());
+        if (desde == null) {
+            desde = jornadas.findById(equipo.getIdJornadaEliminacion()).orElse(null);
+        }
+        Jornada actual = porJornada.get(partido.getIdJornada());
+        if (desde == null || actual == null) {
+            return false;
+        }
+        if (!desde.getIdCategoria().equals(actual.getIdCategoria())) {
+            return false;
+        }
+        return actual.getNumero() >= desde.getNumero();
     }
 
     private PartidoCobroDetalle buscar(List<PartidoCobroDetalle> existentes, String tipo, UUID origen) {

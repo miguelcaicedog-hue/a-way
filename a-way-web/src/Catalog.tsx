@@ -54,9 +54,19 @@ type Team = {
   numeroTelefono: string | null
   estado: string
   eliminado: boolean
+  idJornadaEliminacion: string | null
+  jornadaEliminacion: string | null
   hasLogo: boolean
   totalJugadores: number
   categorias?: { id: string; nombre: string }[]
+}
+
+type JornadaEliminacionOpcion = {
+  id: string
+  numero: number
+  nombre: string
+  categoryId: string
+  categoryName: string
 }
 
 function etiquetaEstado(estado: string) {
@@ -374,8 +384,15 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
             <input value={imagenPlantilla} required onChange={(event) => setImagenPlantilla(event.target.value)} />
           </label>
           {editing && (
-            <div>
-              <h3>TikTok</h3>
+            <details className="formato-grupo tiktok-liga-bloque">
+              <summary>
+                TikTok
+                <span className="tiktok-liga-resumen">
+                  {tiktok?.conectada
+                    ? ` · @${tiktok.username || tiktok.displayName || 'cuenta'}`
+                    : ' · No conectada'}
+                </span>
+              </summary>
               <div className="tiktok-cuenta">
                 {tiktok?.conectada ? (
                   <>
@@ -400,7 +417,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
                 )}
               </div>
               <p>La cuenta queda guardada para esta liga y se usa al enviar videos a borradores.</p>
-            </div>
+            </details>
           )}
           <div className="actions">
             <button type="submit">Guardar</button>
@@ -706,6 +723,8 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
   const [categorias, setCategorias] = useState<Category[]>([])
   const [categoriaId, setCategoriaId] = useState('')
   const [categoriaActual, setCategoriaActual] = useState('')
+  const [idJornadaEliminacion, setIdJornadaEliminacion] = useState('')
+  const [jornadasEliminacion, setJornadasEliminacion] = useState<JornadaEliminacionOpcion[]>([])
   const [error, setError] = useState<string | null>(null)
   const writable = canWrite(profile)
 
@@ -758,6 +777,8 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
     setClearLogo(false)
     setCategoriaId('')
     setCategoriaActual('')
+    setIdJornadaEliminacion('')
+    setJornadasEliminacion([])
   }
 
   function edit(row: Team) {
@@ -772,6 +793,13 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
     const inscritas = row.categorias ?? []
     setCategoriaActual(inscritas.length > 1 ? inscritas[0].id : '')
     setCategoriaId(inscritas.length === 1 ? inscritas[0].id : '')
+    setIdJornadaEliminacion(row.idJornadaEliminacion ?? '')
+    setJornadasEliminacion([])
+    if (editionId) {
+      api<JornadaEliminacionOpcion[]>(`/api/teams/${row.id}/jornadas-eliminacion?editionId=${editionId}`)
+        .then(setJornadasEliminacion)
+        .catch((reason: Error) => setError(reason.message))
+    }
   }
 
   function onLogo(event: ChangeEvent<HTMLInputElement>) {
@@ -827,6 +855,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
       clearLogo,
       categoryId: varias ? (categoriaId || null) : (categoriaId || null),
       categoryIdActual: varias ? categoriaActual : null,
+      ...(editing ? { idJornadaEliminacion: idJornadaEliminacion || null } : {}),
     }
     try {
       if (editing) {
@@ -838,21 +867,6 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
       await reload()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo guardar')
-    }
-  }
-
-  async function marcarEliminado(row: Team, marcado: boolean) {
-    setError(null)
-    setRows((previo) => previo.map((item) => item.id === row.id ? { ...item, eliminado: marcado } : item))
-    try {
-      const actualizado = await api<Team>(`/api/teams/${row.id}/eliminado`, {
-        method: 'PATCH',
-        body: JSON.stringify({ eliminado: marcado }),
-      })
-      setRows((previo) => previo.map((item) => item.id === actualizado.id ? { ...item, eliminado: actualizado.eliminado } : item))
-    } catch (reason) {
-      setRows((previo) => previo.map((item) => item.id === row.id ? { ...item, eliminado: row.eliminado } : item))
-      setError(reason instanceof Error ? reason.message : 'No se pudo marcar el equipo')
     }
   }
 
@@ -927,17 +941,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
               </td>
               <td className="numero">{row.totalJugadores ?? 0}</td>
               <td>{etiquetaEstado(row.estado)}</td>
-              <td>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(row.eliminado)}
-                    disabled={!writable}
-                    aria-label={`Eliminado del campeonato: ${row.name}`}
-                    onChange={(event) => { void marcarEliminado(row, event.target.checked) }}
-                  />
-                </label>
-              </td>
+              <td>{row.jornadaEliminacion || (row.eliminado ? 'Sin jornada' : '—')}</td>
               {writable && (
                 <td className="actions">
                   <button type="button" onClick={() => edit(row)}>Editar</button>
@@ -989,6 +993,22 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
               <option value="INACTIVO">Inactivo</option>
             </select>
           </label>
+          {editing && (
+            <label>
+              Eliminado del campeonato (jornada)
+              <select value={idJornadaEliminacion} onChange={(event) => setIdJornadaEliminacion(event.target.value)}>
+                <option value="">No eliminado</option>
+                {jornadasEliminacion.map((jornada) => {
+                  const variasCategorias = jornadasEliminacion.some((otra) => otra.categoryId !== jornada.categoryId)
+                  return (
+                    <option key={jornada.id} value={jornada.id}>
+                      {variasCategorias ? `${jornada.categoryName} · ${jornada.nombre}` : jornada.nombre}
+                    </option>
+                  )
+                })}
+              </select>
+            </label>
+          )}
           <label>
             Logo
             <input key={editing?.id ?? 'nuevo'} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onLogo} />

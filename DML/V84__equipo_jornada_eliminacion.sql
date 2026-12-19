@@ -1,0 +1,2 @@
+-- Sin DML: solo se agrega la columna id_jornada_eliminacion en team.
+-- Los equipos ya marcados como eliminado=true quedan hasta que se elija jornada al editar.

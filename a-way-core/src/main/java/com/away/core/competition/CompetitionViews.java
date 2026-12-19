@@ -245,6 +245,7 @@ class TeamRequest {
     private boolean clearLogo;
     private UUID categoryId;
     private UUID categoryIdActual;
+    private UUID idJornadaEliminacion;
 
     public UUID getLeagueId() {
         return leagueId;
@@ -324,6 +325,14 @@ class TeamRequest {
 
     public void setCategoryIdActual(UUID categoryIdActual) {
         this.categoryIdActual = categoryIdActual;
+    }
+
+    public UUID getIdJornadaEliminacion() {
+        return idJornadaEliminacion;
+    }
+
+    public void setIdJornadaEliminacion(UUID idJornadaEliminacion) {
+        this.idJornadaEliminacion = idJornadaEliminacion;
     }
 }
 
@@ -537,11 +546,15 @@ class TeamView {
     private final String numeroTelefono;
     private final String estado;
     private final boolean eliminado;
+    private final UUID idJornadaEliminacion;
+    private final String jornadaEliminacion;
     private final boolean hasLogo;
     private final long totalJugadores;
     private final List<CategoriaResumen> categorias;
 
-    TeamView(UUID id, UUID leagueId, String leagueName, String name, String nombreRepresentante, String numeroTelefono, String estado, boolean eliminado, boolean hasLogo, long totalJugadores, List<CategoriaResumen> categorias) {
+    TeamView(UUID id, UUID leagueId, String leagueName, String name, String nombreRepresentante, String numeroTelefono,
+             String estado, boolean eliminado, UUID idJornadaEliminacion, String jornadaEliminacion, boolean hasLogo,
+             long totalJugadores, List<CategoriaResumen> categorias) {
         this.id = id;
         this.leagueId = leagueId;
         this.leagueName = leagueName;
@@ -550,6 +563,8 @@ class TeamView {
         this.numeroTelefono = numeroTelefono;
         this.estado = estado;
         this.eliminado = eliminado;
+        this.idJornadaEliminacion = idJornadaEliminacion;
+        this.jornadaEliminacion = jornadaEliminacion;
         this.hasLogo = hasLogo;
         this.totalJugadores = totalJugadores;
         this.categorias = categorias;
@@ -587,6 +602,14 @@ class TeamView {
         return eliminado;
     }
 
+    public UUID getIdJornadaEliminacion() {
+        return idJornadaEliminacion;
+    }
+
+    public String getJornadaEliminacion() {
+        return jornadaEliminacion;
+    }
+
     public boolean isHasLogo() {
         return hasLogo;
     }
@@ -597,6 +620,42 @@ class TeamView {
 
     public List<CategoriaResumen> getCategorias() {
         return categorias;
+    }
+}
+
+class JornadaEliminacionOpcion {
+    private final UUID id;
+    private final int numero;
+    private final String nombre;
+    private final UUID categoryId;
+    private final String categoryName;
+
+    JornadaEliminacionOpcion(UUID id, int numero, String nombre, UUID categoryId, String categoryName) {
+        this.id = id;
+        this.numero = numero;
+        this.nombre = nombre;
+        this.categoryId = categoryId;
+        this.categoryName = categoryName;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public int getNumero() {
+        return numero;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public UUID getCategoryId() {
+        return categoryId;
+    }
+
+    public String getCategoryName() {
+        return categoryName;
     }
 }
 
@@ -768,15 +827,14 @@ class PlayerRequest {
 }
 
 class EliminadoRequest {
-    @NotNull
-    private Boolean eliminado;
+    private UUID idJornadaEliminacion;
 
-    public Boolean getEliminado() {
-        return eliminado;
+    public UUID getIdJornadaEliminacion() {
+        return idJornadaEliminacion;
     }
 
-    public void setEliminado(Boolean eliminado) {
-        this.eliminado = eliminado;
+    public void setIdJornadaEliminacion(UUID idJornadaEliminacion) {
+        this.idJornadaEliminacion = idJornadaEliminacion;
     }
 }
 

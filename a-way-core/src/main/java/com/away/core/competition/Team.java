@@ -56,6 +56,9 @@ public class Team {
     @Column(nullable = false)
     private boolean eliminado = false;
 
+    @Column(name = "id_jornada_eliminacion")
+    private UUID idJornadaEliminacion;
+
     public UUID getId() {
         return id;
     }
@@ -158,5 +161,13 @@ public class Team {
 
     public void setEliminado(boolean eliminado) {
         this.eliminado = eliminado;
+    }
+
+    public UUID getIdJornadaEliminacion() {
+        return idJornadaEliminacion;
+    }
+
+    public void setIdJornadaEliminacion(UUID idJornadaEliminacion) {
+        this.idJornadaEliminacion = idJornadaEliminacion;
     }
 }

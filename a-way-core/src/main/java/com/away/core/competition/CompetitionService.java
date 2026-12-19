@@ -36,6 +36,7 @@ public class CompetitionService {
     private final TeamRepository teams;
     private final TeamEntryRepository entries;
     private final PlayerRepository players;
+    private final JornadaRepository jornadas;
     private final SuspensionesService suspensiones;
     private final CriterioDesempateGoleadorService criteriosGoleador;
     private final CriterioDesempateEquipoService criteriosEquipo;
@@ -50,6 +51,7 @@ public class CompetitionService {
                               TeamRepository teams,
                               TeamEntryRepository entries,
                               PlayerRepository players,
+                              JornadaRepository jornadas,
                               SuspensionesService suspensiones,
                               CriterioDesempateGoleadorService criteriosGoleador,
                               CriterioDesempateEquipoService criteriosEquipo,
@@ -63,6 +65,7 @@ public class CompetitionService {
         this.teams = teams;
         this.entries = entries;
         this.players = players;
+        this.jornadas = jornadas;
         this.suspensiones = suspensiones;
         this.criteriosGoleador = criteriosGoleador;
         this.criteriosEquipo = criteriosEquipo;
@@ -264,8 +267,11 @@ public class CompetitionService {
         }
         Map<UUID, Long> jugadores = totalesJugadores(leagueId, editionId, encontrados);
         Map<UUID, List<CategoriaResumen>> categorias = categoriasPorEquipo(editionId, encontrados);
+        Map<UUID, String> nombresJornada = nombresJornadaEliminacion(encontrados);
         return encontrados.stream()
-                .map(team -> teamView(team, jugadores.getOrDefault(team.getId(), 0L), categorias.getOrDefault(team.getId(), List.of())))
+                .map(team -> teamView(team, jugadores.getOrDefault(team.getId(), 0L),
+                        categorias.getOrDefault(team.getId(), List.of()),
+                        nombresJornada.get(team.getIdJornadaEliminacion())))
                 .collect(Collectors.toList());
     }
 
@@ -289,17 +295,43 @@ public class CompetitionService {
         assertWrite(league.getId());
         team.setLeague(league);
         applyTeam(team, request);
+        aplicarJornadaEliminacion(team, request.getIdJornadaEliminacion());
         auditarEquipo(team, false);
         asignarCategoria(team, request.getCategoryId(), request.getCategoryIdActual());
         return teamView(team);
     }
 
-    public TeamView updateEliminado(UUID id, boolean eliminado) {
+    public TeamView updateEliminado(UUID id, UUID idJornadaEliminacion) {
         Team team = team(id);
         assertWrite(team.getLeague().getId());
-        team.setEliminado(eliminado);
+        aplicarJornadaEliminacion(team, idJornadaEliminacion);
         auditarEquipo(team, false);
         return teamView(team);
+    }
+
+    @Transactional(readOnly = true)
+    public List<JornadaEliminacionOpcion> jornadasEliminacion(UUID teamId, UUID editionId) {
+        Team team = team(teamId);
+        assertRead(team.getLeague().getId());
+        Edition edition = editions.findById(editionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "La edición no existe"));
+        if (!team.getLeague().getId().equals(edition.getLeague().getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La edición no pertenece a la liga del equipo");
+        }
+        List<TeamEntry> enEdicion = entries.findByEquipoEnEdicion(team.getId(), editionId);
+        List<JornadaEliminacionOpcion> opciones = new ArrayList<>();
+        for (TeamEntry entry : enEdicion) {
+            Category categoria = entry.getCategory();
+            if (categoria == null || !"ACTIVO".equals(categoria.getEstado())) {
+                continue;
+            }
+            for (Jornada jornada : jornadas.findByIdCategoriaAndEstadoOrderByNumeroAsc(categoria.getId(), "ACTIVO")) {
+                opciones.add(new JornadaEliminacionOpcion(
+                        jornada.getId(), jornada.getNumero(), jornada.getNombre(),
+                        categoria.getId(), categoria.getName()));
+            }
+        }
+        return opciones;
     }
 
     public void deleteTeam(UUID id) {
@@ -812,14 +844,59 @@ public class CompetitionService {
                 category.getValorPagoSinPito(), category.getEstado());
     }
 
-    private TeamView teamView(Team team) {
-        return teamView(team, 0, List.of());
+    private void aplicarJornadaEliminacion(Team team, UUID idJornadaEliminacion) {
+        if (idJornadaEliminacion == null) {
+            team.setIdJornadaEliminacion(null);
+            team.setEliminado(false);
+            return;
+        }
+        Jornada jornada = jornadas.findById(idJornadaEliminacion)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "La jornada no existe"));
+        if (!"ACTIVO".equals(jornada.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La jornada no está activa");
+        }
+        Category categoria = categories.findById(jornada.getIdCategoria())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "La categoría de la jornada no existe"));
+        if (!team.getLeague().getId().equals(categoria.getEdition().getLeague().getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La jornada no pertenece a la liga del equipo");
+        }
+        boolean inscrito = entries.findByTeam_IdAndCategory_Id(team.getId(), categoria.getId()).isPresent();
+        if (!inscrito) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El equipo no está inscrito en la categoría de esa jornada");
+        }
+        team.setIdJornadaEliminacion(jornada.getId());
+        team.setEliminado(true);
     }
 
-    private TeamView teamView(Team team, long totalJugadores, List<CategoriaResumen> categorias) {
+    private Map<UUID, String> nombresJornadaEliminacion(List<Team> equipos) {
+        Map<UUID, String> nombres = new HashMap<>();
+        List<UUID> ids = equipos.stream()
+                .map(Team::getIdJornadaEliminacion)
+                .filter(id -> id != null)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return nombres;
+        }
+        for (Jornada jornada : jornadas.findAllById(ids)) {
+            nombres.put(jornada.getId(), jornada.getNombre());
+        }
+        return nombres;
+    }
+
+    private TeamView teamView(Team team) {
+        String jornada = null;
+        if (team.getIdJornadaEliminacion() != null) {
+            jornada = jornadas.findById(team.getIdJornadaEliminacion()).map(Jornada::getNombre).orElse(null);
+        }
+        return teamView(team, 0, List.of(), jornada);
+    }
+
+    private TeamView teamView(Team team, long totalJugadores, List<CategoriaResumen> categorias, String jornadaEliminacion) {
         byte[] logo = team.getLogo();
         return new TeamView(team.getId(), team.getLeague().getId(), team.getLeague().getName(), team.getName(),
                 team.getNombreRepresentante(), team.getNumeroTelefono(), team.getEstado(), team.isEliminado(),
+                team.getIdJornadaEliminacion(), jornadaEliminacion,
                 logo != null && logo.length > 0, totalJugadores, categorias);
     }
 

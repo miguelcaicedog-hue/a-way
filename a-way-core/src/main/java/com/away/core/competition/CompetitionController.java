@@ -132,8 +132,13 @@ public class CompetitionController {
     }
 
     @PatchMapping("/teams/{id}/eliminado")
-    public TeamView updateEliminado(@PathVariable UUID id, @Valid @RequestBody EliminadoRequest request) {
-        return competition.updateEliminado(id, request.getEliminado());
+    public TeamView updateEliminado(@PathVariable UUID id, @RequestBody EliminadoRequest request) {
+        return competition.updateEliminado(id, request == null ? null : request.getIdJornadaEliminacion());
+    }
+
+    @GetMapping("/teams/{id}/jornadas-eliminacion")
+    public List<JornadaEliminacionOpcion> jornadasEliminacion(@PathVariable UUID id, @RequestParam UUID editionId) {
+        return competition.jornadasEliminacion(id, editionId);
     }
 
     @DeleteMapping("/teams/{id}")
