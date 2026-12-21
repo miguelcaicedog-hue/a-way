@@ -45,11 +45,13 @@ public class CalendarioService {
     private final JornadaRepository jornadas;
     private final PartidoRepository partidos;
     private final AppUserRepository users;
+    private final ClasificacionService clasificacion;
 
     public CalendarioService(CategoryRepository categories, GrupoRepository grupos, GrupoEquipoRepository asignaciones,
                              FaseRepository fases, CruceRepository cruces, TeamRepository teams,
                              TeamEntryRepository entries, JornadaRepository jornadas, PartidoRepository partidos,
-                             AppUserRepository users) {
+                             AppUserRepository users, ClasificacionService clasificacion) {
+        this.clasificacion = clasificacion;
         this.categories = categories;
         this.grupos = grupos;
         this.asignaciones = asignaciones;
@@ -496,6 +498,9 @@ public class CalendarioService {
         for (Jornada jornada : activas) {
             nombreJornada.put(jornada.getId(), jornada.getNombre());
         }
+        Map<UUID, String[]> nombresClasificacion = category.getEdition() == null
+                ? Map.of()
+                : clasificacion.nombresPorCruce(category.getEdition().getId(), category.getId());
         Map<UUID, List<PartidoView>> porJornada = new HashMap<>();
         for (Partido partido : partidos.findByIdCategoriaAndEstadoOrderByOrdenAsc(category.getId(), "ACTIVO")) {
             if (seleccionado != null && !seleccionado.equals(partido.getIdGrupo())) {
@@ -504,8 +509,8 @@ public class CalendarioService {
             boolean vuelta = nombreJornada.getOrDefault(partido.getIdJornada(), "").endsWith(" VUELTA");
             porJornada.computeIfAbsent(partido.getIdJornada(), key -> new ArrayList<>())
                     .add(new PartidoView(partido.getId(), partido.getOrden(),
-                            textoPartido(partido, true, vuelta, porEquipo, porGrupo, porCruce),
-                            textoPartido(partido, false, vuelta, porEquipo, porGrupo, porCruce),
+                            textoConClasificacion(partido, true, vuelta, porEquipo, porGrupo, porCruce, nombresClasificacion),
+                            textoConClasificacion(partido, false, vuelta, porEquipo, porGrupo, porCruce, nombresClasificacion),
                             partido.getFecha()));
         }
         List<JornadaView> vistas = new ArrayList<>();
@@ -541,6 +546,22 @@ public class CalendarioService {
             return (ordinal + " " + nombre).toUpperCase(Locale.forLanguageTag("es"));
         }
         return "LIBRE";
+    }
+
+    private String textoConClasificacion(Partido partido, boolean local, boolean vuelta, Map<UUID, Team> equipos,
+                                         Map<UUID, Grupo> grupos, Map<UUID, Cruce> cruces,
+                                         Map<UUID, String[]> nombresClasificacion) {
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        if (equipoId == null && partido.getIdCruce() != null) {
+            String[] lados = nombresClasificacion.get(partido.getIdCruce());
+            if (lados != null) {
+                String nombre = (vuelta ? !local : local) ? lados[0] : lados[1];
+                if (nombre != null && !nombre.isBlank()) {
+                    return nombre;
+                }
+            }
+        }
+        return textoPartido(partido, local, vuelta, equipos, grupos, cruces);
     }
 
     private String textoPartido(Partido partido, boolean local, boolean vuelta, Map<UUID, Team> equipos,

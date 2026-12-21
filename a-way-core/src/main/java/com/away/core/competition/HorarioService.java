@@ -44,10 +44,13 @@ public class HorarioService {
     private final GrupoRepository grupos;
     private final CruceRepository cruces;
     private final AppUserRepository users;
+    private final ClasificacionService clasificacion;
 
     public HorarioService(EditionRepository editions, CategoryRepository categories, JornadaRepository jornadas,
                           PartidoRepository partidos, CanchaRepository canchas, TeamRepository teams,
-                          GrupoRepository grupos, CruceRepository cruces, AppUserRepository users) {
+                          GrupoRepository grupos, CruceRepository cruces, AppUserRepository users,
+                          ClasificacionService clasificacion) {
+        this.clasificacion = clasificacion;
         this.editions = editions;
         this.categories = categories;
         this.jornadas = jornadas;
@@ -594,7 +597,33 @@ public class HorarioService {
         return "LIBRE";
     }
 
+    private String nombreClasificado(Partido partido, boolean local, boolean vuelta, Contexto contexto) {
+        if (partido.getIdCruce() == null) {
+            return null;
+        }
+        Category categoria = contexto.porCategoria.get(partido.getIdCategoria());
+        if (categoria == null || categoria.getEdition() == null) {
+            return null;
+        }
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        if (equipoId != null) {
+            return null;
+        }
+        Map<UUID, String[]> nombres = contexto.nombresClasificacion.computeIfAbsent(partido.getIdCategoria(),
+                id -> clasificacion.nombresPorCruce(categoria.getEdition().getId(), id));
+        String[] lados = nombres.get(partido.getIdCruce());
+        if (lados == null) {
+            return null;
+        }
+        boolean ladoCruce = vuelta ? !local : local;
+        return ladoCruce ? lados[0] : lados[1];
+    }
+
     private String textoPartido(Partido partido, boolean local, boolean vuelta, Contexto contexto) {
+        String clasificado = nombreClasificado(partido, local, vuelta, contexto);
+        if (clasificado != null && !clasificado.isBlank()) {
+            return clasificado;
+        }
         UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
         Integer posicion = local ? partido.getPosicionLocal() : partido.getPosicionVisita();
         UUID grupoId = local ? partido.getIdGrupoLocal() : partido.getIdGrupoVisita();
@@ -693,6 +722,7 @@ public class HorarioService {
         private final Map<UUID, Cruce> porCruce = new HashMap<>();
         private final Map<UUID, Team> porEquipo = new HashMap<>();
         private final Set<UUID> eliminados = new HashSet<>();
+        private final Map<UUID, Map<UUID, String[]>> nombresClasificacion = new HashMap<>();
     }
 
     private static final class Ritmo {

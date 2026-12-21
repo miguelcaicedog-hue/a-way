@@ -35,6 +35,122 @@ public class ClasificacionService {
         this.grupos = grupos;
     }
 
+    /**
+     * Nombres de local y visita resueltos por cruce, con la misma lógica del cuadro.
+     * Solo se incluyen lados que ya corresponden a un equipo.
+     * Devuelve un mapa vacío si la última fecha de la fase de grupos no está cerrada.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, String[]> nombresPorCruce(UUID editionId, UUID categoryId) {
+        Map<UUID, String[]> nombres = new HashMap<>();
+        if (editionId == null || categoryId == null || !ultimaFechaGruposCerrada(categoryId)) {
+            return nombres;
+        }
+        List<Fase> serie = fases.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO");
+        if (serie.size() < 2) {
+            return nombres;
+        }
+        LocalDate corte = ultimaFechaGrupos(categoryId, serie.get(0).getId());
+        if (corte == null) {
+            corte = LocalDate.now(GUAYAQUIL);
+        }
+        TablaViews.TablaView posiciones = tabla.listar(editionId, categoryId, corte);
+        Map<String, String> puestos = new HashMap<>();
+        for (TablaViews.GrupoView grupo : posiciones.getGrupos()) {
+            for (TablaViews.FilaView fila : grupo.getEquipos()) {
+                puestos.put(grupo.getId() + ":" + fila.getPosicion(), fila.getEquipo());
+            }
+        }
+        Map<UUID, Grupo> grupoPorId = new HashMap<>();
+        for (Grupo grupo : grupos.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO")) {
+            grupoPorId.put(grupo.getId(), grupo);
+        }
+        Map<UUID, Jornada> jornadaPorId = new HashMap<>();
+        for (Jornada jornada : jornadas.findByIdCategoriaAndEstadoOrderByNumeroAsc(categoryId, "ACTIVO")) {
+            jornadaPorId.put(jornada.getId(), jornada);
+        }
+        List<Partido> partidosCategoria = partidos.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO");
+        Map<UUID, List<Cruce>> crucesPorFase = new HashMap<>();
+        for (Cruce cruce : cruces.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO")) {
+            crucesPorFase.computeIfAbsent(cruce.getIdFase(), id -> new ArrayList<>()).add(cruce);
+        }
+
+        Map<UUID, String> avanzado = new HashMap<>();
+        for (Fase fase : serie.subList(1, serie.size())) {
+            for (Cruce cruce : crucesPorFase.getOrDefault(fase.getId(), List.of())) {
+                Casillero local = resolver(cruce, true, puestos, grupoPorId, avanzado);
+                Casillero visita = resolver(cruce, false, puestos, grupoPorId, avanzado);
+                nombres.put(cruce.getId(), new String[] {
+                        local.equipo ? local.nombre : null,
+                        visita.equipo ? visita.nombre : null
+                });
+                Marcador marcador = marcador(cruce, fase, partidosCategoria, jornadaPorId, LocalDate.MAX);
+                if (marcador.decidido) {
+                    Casillero ganador = marcador.localGana ? local : visita;
+                    if (ganador.equipo && ganador.nombre != null) {
+                        avanzado.put(cruce.getId(), ganador.nombre);
+                    }
+                } else if (paseDirecto(cruce)) {
+                    // El cruce tiene un solo participante, que pasa directamente a la siguiente ronda.
+                    Casillero pasa = tieneLado(cruce, true) ? local : visita;
+                    if (pasa.equipo && pasa.nombre != null) {
+                        avanzado.put(cruce.getId(), pasa.nombre);
+                    }
+                }
+            }
+        }
+        return nombres;
+    }
+
+    private boolean paseDirecto(Cruce cruce) {
+        return tieneLado(cruce, true) != tieneLado(cruce, false);
+    }
+
+    private boolean tieneLado(Cruce cruce, boolean local) {
+        if (local) {
+            return cruce.getIdCruceOrigenLocal() != null
+                    || (cruce.getIdGrupoLocal() != null && cruce.getPosicionLocal() != null);
+        }
+        return cruce.getIdCruceOrigenVisita() != null
+                || (cruce.getIdGrupoVisita() != null && cruce.getPosicionVisita() != null);
+    }
+
+    private boolean ultimaFechaGruposCerrada(UUID categoryId) {
+        List<Fase> serie = fases.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO");
+        if (serie.isEmpty()) {
+            return false;
+        }
+        UUID faseGrupos = serie.get(0).getId();
+        LocalDate ultima = ultimaFechaGrupos(categoryId, faseGrupos);
+        if (ultima == null) {
+            return false;
+        }
+        boolean alguna = false;
+        for (Jornada jornada : jornadas.findByIdCategoriaAndEstadoOrderByNumeroAsc(categoryId, "ACTIVO")) {
+            if (!faseGrupos.equals(jornada.getIdFase()) || !ultima.equals(jornada.getFecha())) {
+                continue;
+            }
+            alguna = true;
+            if (!"CERRADA".equals(jornada.getEstadoCierre())) {
+                return false;
+            }
+        }
+        return alguna;
+    }
+
+    private LocalDate ultimaFechaGrupos(UUID categoryId, UUID faseGrupos) {
+        LocalDate ultima = null;
+        for (Jornada jornada : jornadas.findByIdCategoriaAndEstadoOrderByNumeroAsc(categoryId, "ACTIVO")) {
+            if (!faseGrupos.equals(jornada.getIdFase()) || jornada.getFecha() == null) {
+                continue;
+            }
+            if (ultima == null || jornada.getFecha().isAfter(ultima)) {
+                ultima = jornada.getFecha();
+            }
+        }
+        return ultima;
+    }
+
     @Transactional(readOnly = true)
     public ClasificacionViews.CuadroView cuadro(UUID editionId, UUID categoryId, LocalDate fecha) {
         LocalDate corte = fecha == null ? LocalDate.now(GUAYAQUIL) : fecha;
