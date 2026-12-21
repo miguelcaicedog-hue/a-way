@@ -48,6 +48,7 @@ public class CobroPartidoService {
     private final CanchaRepository canchas;
     private final CierreJornadaService cierres;
     private final ClasificacionService clasificacion;
+    private final EtiquetaCruceService etiquetas;
 
     public CobroPartidoService(PartidoRepository partidos, JornadaRepository jornadas, CategoryRepository categories,
                                TeamRepository teams, TeamEntryRepository entradas, PlayerRepository jugadores,
@@ -56,8 +57,9 @@ public class CobroPartidoService {
                                PartidoSancionRepository partidosSanciones, PartidoSancionDetalleRepository partidosSancionesDetalle,
                                SancionJugadorRepository sancionesJugador, PartidoCobroRepository cobros,
                                PartidoCobroDetalleRepository detalles, CanchaRepository canchas, CierreJornadaService cierres,
-                               ClasificacionService clasificacion) {
+                               ClasificacionService clasificacion, EtiquetaCruceService etiquetas) {
         this.clasificacion = clasificacion;
+        this.etiquetas = etiquetas;
         this.partidos = partidos;
         this.jornadas = jornadas;
         this.categories = categories;
@@ -224,8 +226,8 @@ public class CobroPartidoService {
         UUID local = equipoDelLado(partido, true);
         UUID visita = equipoDelLado(partido, false);
         return new CobroViews.CobroView(
-                nombre(local),
-                nombre(visita),
+                nombreVisible(partido, true, local),
+                nombreVisible(partido, false, visita),
                 opcion(local),
                 opcion(visita),
                 jornada == null ? "" : jornada.getNombre(),
@@ -655,6 +657,16 @@ public class CobroPartidoService {
             return null;
         }
         return new CobroViews.EquipoView(id, nombre(id));
+    }
+
+    private String nombreVisible(Partido partido, boolean local, UUID equipoId) {
+        if (equipoId == null) {
+            String etiqueta = etiquetas.etiquetaPendiente(partido, local);
+            if (etiqueta != null) {
+                return etiqueta;
+            }
+        }
+        return nombre(equipoId);
     }
 
     private String nombre(UUID id) {

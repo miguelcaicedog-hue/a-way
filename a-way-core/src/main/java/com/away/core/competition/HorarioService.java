@@ -45,12 +45,14 @@ public class HorarioService {
     private final CruceRepository cruces;
     private final AppUserRepository users;
     private final ClasificacionService clasificacion;
+    private final EtiquetaCruceService etiquetas;
 
     public HorarioService(EditionRepository editions, CategoryRepository categories, JornadaRepository jornadas,
                           PartidoRepository partidos, CanchaRepository canchas, TeamRepository teams,
                           GrupoRepository grupos, CruceRepository cruces, AppUserRepository users,
-                          ClasificacionService clasificacion) {
+                          ClasificacionService clasificacion, EtiquetaCruceService etiquetas) {
         this.clasificacion = clasificacion;
+        this.etiquetas = etiquetas;
         this.editions = editions;
         this.categories = categories;
         this.jornadas = jornadas;
@@ -634,11 +636,12 @@ public class HorarioService {
         if (cruce == null) {
             return "LIBRE";
         }
-        String etiqueta = lado(cruce, vuelta ? !local : local, contexto);
+        boolean ladoCruce = vuelta ? !local : local;
+        String etiqueta = lado(cruce, ladoCruce, cruce, ladoCruce, contexto);
         return etiqueta == null ? "LIBRE" : etiqueta;
     }
 
-    private String lado(Cruce cruce, boolean local, Contexto contexto) {
+    private String lado(Cruce cruce, boolean local, Cruce destino, boolean ladoLocalDestino, Contexto contexto) {
         Integer posicion = local ? cruce.getPosicionLocal() : cruce.getPosicionVisita();
         UUID grupoId = local ? cruce.getIdGrupoLocal() : cruce.getIdGrupoVisita();
         if (posicion != null && grupoId != null) {
@@ -649,12 +652,12 @@ public class HorarioService {
             return null;
         }
         Cruce origen = contexto.porCruce.get(origenId);
-        return origen == null ? null : avanza(origen, contexto);
+        return origen == null ? null : avanza(origen, destino, ladoLocalDestino, contexto);
     }
 
-    private String avanza(Cruce cruce, Contexto contexto) {
-        String local = lado(cruce, true, contexto);
-        String visita = lado(cruce, false, contexto);
+    private String avanza(Cruce cruce, Cruce destino, boolean ladoLocalDestino, Contexto contexto) {
+        String local = lado(cruce, true, destino, ladoLocalDestino, contexto);
+        String visita = lado(cruce, false, destino, ladoLocalDestino, contexto);
         if (local == null && visita == null) {
             return null;
         }
@@ -664,7 +667,7 @@ public class HorarioService {
         if (visita == null) {
             return local;
         }
-        return "Ganador " + cruce.getOrden();
+        return etiquetas.etiquetaGanador(cruce, destino, ladoLocalDestino);
     }
 
     private Edition edition(UUID id) {

@@ -44,6 +44,7 @@ public class ResultadoService {
     private final PartidoCobroRepository cobros;
     private final CierreJornadaService cierres;
     private final ClasificacionService clasificacion;
+    private final EtiquetaCruceService etiquetas;
 
     public ResultadoService(EditionRepository editions, CategoryRepository categories, JornadaRepository jornadas,
                             PartidoRepository partidos, CanchaRepository canchas, TeamRepository teams,
@@ -52,8 +53,10 @@ public class ResultadoService {
                             SancionJugadorRepository sancionesJugador, PartidoSancionRepository partidosSanciones,
                             PartidoSancionDetalleRepository partidosSancionesDetalle,
                             TeamEntryRepository entradas, PlayerRepository jugadores, PartidoCobroRepository cobros,
-                            CierreJornadaService cierres, ClasificacionService clasificacion) {
+                            CierreJornadaService cierres, ClasificacionService clasificacion,
+                            EtiquetaCruceService etiquetas) {
         this.clasificacion = clasificacion;
+        this.etiquetas = etiquetas;
         this.editions = editions;
         this.categories = categories;
         this.jornadas = jornadas;
@@ -429,7 +432,28 @@ public class ResultadoService {
         if (clasificado != null) {
             return clasificado;
         }
-        return nombre(local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita(), contexto);
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        if (equipoId == null) {
+            String etiqueta = etiquetas.etiquetaPendiente(partido, local);
+            if (etiqueta != null) {
+                return etiqueta;
+            }
+        }
+        return nombre(equipoId, contexto);
+    }
+
+    private String nombreDetalle(Partido partido, boolean local, String clasificado) {
+        if (clasificado != null) {
+            return clasificado;
+        }
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        if (equipoId == null) {
+            String etiqueta = etiquetas.etiquetaPendiente(partido, local);
+            if (etiqueta != null) {
+                return etiqueta;
+            }
+        }
+        return nombreEquipo(equipoId);
     }
 
     private boolean ladoDefinido(Partido partido, boolean local, Map<UUID, String[]> nombres) {
@@ -545,8 +569,8 @@ public class ResultadoService {
         String localDetalle = nombreClasificado(partido, true, nombresDetalle);
         String visitaDetalle = nombreClasificado(partido, false, nombresDetalle);
         return new ResultadoViews.DetalleView(
-                localDetalle != null ? localDetalle : nombreEquipo(partido.getIdEquipoLocal()),
-                visitaDetalle != null ? visitaDetalle : nombreEquipo(partido.getIdEquipoVisita()),
+                nombreDetalle(partido, true, localDetalle),
+                nombreDetalle(partido, false, visitaDetalle),
                 opcionEquipo(equipoDelLado(partido, true)),
                 opcionEquipo(equipoDelLado(partido, false)),
                 partido.getGolesLocal(),

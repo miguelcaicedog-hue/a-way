@@ -46,12 +46,15 @@ public class CalendarioService {
     private final PartidoRepository partidos;
     private final AppUserRepository users;
     private final ClasificacionService clasificacion;
+    private final EtiquetaCruceService etiquetas;
 
     public CalendarioService(CategoryRepository categories, GrupoRepository grupos, GrupoEquipoRepository asignaciones,
                              FaseRepository fases, CruceRepository cruces, TeamRepository teams,
                              TeamEntryRepository entries, JornadaRepository jornadas, PartidoRepository partidos,
-                             AppUserRepository users, ClasificacionService clasificacion) {
+                             AppUserRepository users, ClasificacionService clasificacion,
+                             EtiquetaCruceService etiquetas) {
         this.clasificacion = clasificacion;
+        this.etiquetas = etiquetas;
         this.categories = categories;
         this.grupos = grupos;
         this.asignaciones = asignaciones;
@@ -337,7 +340,8 @@ public class CalendarioService {
             }
             List<Cruce> serie = new ArrayList<>();
             for (Cruce cruce : cruces.findByIdFaseAndEstadoOrderByOrdenAsc(fase.getId(), "ACTIVO")) {
-                if (lado(cruce, true, porCruce, porGrupo) != null && lado(cruce, false, porCruce, porGrupo) != null) {
+                if (lado(cruce, true, cruce, true, porCruce, porGrupo) != null
+                        && lado(cruce, false, cruce, false, porCruce, porGrupo) != null) {
                     serie.add(cruce);
                 }
             }
@@ -576,11 +580,13 @@ public class CalendarioService {
         if (cruce == null) {
             return "LIBRE";
         }
-        String etiqueta = lado(cruce, vuelta ? !local : local, cruces, grupos);
+        boolean ladoCruce = vuelta ? !local : local;
+        String etiqueta = lado(cruce, ladoCruce, cruce, ladoCruce, cruces, grupos);
         return etiqueta == null ? "LIBRE" : etiqueta;
     }
 
-    private String lado(Cruce cruce, boolean local, Map<UUID, Cruce> porId, Map<UUID, Grupo> porGrupo) {
+    private String lado(Cruce cruce, boolean local, Cruce destino, boolean ladoLocalDestino,
+                        Map<UUID, Cruce> porId, Map<UUID, Grupo> porGrupo) {
         Integer posicion = local ? cruce.getPosicionLocal() : cruce.getPosicionVisita();
         UUID grupoId = local ? cruce.getIdGrupoLocal() : cruce.getIdGrupoVisita();
         if (posicion != null && grupoId != null) {
@@ -591,12 +597,13 @@ public class CalendarioService {
             return null;
         }
         Cruce origen = porId.get(origenId);
-        return origen == null ? null : avanza(origen, porId, porGrupo);
+        return origen == null ? null : avanza(origen, destino, ladoLocalDestino, porId, porGrupo);
     }
 
-    private String avanza(Cruce cruce, Map<UUID, Cruce> porId, Map<UUID, Grupo> porGrupo) {
-        String local = lado(cruce, true, porId, porGrupo);
-        String visita = lado(cruce, false, porId, porGrupo);
+    private String avanza(Cruce cruce, Cruce destino, boolean ladoLocalDestino, Map<UUID, Cruce> porId,
+                          Map<UUID, Grupo> porGrupo) {
+        String local = lado(cruce, true, destino, ladoLocalDestino, porId, porGrupo);
+        String visita = lado(cruce, false, destino, ladoLocalDestino, porId, porGrupo);
         if (local == null && visita == null) {
             return null;
         }
@@ -606,7 +613,7 @@ public class CalendarioService {
         if (visita == null) {
             return local;
         }
-        return "Ganador " + cruce.getOrden();
+        return etiquetas.etiquetaGanador(cruce, destino, ladoLocalDestino);
     }
 
     private Jornada guardarJornada(UUID categoryId, UUID faseId, int numero, String nombre, String usuario) {
