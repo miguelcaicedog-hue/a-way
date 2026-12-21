@@ -379,6 +379,37 @@ public class ResultadoService {
         return jornada != null && jornada.getNombre() != null && jornada.getNombre().endsWith(" VUELTA");
     }
 
+    private UUID equipoDelLado(Partido partido, boolean local) {
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        if (equipoId != null || partido.getIdCruce() == null) {
+            return equipoId;
+        }
+        Category categoria = categories.findById(partido.getIdCategoria()).orElse(null);
+        if (categoria == null || categoria.getEdition() == null) {
+            return null;
+        }
+        UUID[] lados = clasificacion.equiposPorCruce(categoria.getEdition().getId(), partido.getIdCategoria())
+                .get(partido.getIdCruce());
+        if (lados == null) {
+            return null;
+        }
+        boolean ladoCruce = vuelta(partido) ? !local : local;
+        return ladoCruce ? lados[0] : lados[1];
+    }
+
+    private Set<UUID> equiposDelPartido(Partido partido) {
+        Set<UUID> equipos = new HashSet<>();
+        UUID local = equipoDelLado(partido, true);
+        UUID visita = equipoDelLado(partido, false);
+        if (local != null) {
+            equipos.add(local);
+        }
+        if (visita != null) {
+            equipos.add(visita);
+        }
+        return equipos;
+    }
+
     private String nombreClasificado(Partido partido, boolean local, Map<UUID, String[]> nombres) {
         UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
         if (equipoId != null || partido.getIdCruce() == null) {
@@ -516,8 +547,8 @@ public class ResultadoService {
         return new ResultadoViews.DetalleView(
                 localDetalle != null ? localDetalle : nombreEquipo(partido.getIdEquipoLocal()),
                 visitaDetalle != null ? visitaDetalle : nombreEquipo(partido.getIdEquipoVisita()),
-                opcionEquipo(partido.getIdEquipoLocal()),
-                opcionEquipo(partido.getIdEquipoVisita()),
+                opcionEquipo(equipoDelLado(partido, true)),
+                opcionEquipo(equipoDelLado(partido, false)),
                 partido.getGolesLocal(),
                 partido.getGolesVisita(),
                 jornada == null ? "" : jornada.getNombre(),
@@ -538,7 +569,7 @@ public class ResultadoService {
         Partido partido = partidoActivo(partidoId);
         Category categoria = categoria(partido);
         assertRead(categoria.getEdition().getLeague().getId());
-        if (teamId == null || (!teamId.equals(partido.getIdEquipoLocal()) && !teamId.equals(partido.getIdEquipoVisita()))) {
+        if (teamId == null || !equiposDelPartido(partido).contains(teamId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El equipo no juega este partido");
         }
         TeamEntry entrada = entradas.findByTeam_IdAndCategory_Id(teamId, partido.getIdCategoria()).orElse(null);
@@ -648,13 +679,7 @@ public class ResultadoService {
         for (GolJugador gol : golesJugadores.findByIdPartido(partido.getId())) {
             existentes.put(gol.getIdJugador(), gol);
         }
-        Set<UUID> equipos = new HashSet<>();
-        if (partido.getIdEquipoLocal() != null) {
-            equipos.add(partido.getIdEquipoLocal());
-        }
-        if (partido.getIdEquipoVisita() != null) {
-            equipos.add(partido.getIdEquipoVisita());
-        }
+        Set<UUID> equipos = equiposDelPartido(partido);
         Set<UUID> conservados = new HashSet<>();
         String usuario = usuario();
         if (pedidos != null) {
@@ -714,13 +739,7 @@ public class ResultadoService {
         for (TarjetaJugador tarjeta : tarjetasJugadores.findByIdPartido(partido.getId())) {
             existentes.put(tarjeta.getIdJugador(), tarjeta);
         }
-        Set<UUID> equipos = new HashSet<>();
-        if (partido.getIdEquipoLocal() != null) {
-            equipos.add(partido.getIdEquipoLocal());
-        }
-        if (partido.getIdEquipoVisita() != null) {
-            equipos.add(partido.getIdEquipoVisita());
-        }
+        Set<UUID> equipos = equiposDelPartido(partido);
         LocalDate fecha = fechaDelPartido(partido);
         Set<UUID> conservados = new HashSet<>();
         String usuario = usuario();
@@ -813,13 +832,7 @@ public class ResultadoService {
         for (PartidoSancion sancion : partidosSanciones.findByIdPartido(partido.getId())) {
             existentes.put(sancion.getIdJugador(), sancion);
         }
-        Set<UUID> equipos = new HashSet<>();
-        if (partido.getIdEquipoLocal() != null) {
-            equipos.add(partido.getIdEquipoLocal());
-        }
-        if (partido.getIdEquipoVisita() != null) {
-            equipos.add(partido.getIdEquipoVisita());
-        }
+        Set<UUID> equipos = equiposDelPartido(partido);
         LocalDate fecha = fechaDelPartido(partido);
         Set<UUID> conservados = new HashSet<>();
         String usuario = usuario();

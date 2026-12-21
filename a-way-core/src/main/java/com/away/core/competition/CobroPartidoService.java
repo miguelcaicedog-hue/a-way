@@ -47,6 +47,7 @@ public class CobroPartidoService {
     private final PartidoCobroDetalleRepository detalles;
     private final CanchaRepository canchas;
     private final CierreJornadaService cierres;
+    private final ClasificacionService clasificacion;
 
     public CobroPartidoService(PartidoRepository partidos, JornadaRepository jornadas, CategoryRepository categories,
                                TeamRepository teams, TeamEntryRepository entradas, PlayerRepository jugadores,
@@ -54,7 +55,9 @@ public class CobroPartidoService {
                                TarjetaRepository tarjetas, TarjetaJugadorRepository tarjetasJugadores,
                                PartidoSancionRepository partidosSanciones, PartidoSancionDetalleRepository partidosSancionesDetalle,
                                SancionJugadorRepository sancionesJugador, PartidoCobroRepository cobros,
-                               PartidoCobroDetalleRepository detalles, CanchaRepository canchas, CierreJornadaService cierres) {
+                               PartidoCobroDetalleRepository detalles, CanchaRepository canchas, CierreJornadaService cierres,
+                               ClasificacionService clasificacion) {
+        this.clasificacion = clasificacion;
         this.partidos = partidos;
         this.jornadas = jornadas;
         this.categories = categories;
@@ -218,11 +221,13 @@ public class CobroPartidoService {
         BigDecimal transferencia = contexto.cobro == null || contexto.cobro.getValorCobroTransferencia() == null
                 ? BigDecimal.ZERO.setScale(2) : contexto.cobro.getValorCobroTransferencia().setScale(2);
         Jornada jornada = jornadas.findById(partido.getIdJornada()).orElse(null);
+        UUID local = equipoDelLado(partido, true);
+        UUID visita = equipoDelLado(partido, false);
         return new CobroViews.CobroView(
-                nombre(partido.getIdEquipoLocal()),
-                nombre(partido.getIdEquipoVisita()),
-                opcion(partido.getIdEquipoLocal()),
-                opcion(partido.getIdEquipoVisita()),
+                nombre(local),
+                nombre(visita),
+                opcion(local),
+                opcion(visita),
                 jornada == null ? "" : jornada.getNombre(),
                 partido.getFecha() != null ? partido.getFecha() : (jornada == null ? null : jornada.getFecha()),
                 textoHora(partido.getHora()),
@@ -601,18 +606,40 @@ public class CobroPartidoService {
     }
 
     private UUID equipo(Partido partido, UUID equipoId) {
+        UUID local = equipoDelLado(partido, true);
+        UUID visita = equipoDelLado(partido, false);
         if (equipoId == null) {
-            if (partido.getIdEquipoLocal() != null) {
-                return partido.getIdEquipoLocal();
+            if (local != null) {
+                return local;
             }
-            if (partido.getIdEquipoVisita() != null) {
-                return partido.getIdEquipoVisita();
+            if (visita != null) {
+                return visita;
             }
         }
-        if (equipoId != null && (equipoId.equals(partido.getIdEquipoLocal()) || equipoId.equals(partido.getIdEquipoVisita()))) {
+        if (equipoId != null && (equipoId.equals(local) || equipoId.equals(visita))) {
             return equipoId;
         }
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El equipo no juega este partido");
+    }
+
+    private UUID equipoDelLado(Partido partido, boolean local) {
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        if (equipoId != null || partido.getIdCruce() == null) {
+            return equipoId;
+        }
+        Category categoria = categories.findById(partido.getIdCategoria()).orElse(null);
+        if (categoria == null || categoria.getEdition() == null) {
+            return null;
+        }
+        UUID[] lados = clasificacion.equiposPorCruce(categoria.getEdition().getId(), partido.getIdCategoria())
+                .get(partido.getIdCruce());
+        if (lados == null) {
+            return null;
+        }
+        Jornada jornada = jornadas.findById(partido.getIdJornada()).orElse(null);
+        boolean vuelta = jornada != null && jornada.getNombre() != null && jornada.getNombre().endsWith(" VUELTA");
+        boolean ladoCruce = vuelta ? !local : local;
+        return ladoCruce ? lados[0] : lados[1];
     }
 
     private String nombreJornada(Jornada jornada) {

@@ -24,9 +24,12 @@ public class ClasificacionService {
     private final PartidoRepository partidos;
     private final JornadaRepository jornadas;
     private final GrupoRepository grupos;
+    private final TeamEntryRepository entradas;
 
     public ClasificacionService(TablaService tabla, FaseRepository fases, CruceRepository cruces,
-                                PartidoRepository partidos, JornadaRepository jornadas, GrupoRepository grupos) {
+                                PartidoRepository partidos, JornadaRepository jornadas, GrupoRepository grupos,
+                                TeamEntryRepository entradas) {
+        this.entradas = entradas;
         this.tabla = tabla;
         this.fases = fases;
         this.cruces = cruces;
@@ -100,6 +103,41 @@ public class ClasificacionService {
             }
         }
         return nombres;
+    }
+
+    /**
+     * Identificadores de local y visita resueltos por cruce, con los mismos nombres de nombresPorCruce.
+     * Los identificadores corresponden a los equipos inscritos en la categoría.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID[]> equiposPorCruce(UUID editionId, UUID categoryId) {
+        Map<UUID, UUID[]> equipos = new HashMap<>();
+        Map<UUID, String[]> nombres = nombresPorCruce(editionId, categoryId);
+        if (nombres.isEmpty()) {
+            return equipos;
+        }
+        Map<String, UUID> porNombre = new HashMap<>();
+        Set<String> repetidos = new HashSet<>();
+        for (TeamEntry entrada : entradas.findByCategory_IdOrderByTeam_NameAsc(categoryId)) {
+            Team equipo = entrada.getTeam();
+            if (equipo == null || equipo.getName() == null || "ELIMINADO".equals(equipo.getEstado())) {
+                continue;
+            }
+            if (porNombre.put(equipo.getName(), equipo.getId()) != null) {
+                repetidos.add(equipo.getName());
+            }
+        }
+        for (String nombre : repetidos) {
+            porNombre.remove(nombre);
+        }
+        for (Map.Entry<UUID, String[]> entrada : nombres.entrySet()) {
+            String[] lados = entrada.getValue();
+            equipos.put(entrada.getKey(), new UUID[] {
+                    lados[0] == null ? null : porNombre.get(lados[0]),
+                    lados[1] == null ? null : porNombre.get(lados[1])
+            });
+        }
+        return equipos;
     }
 
     private boolean paseDirecto(Cruce cruce) {
