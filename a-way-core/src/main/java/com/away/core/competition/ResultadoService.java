@@ -43,6 +43,7 @@ public class ResultadoService {
     private final PlayerRepository jugadores;
     private final PartidoCobroRepository cobros;
     private final CierreJornadaService cierres;
+    private final ClasificacionService clasificacion;
 
     public ResultadoService(EditionRepository editions, CategoryRepository categories, JornadaRepository jornadas,
                             PartidoRepository partidos, CanchaRepository canchas, TeamRepository teams,
@@ -51,7 +52,8 @@ public class ResultadoService {
                             SancionJugadorRepository sancionesJugador, PartidoSancionRepository partidosSanciones,
                             PartidoSancionDetalleRepository partidosSancionesDetalle,
                             TeamEntryRepository entradas, PlayerRepository jugadores, PartidoCobroRepository cobros,
-                            CierreJornadaService cierres) {
+                            CierreJornadaService cierres, ClasificacionService clasificacion) {
+        this.clasificacion = clasificacion;
         this.editions = editions;
         this.categories = categories;
         this.jornadas = jornadas;
@@ -148,7 +150,7 @@ public class ResultadoService {
         Category categoria = categories.findById(partido.getIdCategoria())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La categoría no existe"));
         assertMarcador(categoria.getEdition().getLeague().getId(), partido);
-        if (partido.getIdEquipoLocal() == null || partido.getIdEquipoVisita() == null) {
+        if (!equiposDefinidos(partido, nombresClasificacion(partido.getIdCategoria()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El partido todavía no tiene los dos equipos");
         }
         partido.setGolesLocal(goles(request.getGolesLocal(), "local"));
@@ -251,6 +253,8 @@ public class ResultadoService {
         Jornada jornada = contexto.porJornada.get(partido.getIdJornada());
         Category categoria = contexto.porCategoria.get(partido.getIdCategoria());
         String cancha = partido.getIdCancha() == null ? null : contexto.porCancha.get(partido.getIdCancha());
+        Map<UUID, String[]> nombres = contexto.nombresClasificacion.computeIfAbsent(partido.getIdCategoria(),
+                this::nombresClasificacion);
         return new ResultadoViews.ResultadoPartidoView(
                 partido.getId(),
                 categoria == null ? "" : categoria.getName(),
@@ -259,11 +263,11 @@ public class ResultadoService {
                 cancha,
                 fechaEfectiva(partido, contexto),
                 textoHora(partido.getHora()),
-                nombre(partido.getIdEquipoLocal(), contexto),
-                nombre(partido.getIdEquipoVisita(), contexto),
+                nombreVisible(partido, true, contexto, nombres),
+                nombreVisible(partido, false, contexto, nombres),
                 partido.getGolesLocal(),
                 partido.getGolesVisita(),
-                partido.getIdEquipoLocal() != null && partido.getIdEquipoVisita() != null,
+                equiposDefinidos(partido, nombres),
                 partido.getOrden(),
                 cobrado(partido, contexto),
                 jornada != null && "CERRADA".equals(jornada.getEstadoCierre()),
@@ -357,6 +361,53 @@ public class ResultadoService {
 
     private BigDecimal monto(BigDecimal valor) {
         return valor == null ? BigDecimal.ZERO.setScale(2) : valor;
+    }
+
+    private Map<UUID, String[]> nombresClasificacion(UUID categoryId) {
+        if (categoryId == null) {
+            return Map.of();
+        }
+        Category categoria = categories.findById(categoryId).orElse(null);
+        if (categoria == null || categoria.getEdition() == null) {
+            return Map.of();
+        }
+        return clasificacion.nombresPorCruce(categoria.getEdition().getId(), categoryId);
+    }
+
+    private boolean vuelta(Partido partido) {
+        Jornada jornada = jornadas.findById(partido.getIdJornada()).orElse(null);
+        return jornada != null && jornada.getNombre() != null && jornada.getNombre().endsWith(" VUELTA");
+    }
+
+    private String nombreClasificado(Partido partido, boolean local, Map<UUID, String[]> nombres) {
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        if (equipoId != null || partido.getIdCruce() == null) {
+            return null;
+        }
+        String[] lados = nombres.get(partido.getIdCruce());
+        if (lados == null) {
+            return null;
+        }
+        boolean ladoCruce = vuelta(partido) ? !local : local;
+        String nombre = ladoCruce ? lados[0] : lados[1];
+        return nombre == null || nombre.isBlank() ? null : nombre;
+    }
+
+    private String nombreVisible(Partido partido, boolean local, Contexto contexto, Map<UUID, String[]> nombres) {
+        String clasificado = nombreClasificado(partido, local, nombres);
+        if (clasificado != null) {
+            return clasificado;
+        }
+        return nombre(local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita(), contexto);
+    }
+
+    private boolean ladoDefinido(Partido partido, boolean local, Map<UUID, String[]> nombres) {
+        UUID equipoId = local ? partido.getIdEquipoLocal() : partido.getIdEquipoVisita();
+        return equipoId != null || nombreClasificado(partido, local, nombres) != null;
+    }
+
+    private boolean equiposDefinidos(Partido partido, Map<UUID, String[]> nombres) {
+        return ladoDefinido(partido, true, nombres) && ladoDefinido(partido, false, nombres);
     }
 
     private String nombre(UUID equipoId, Contexto contexto) {
@@ -459,9 +510,12 @@ public class ResultadoService {
             }
         }
         Jornada jornada = jornadas.findById(partido.getIdJornada()).orElse(null);
+        Map<UUID, String[]> nombresDetalle = nombresClasificacion(partido.getIdCategoria());
+        String localDetalle = nombreClasificado(partido, true, nombresDetalle);
+        String visitaDetalle = nombreClasificado(partido, false, nombresDetalle);
         return new ResultadoViews.DetalleView(
-                nombreEquipo(partido.getIdEquipoLocal()),
-                nombreEquipo(partido.getIdEquipoVisita()),
+                localDetalle != null ? localDetalle : nombreEquipo(partido.getIdEquipoLocal()),
+                visitaDetalle != null ? visitaDetalle : nombreEquipo(partido.getIdEquipoVisita()),
                 opcionEquipo(partido.getIdEquipoLocal()),
                 opcionEquipo(partido.getIdEquipoVisita()),
                 partido.getGolesLocal(),
@@ -1026,5 +1080,6 @@ public class ResultadoService {
         private final Set<UUID> arbitroNoPito = new HashSet<>();
         private boolean golesListos;
         private boolean arbitrosListos;
+        private final Map<UUID, Map<UUID, String[]>> nombresClasificacion = new HashMap<>();
     }
 }

@@ -185,6 +185,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
   const [partidoCobro, setPartidoCobro] = useState<string | null>(null)
   const [revisionCobro, setRevisionCobro] = useState(0)
   const [revisionDetalle, setRevisionDetalle] = useState(0)
+  const [revisionMarcador, setRevisionMarcador] = useState(0)
   const [revisionCierre, setRevisionCierre] = useState(0)
   const [ocupado, setOcupado] = useState(false)
   const [menuPago, setMenuPago] = useState(false)
@@ -387,7 +388,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
     return () => {
       activo = false
     }
-  }, [editionId, categoryId, fecha, fechaLista, revisionCobro, revisionCierre, revisionDetalle])
+  }, [editionId, categoryId, fecha, fechaLista, revisionCobro, revisionCierre, revisionDetalle, revisionMarcador])
 
   function puedeEditar(partido: Partido) {
     if (!partido.equiposDefinidos || partido.cerrada) return false
@@ -455,6 +456,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
         ...anterior,
         [id]: { local: textoGol(guardado.golesLocal), visita: textoGol(guardado.golesVisita) },
       }))
+      setRevisionMarcador((valor) => valor + 1)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No se pudo guardar el marcador')
     }
