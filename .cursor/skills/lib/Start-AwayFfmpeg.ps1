@@ -47,10 +47,14 @@ function Start-AwayFfmpeg {
         }
 
         Write-Output "Iniciando ffmpeg (Docker) $ContainerName ..."
-        $up = Invoke-DockerQuiet -Args @('compose', 'up', '-d', 'ffmpeg')
+        $up = Invoke-DockerQuiet -Args @('compose', 'up', '-d', '--pull', 'never', 'ffmpeg')
         Write-Output $up.Output.Trim()
         if ($up.ExitCode -ne 0) {
-            throw 'No se pudo iniciar el servicio ffmpeg (docker compose up -d ffmpeg).'
+            Write-Output 'Aviso: no se pudo iniciar ffmpeg. Si falta su imagen local y no hay internet, el procesamiento de videos de TikTok queda sin ese servicio. La aplicación local continúa.'
+            return [pscustomobject]@{
+                ContainerName = $ContainerName
+                Started       = $false
+            }
         }
 
         for ($i = 1; $i -le 20; $i++) {
@@ -67,7 +71,11 @@ function Start-AwayFfmpeg {
 
         $failLogs = Invoke-DockerQuiet -Args @('logs', '--tail', '40', $ContainerName)
         Write-Output $failLogs.Output.Trim()
-        throw "El contenedor $ContainerName no quedó en ejecución. Revisa: docker logs $ContainerName"
+        Write-Output "Aviso: el contenedor $ContainerName no quedó en ejecución. La aplicación local continúa."
+        return [pscustomobject]@{
+            ContainerName = $ContainerName
+            Started       = $false
+        }
     } finally {
         Pop-Location
     }

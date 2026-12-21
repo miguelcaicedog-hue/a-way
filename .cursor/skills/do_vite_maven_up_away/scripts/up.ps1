@@ -21,6 +21,15 @@ if (-not (Test-Path 'a-way-web\package.json')) {
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayCloudflaredGuard.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Start-AwayFfmpeg.ps1')
 . (Join-Path $PSScriptRoot '..\..\lib\Wait-AwayApiHealth.ps1')
+. (Join-Path $PSScriptRoot '..\..\lib\Test-AwayInternet.ps1')
+
+$internet = Test-AwayInternet
+if ($internet) {
+    Write-Output 'internet=si'
+} else {
+    Write-Output 'internet=no'
+    Write-Output 'Sin internet: Maven usa el repositorio local. El túnel de TikTok quedará sin funcionar.'
+}
 
 $llave = [System.Environment]::GetEnvironmentVariable('APP_CIFRADO_LLAVE', 'Process')
 if (-not $llave) {
@@ -51,10 +60,6 @@ function Get-AwayViteProcess {
         Where-Object { $_.CommandLine -match 'vite' }
 }
 
-$null = Start-AwayFfmpeg -RepoRoot $repoRoot
-$tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
-Start-AwayCloudflaredGuard -RepoRoot $repoRoot
-
 $apiAlive = (Get-AwayMavenApiProcess) -and (Test-AwayApiHealthy)
 $webAlive = $null -ne (Get-AwayViteProcess)
 
@@ -66,12 +71,19 @@ if (-not $ForceRestart -and $apiAlive -and $webAlive) {
     Write-Output "BUILD_NUMBER=$buildNumber"
     Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
     Write-Output 'mode=reuse'
+    $null = Start-AwayFfmpeg -RepoRoot $repoRoot
+    $tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
+    Start-AwayCloudflaredGuard -RepoRoot $repoRoot
     Write-Output 'pantalla https://away'
     Write-Output 'api http://localhost:8080/api/health'
+    Write-Output "internet=$(if ($internet) { 'si' } else { 'no' })"
     Write-Output "tunnel $($tunnel.TunnelUrl)"
     Write-Output "tiktok-redirect $($tunnel.RedirectUri)"
-    if (-not $tunnel.Reused) {
+    if ($tunnel.Available -and -not $tunnel.Reused) {
         Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
+    }
+    if (-not $tunnel.Available) {
+        Write-Output 'El túnel de TikTok no está disponible.'
     }
     Write-Output 'postgres no se tocó'
     exit 0
@@ -102,9 +114,20 @@ $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
 if (-not $npm) { $npm = Get-Command npm -ErrorAction SilentlyContinue }
 if (-not $npm) { throw 'No se encontró npm en el PATH.' }
 
+if (-not (Test-Path (Join-Path $repoRoot 'a-way-web\node_modules'))) {
+    if (-not $internet) {
+        throw 'Falta a-way-web\node_modules y no hay internet. Instala las dependencias cuando haya conexión.'
+    }
+}
+
+$mavenArgs = @('-DskipTests', "-Dbuild.number=$buildNumber", 'spring-boot:run')
+if (-not $internet) {
+    $mavenArgs = @('-o') + $mavenArgs
+}
+
 Write-Output "Iniciando API con Maven (BUILD_NUMBER=$buildNumber)..."
 $api = Start-Process -FilePath $mvn.Source `
-    -ArgumentList @('-DskipTests', "-Dbuild.number=$buildNumber", 'spring-boot:run') `
+    -ArgumentList $mavenArgs `
     -WorkingDirectory (Join-Path $repoRoot 'a-way-core') `
     -PassThru -NoNewWindow `
     -RedirectStandardOutput $apiOut `
@@ -165,14 +188,22 @@ if (-not $okWeb) {
     throw "Vite no quedó listo a tiempo. Revisa $webOut / $webErr"
 }
 
+$null = Start-AwayFfmpeg -RepoRoot $repoRoot
+$tunnel = Start-AwayCloudflaredTunnel -RepoRoot $repoRoot -LogsDir $logs -TargetUrl 'http://localhost:8080'
+Start-AwayCloudflaredGuard -RepoRoot $repoRoot
+
 Write-Output "BUILD_NUMBER=$buildNumber"
 Write-Output "version=$((Get-Date).ToString('yyyy.MM.dd')).$buildNumber"
 Write-Output 'mode=restart'
 Write-Output 'pantalla https://away'
 Write-Output 'api http://localhost:8080/api/health'
+Write-Output "internet=$(if ($internet) { 'si' } else { 'no' })"
 Write-Output "tunnel $($tunnel.TunnelUrl)"
 Write-Output "tiktok-redirect $($tunnel.RedirectUri)"
-if (-not $tunnel.Reused) {
+if ($tunnel.Available -and -not $tunnel.Reused) {
     Write-Output 'Si el tunnel es nuevo o cambió, actualiza el Redirect URI en TikTok Developers con tiktok-redirect.'
+}
+if (-not $tunnel.Available) {
+    Write-Output 'El túnel de TikTok no está disponible.'
 }
 Write-Output 'postgres no se tocó'

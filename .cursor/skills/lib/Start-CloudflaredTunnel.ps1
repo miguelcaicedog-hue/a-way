@@ -25,6 +25,18 @@ function Invoke-DockerQuiet {
     }
 }
 
+function New-AwayTunnelUnavailable {
+    param([string]$ContainerName = 'away-cloudflared')
+    return [pscustomobject]@{
+        ContainerName = $ContainerName
+        TunnelUrl     = 'no disponible'
+        RedirectUri   = 'no disponible'
+        Cors          = ''
+        Reused        = $true
+        Available     = $false
+    }
+}
+
 function Get-AwayCloudflaredUrlFromLogs {
     param([string]$ContainerName = 'away-cloudflared')
 
@@ -122,14 +134,21 @@ function Start-AwayCloudflaredTunnel {
         [Parameter(Mandatory = $true)]
         [string]$LogsDir,
         [string]$TargetUrl = 'http://host.docker.internal:8080',
-        [string]$ContainerName = 'away-cloudflared'
+        [string]$ContainerName = 'away-cloudflared',
+        [int]$TimeoutSec = 20
     )
+
+    if (-not (Test-AwayInternet)) {
+        Write-Output 'Sin internet: el túnel de TikTok no está disponible. La aplicación local continúa.'
+        return (New-AwayTunnelUnavailable -ContainerName $ContainerName)
+    }
 
     Push-Location $RepoRoot
     try {
         $composeVersion = Invoke-DockerQuiet -Args @('compose', 'version')
         if ($composeVersion.ExitCode -ne 0) {
-            throw 'Docker Compose no respondió. Comprueba que Docker Desktop esté en ejecución (cloudflared corre como contenedor).'
+            Write-Output 'Aviso: Docker Compose no respondió para el túnel de TikTok. La aplicación local continúa.'
+            return (New-AwayTunnelUnavailable -ContainerName $ContainerName)
         }
 
         # Evitar túneles viejos del binario en Windows.
@@ -137,6 +156,7 @@ function Start-AwayCloudflaredTunnel {
 
         New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
         $outLog = Join-Path $LogsDir 'cloudflared.docker.log'
+        $deadline = (Get-Date).AddSeconds($TimeoutSec)
 
         $url = $null
         $reused = $false
@@ -155,21 +175,24 @@ function Start-AwayCloudflaredTunnel {
             Write-Output "Iniciando cloudflared (Docker) tunnel --url $TargetUrl ..."
             cmd /c "docker compose stop cloudflared >nul 2>&1"
             cmd /c "docker rm -f $ContainerName >nul 2>&1"
-            $up = Invoke-DockerQuiet -Args @('compose', 'up', '-d', 'cloudflared')
+            $up = Invoke-DockerQuiet -Args @('compose', 'up', '-d', '--pull', 'never', 'cloudflared')
             Write-Output $up.Output.Trim()
             if ($up.ExitCode -ne 0) {
-                throw 'No se pudo iniciar el servicio cloudflared (docker compose up -d cloudflared).'
+                Write-Output 'Aviso: no se pudo iniciar cloudflared. El túnel de TikTok no está disponible; la aplicación local continúa.'
+                return (New-AwayTunnelUnavailable -ContainerName $ContainerName)
             }
 
-            for ($i = 1; $i -le 30; $i++) {
+            $i = 0
+            while ((Get-Date) -lt $deadline) {
+                $i++
                 if (-not (Test-AwayCloudflaredRunning -ContainerName $ContainerName)) {
                     $failLogs = Invoke-DockerQuiet -Args @('logs', '--tail', '40', $ContainerName)
                     Write-Output $failLogs.Output.Trim()
-                    throw "El contenedor $ContainerName no quedó en ejecución. Revisa: docker logs $ContainerName"
+                    Write-Output "Aviso: el contenedor $ContainerName no quedó en ejecución. El túnel de TikTok no está disponible; la aplicación local continúa."
+                    return (New-AwayTunnelUnavailable -ContainerName $ContainerName)
                 }
                 $url = Get-AwayCloudflaredUrlFromLogs -ContainerName $ContainerName
                 if ($url -and (Test-AwayCloudflaredLogsHealthy -ContainerName $ContainerName)) {
-                    Start-Sleep -Seconds 1
                     if (Test-AwayCloudflaredUrlReachable -TunnelUrl $url) {
                         break
                     }
@@ -187,22 +210,22 @@ function Start-AwayCloudflaredTunnel {
             $failLogs = Invoke-DockerQuiet -Args @('logs', '--tail', '40', $ContainerName)
             Set-Content -Path $outLog -Value $failLogs.Output -Encoding utf8
             Write-Output $failLogs.Output.Trim()
-            throw "No se obtuvo la URL pública de cloudflared. Revisa docker logs $ContainerName o $outLog"
+            Write-Output "Aviso: no se obtuvo la URL pública de cloudflared en $TimeoutSec segundos. El túnel de TikTok no está disponible; la aplicación local continúa."
+            return (New-AwayTunnelUnavailable -ContainerName $ContainerName)
         }
 
-        # Tras recrear, si DNS aún no propaga, reintentar un poco más sin fallar si ya hay URL registrada.
         if (-not $reused) {
             $ok = $false
-            for ($j = 1; $j -le 10; $j++) {
+            while ((Get-Date) -lt $deadline) {
                 if (Test-AwayCloudflaredUrlReachable -TunnelUrl $url) {
                     $ok = $true
                     break
                 }
-                Write-Output "tunnel-ready-wait $j"
+                Write-Output 'tunnel-ready-wait'
                 Start-Sleep -Seconds 1
             }
             if (-not $ok) {
-                Write-Output "Aviso: el túnel $url aún no responde por HTTP; se usará igual (revisa DNS/red)."
+                Write-Output "Aviso: el túnel $url aún no responde por HTTP dentro de $TimeoutSec segundos; se usará igual si ya quedó registrado."
             }
         }
 
@@ -233,7 +256,11 @@ function Start-AwayCloudflaredTunnel {
             RedirectUri   = $redirect
             Cors          = $cors
             Reused        = $reused
+            Available     = $true
         }
+    } catch {
+        Write-Output "Aviso: el túnel de TikTok no quedó disponible ($($_.Exception.Message)). La aplicación local continúa."
+        return (New-AwayTunnelUnavailable -ContainerName $ContainerName)
     } finally {
         Pop-Location
     }

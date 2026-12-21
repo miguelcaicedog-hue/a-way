@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16
+    pull_policy: missing
     environment:
       POSTGRES_DB: away
       POSTGRES_USER: away
@@ -19,8 +20,10 @@ services:
   a-way-core:
     build:
       context: ./a-way-core
+      pull: false
       args:
         BUILD_NUMBER: ${BUILD_NUMBER:-1}
+        OFFLINE_BUILD: ${OFFLINE_BUILD:-0}
     environment:
       APP_CIFRADO_LLAVE: ${APP_CIFRADO_LLAVE}
       APP_SECRETOS_DIR: /away-data
@@ -50,8 +53,10 @@ services:
   a-way-web:
     build:
       context: ./a-way-web
+      pull: false
       args:
         BUILD_NUMBER: ${BUILD_NUMBER:-1}
+        OFFLINE_BUILD: ${OFFLINE_BUILD:-0}
     depends_on:
       - a-way-core
     ports:
@@ -64,6 +69,7 @@ services:
   # Sirve tanto si a-way-core corre en Docker como con Maven en Windows.
   cloudflared:
     image: cloudflare/cloudflared:latest
+    pull_policy: missing
     container_name: away-cloudflared
     command: ["tunnel", "--url", "http://host.docker.internal:8080"]
     extra_hosts:
@@ -74,6 +80,7 @@ services:
   # recrea cloudflared, escribe .tiktok-tunnel-url y reinicia a-way-core con el redirect nuevo.
   cloudflared-guard:
     image: docker:27-cli
+    pull_policy: missing
     container_name: away-cloudflared-guard
     working_dir: /work
     environment:
@@ -83,6 +90,7 @@ services:
       CHECK_INTERVAL_SEC: ${CLOUDFLARED_GUARD_INTERVAL_SEC:-60}
       RECREATE_COOLDOWN_SEC: ${CLOUDFLARED_GUARD_COOLDOWN_SEC:-120}
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-a-way}
+      APP_CIFRADO_LLAVE: ${APP_CIFRADO_LLAVE:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - .:/work
@@ -96,6 +104,7 @@ services:
   # sobre el volumen compartido /away-data (mismo path en core y en ffmpeg).
   ffmpeg:
     image: lscr.io/linuxserver/ffmpeg:latest
+    pull_policy: missing
     container_name: away-ffmpeg
     entrypoint: ["/bin/sh", "-c", "sleep infinity"]
     volumes:
