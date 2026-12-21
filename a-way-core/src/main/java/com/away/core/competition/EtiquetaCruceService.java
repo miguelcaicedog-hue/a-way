@@ -29,7 +29,7 @@ public class EtiquetaCruceService {
 
     /**
      * Etiqueta del participante pendiente que viene del ganador de otro cruce.
-     * En la final se usa finalista 1 o finalista 2. En las demás llaves se usa
+     * En la final se usa FINALISTA 1 o FINALISTA 2. En las demás llaves se usa
      * el nombre de la fase de origen y el número del partido programado.
      * Si el cruce de destino no se conoce, se conserva el orden interno del origen.
      */
@@ -39,7 +39,7 @@ public class EtiquetaCruceService {
             return null;
         }
         if (destino == null) {
-            return "Ganador " + origen.getOrden();
+            return "GANADOR " + origen.getOrden();
         }
         Map<UUID, Fase> fasesCategoria = new HashMap<>();
         for (Fase fase : fases.findByIdCategoriaAndEstadoOrderByOrdenAsc(origen.getIdCategoria(), "ACTIVO")) {
@@ -47,17 +47,17 @@ public class EtiquetaCruceService {
         }
         Fase faseDestino = fasesCategoria.get(destino.getIdFase());
         if (faseDestino != null && esFinal(faseDestino.getNombre())) {
-            return "finalista " + (ladoLocalDestino ? 1 : 2);
+            return "FINALISTA " + (ladoLocalDestino ? 1 : 2);
         }
         Fase faseOrigen = fasesCategoria.get(origen.getIdFase());
         String nombreFase = faseOrigen == null || faseOrigen.getNombre() == null
                 ? ""
-                : faseOrigen.getNombre().trim().toLowerCase(Locale.forLanguageTag("es"));
+                : faseOrigen.getNombre().trim().toUpperCase(Locale.forLanguageTag("es"));
         int numero = numeroPartido(origen);
         if (nombreFase.isEmpty()) {
-            return "ganador " + numero;
+            return "GANADOR " + numero;
         }
-        return "ganador " + nombreFase + " " + numero;
+        return "GANADOR " + nombreFase + " " + numero;
     }
 
     /**
