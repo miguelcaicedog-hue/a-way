@@ -339,7 +339,9 @@ public class ClasificacionService {
                     local.equipo,
                     visita.equipo,
                     marcador.completo ? marcador.golesLocal : null,
-                    marcador.completo ? marcador.golesVisita : null));
+                    marcador.completo ? marcador.golesVisita : null,
+                    tieneLado(cruce, true),
+                    tieneLado(cruce, false)));
         }
         return new ClasificacionViews.RondaView(fase.getNombre(), fase.getOrden(), lado, llaves);
     }

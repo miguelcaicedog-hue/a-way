@@ -64,9 +64,11 @@ public class ClasificacionViews {
         private final boolean visitaEquipo;
         private final Integer golesLocal;
         private final Integer golesVisita;
+        private final boolean localConfigurado;
+        private final boolean visitaConfigurado;
 
         public LlaveView(String id, String local, String visita, boolean localEquipo, boolean visitaEquipo,
-                         Integer golesLocal, Integer golesVisita) {
+                         Integer golesLocal, Integer golesVisita, boolean localConfigurado, boolean visitaConfigurado) {
             this.id = id;
             this.local = local;
             this.visita = visita;
@@ -74,6 +76,8 @@ public class ClasificacionViews {
             this.visitaEquipo = visitaEquipo;
             this.golesLocal = golesLocal;
             this.golesVisita = golesVisita;
+            this.localConfigurado = localConfigurado;
+            this.visitaConfigurado = visitaConfigurado;
         }
 
         public String getId() {
@@ -102,6 +106,14 @@ public class ClasificacionViews {
 
         public Integer getGolesVisita() {
             return golesVisita;
+        }
+
+        public boolean isLocalConfigurado() {
+            return localConfigurado;
+        }
+
+        public boolean isVisitaConfigurado() {
+            return visitaConfigurado;
         }
     }
 }

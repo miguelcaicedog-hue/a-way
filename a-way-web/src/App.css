@@ -2582,6 +2582,36 @@ button.silbato.boton-penales:disabled {
   border-left: 2px solid #163a5f;
 }
 
+.cuadro-lado.izquierda .cuadro-pareja:not(.sola)::after,
+.cuadro-lado.derecha .cuadro-pareja:not(.sola)::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1px);
+  width: 0.8rem;
+  border-top: 2px solid #163a5f;
+}
+
+.cuadro-lado.izquierda .cuadro-pareja:not(.sola)::after {
+  right: -1.6rem;
+}
+
+.cuadro-lado.derecha .cuadro-pareja:not(.sola)::after {
+  left: -1.6rem;
+}
+
+.cuadro-lado.izquierda .cuadro-pareja.sola::before,
+.cuadro-lado.derecha .cuadro-pareja.sola::before {
+  width: 1.6rem;
+}
+
+.cuadro-lado.izquierda .cuadro-pareja.sola::before {
+  right: -1.6rem;
+}
+
+.cuadro-lado.derecha .cuadro-pareja.sola::before {
+  left: -1.6rem;
+}
+
 .cuadro-lado.izquierda .cuadro-pareja.sola::before,
 .cuadro-lado.derecha .cuadro-pareja.sola::before {
   top: 50%;

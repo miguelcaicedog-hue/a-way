@@ -12,6 +12,8 @@ type Llave = {
   visitaEquipo: boolean
   golesLocal: number | null
   golesVisita: number | null
+  localConfigurado: boolean
+  visitaConfigurado: boolean
 }
 
 type Ronda = {
@@ -45,10 +47,13 @@ function Tarjeta({ llave }: { llave: Llave }) {
   const hayMarcador = llave.golesLocal != null && llave.golesVisita != null
   const localGana = hayMarcador && llave.golesLocal! > llave.golesVisita!
   const visitaGana = hayMarcador && llave.golesVisita! > llave.golesLocal!
+  const paseDirecto = llave.localConfigurado !== llave.visitaConfigurado
+  const mostrarLocal = !paseDirecto || llave.localConfigurado
+  const mostrarVisita = !paseDirecto || llave.visitaConfigurado
   return (
-    <article className="cuadro-llave">
-      <Casillero nombre={llave.local} equipo={llave.localEquipo} goles={llave.golesLocal} gana={localGana} />
-      <Casillero nombre={llave.visita} equipo={llave.visitaEquipo} goles={llave.golesVisita} gana={visitaGana} />
+    <article className={paseDirecto ? 'cuadro-llave pase-directo' : 'cuadro-llave'}>
+      {mostrarLocal && <Casillero nombre={llave.local} equipo={llave.localEquipo} goles={llave.golesLocal} gana={localGana} />}
+      {mostrarVisita && <Casillero nombre={llave.visita} equipo={llave.visitaEquipo} goles={llave.golesVisita} gana={visitaGana} />}
     </article>
   )
 }
