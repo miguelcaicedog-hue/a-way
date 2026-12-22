@@ -7,5 +7,5 @@ import java.util.UUID;
 
 public interface RolMenuRepository extends JpaRepository<RolMenu, UUID> {
 
-    List<RolMenu> findByRolAndEstado(String rol, String estado);
+    List<RolMenu> findByIdLigaAndRolAndEstado(UUID idLiga, String rol, String estado);
 }

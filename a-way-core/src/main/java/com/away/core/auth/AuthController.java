@@ -127,7 +127,7 @@ public class AuthController {
                 .collect(Collectors.toList());
         return new UserProfile(user.getUsername(), user.getDisplayName(), user.isMaster(),
                 user.getFoto() != null && user.getFoto().length > 0, sessionTimeoutMinutes, memberships,
-                menuRoles.opcionesDe(user));
+                menuRoles.opcionesDe(user, null));
     }
 
     public static class FotoRequest {

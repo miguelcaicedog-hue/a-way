@@ -6,6 +6,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.security.Principal;
+import java.util.UUID;
 
 @Component
 public class MenuRolInterceptor implements HandlerInterceptor {
@@ -26,7 +27,7 @@ public class MenuRolInterceptor implements HandlerInterceptor {
         if (principal == null) {
             return true;
         }
-        if (menus.permite(principal.getName(), opcion)) {
+        if (menus.permite(principal.getName(), opcion, ligaDe(request))) {
             return true;
         }
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -34,6 +35,32 @@ public class MenuRolInterceptor implements HandlerInterceptor {
         response.setCharacterEncoding("UTF-8");
         response.getWriter().write("{\"error\":\"No tienes permiso para esta opción\"}");
         return false;
+    }
+
+    private UUID ligaDe(HttpServletRequest request) {
+        UUID leagueId = uuid(request.getParameter("leagueId"));
+        if (leagueId != null) {
+            return leagueId;
+        }
+        UUID editionId = uuid(request.getParameter("editionId"));
+        if (editionId != null) {
+            UUID liga = menus.ligaDeEdicion(editionId);
+            if (liga != null) {
+                return liga;
+            }
+        }
+        return uuid(request.getHeader("X-Liga-Id"));
+    }
+
+    private UUID uuid(String valor) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(valor.trim());
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     private String ruta(HttpServletRequest request) {

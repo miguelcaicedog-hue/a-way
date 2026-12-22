@@ -15,6 +15,9 @@ public class RolMenu {
     @Column(name = "id_rol_menu")
     private UUID id;
 
+    @Column(name = "id_liga", nullable = false)
+    private UUID idLiga;
+
     @Column(nullable = false, length = 20)
     private String rol;
 
@@ -48,6 +51,14 @@ public class RolMenu {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public UUID getIdLiga() {
+        return idLiga;
+    }
+
+    public void setIdLiga(UUID idLiga) {
+        this.idLiga = idLiga;
     }
 
     public String getRol() {

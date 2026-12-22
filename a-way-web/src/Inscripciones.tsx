@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { api } from './api'
+import { api, encabezadoLiga } from './api'
 import { useFocoEdicion } from './foco'
 
 type Profile = {
@@ -266,6 +266,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
       const response = await fetch(`/api/inscripciones/jugadores/${editor.id}`, {
         method: 'PUT',
         credentials: 'include',
+        headers: encabezadoLiga(),
         body,
       })
       const payload = await response.json().catch(() => ({}))

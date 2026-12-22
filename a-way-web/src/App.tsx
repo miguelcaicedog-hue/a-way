@@ -1,7 +1,7 @@
 ﻿import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import logoSistema from './assets/logo-sistema.png'
 import './App.css'
-import { api } from './api'
+import { api, fijarLigaSeleccionada } from './api'
 import { ArbitrosScreen } from './Arbitros'
 import { CategoryScreen, EditionScreen, LeagueScreen, PlayerScreen, TeamScreen } from './Catalog'
 import { CalendarioScreen } from './Calendario'
@@ -287,6 +287,7 @@ function App() {
   const [editionId, setEditionId] = useState('')
   const [scopeVersion, setScopeVersion] = useState(0)
   const [ahora, setAhora] = useState(() => new Date())
+  const [ligaOpciones, setLigaOpciones] = useState('')
 
   function abrirSeccion(id: SectionId, equipo?: { categoryId: string; teamId: string }) {
     if (id === 'jugadores') {
@@ -431,6 +432,50 @@ function App() {
       cancelled = true
     }
   }, [leagueId, scopeVersion])
+
+  useEffect(() => {
+    fijarLigaSeleccionada(leagueId)
+  }, [leagueId])
+
+  useEffect(() => {
+    if (!profile || !leagueId) {
+      return
+    }
+    if (profile.master) {
+      setLigaOpciones(leagueId)
+      return
+    }
+    let cancelled = false
+    api<string[]>(`/api/menu-roles/opciones?leagueId=${leagueId}`)
+      .then((opciones) => {
+        if (cancelled) {
+          return
+        }
+        setProfile((actual) => (actual ? { ...actual, opciones } : actual))
+        setLigaOpciones(leagueId)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProfile((actual) => (actual ? { ...actual, opciones: [] } : actual))
+          setLigaOpciones(leagueId)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [leagueId, profile?.username, profile?.master])
+
+  useEffect(() => {
+    if (!profile || profile.master || !leagueId || ligaOpciones !== leagueId || section === 'inicio') {
+      return
+    }
+    if (section === 'usuarios' || section === 'menu-roles') {
+      return
+    }
+    if (!(profile.opciones ?? []).includes(section)) {
+      setSection('inicio')
+    }
+  }, [profile, leagueId, ligaOpciones, section])
 
   async function onLogin(event: FormEvent) {
     event.preventDefault()
@@ -728,7 +773,10 @@ function App() {
           </label>
           <span className="reloj">{reloj(ahora)}</span>
           <span className="session-usuario">
-            <FotoSesion hasFoto={profile.hasFoto} onActualizada={setProfile} />
+            <FotoSesion
+              hasFoto={profile.hasFoto}
+              onActualizada={(siguiente) => setProfile((actual) => (actual ? { ...siguiente, opciones: actual.opciones } : siguiente))}
+            />
             {profile.displayName}
           </span>
           <button type="button" onClick={onLogout}>
@@ -825,7 +873,7 @@ function App() {
           <TikTokVideosScreen key={`${leagueId}-${editionId}`} profile={profile} leagueId={leagueId} editionId={editionId} />
         )}
         {section === 'usuarios' && <UsuariosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
-        {section === 'menu-roles' && <MenuRolesScreen profile={profile} />}
+        {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'cambio-clave' && <CambioClaveScreen />}
       </main>
       </div>

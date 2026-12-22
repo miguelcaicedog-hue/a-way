@@ -175,7 +175,7 @@ function hijosVisibles(rama: Rama) {
   return rama.hijos
 }
 
-export function MenuRolesScreen({ profile }: { profile: Profile }) {
+export function MenuRolesScreen({ profile, leagueId }: { profile: Profile; leagueId: string }) {
   const [rol, setRol] = useState('ADMINISTRATIVO')
   const [activas, setActivas] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
@@ -183,13 +183,13 @@ export function MenuRolesScreen({ profile }: { profile: Profile }) {
   const [guardando, setGuardando] = useState(false)
 
   useEffect(() => {
-    if (!profile.master) {
+    if (!profile.master || !leagueId) {
       return
     }
     let cancelado = false
     setAviso(null)
     setError(null)
-    api<NodoApi[]>(`/api/menu-roles?rol=${rol}`)
+    api<NodoApi[]>(`/api/menu-roles?leagueId=${leagueId}&rol=${rol}`)
       .then((nodos) => {
         if (cancelado) {
           return
@@ -213,7 +213,7 @@ export function MenuRolesScreen({ profile }: { profile: Profile }) {
     return () => {
       cancelado = true
     }
-  }, [rol, profile.master])
+  }, [rol, profile.master, leagueId])
 
   function fijar(ids: string[], marcado: boolean) {
     setActivas((previo) => {
@@ -232,6 +232,10 @@ export function MenuRolesScreen({ profile }: { profile: Profile }) {
 
   async function guardar(event: FormEvent) {
     event.preventDefault()
+    if (!leagueId) {
+      setError('Selecciona una liga.')
+      return
+    }
     setError(null)
     setAviso(null)
     setGuardando(true)
@@ -245,7 +249,7 @@ export function MenuRolesScreen({ profile }: { profile: Profile }) {
       habilitados.push(`opcion:${id}`)
     }
     try {
-      await api<NodoApi[]>('/api/menu-roles', { method: 'PUT', body: JSON.stringify({ rol, habilitados }) })
+      await api<NodoApi[]>('/api/menu-roles', { method: 'PUT', body: JSON.stringify({ leagueId, rol, habilitados }) })
       setAviso('Menú guardado')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo guardar el menú')
@@ -256,6 +260,10 @@ export function MenuRolesScreen({ profile }: { profile: Profile }) {
 
   if (!profile.master) {
     return <p>Solo el master administra el menú de roles.</p>
+  }
+
+  if (!leagueId) {
+    return <p>Selecciona una liga.</p>
   }
 
   return (

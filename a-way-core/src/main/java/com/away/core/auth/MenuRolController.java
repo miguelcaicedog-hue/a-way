@@ -6,8 +6,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
+import java.security.Principal;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/menu-roles")
@@ -20,18 +24,35 @@ public class MenuRolController {
     }
 
     @GetMapping
-    public List<MenuRolService.NodoView> listar(@RequestParam String rol) {
-        return menus.listar(rol);
+    public List<MenuRolService.NodoView> listar(@RequestParam UUID leagueId, @RequestParam String rol) {
+        return menus.listar(leagueId, rol);
+    }
+
+    @GetMapping("/opciones")
+    public List<String> opciones(@RequestParam UUID leagueId, Principal principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        return menus.opcionesDe(principal.getName(), leagueId);
     }
 
     @PutMapping
     public List<MenuRolService.NodoView> guardar(@RequestBody GuardarRequest request) {
-        return menus.guardar(request.getRol(), request.getHabilitados());
+        return menus.guardar(request.getLeagueId(), request.getRol(), request.getHabilitados());
     }
 
     public static class GuardarRequest {
+        private UUID leagueId;
         private String rol;
         private List<String> habilitados;
+
+        public UUID getLeagueId() {
+            return leagueId;
+        }
+
+        public void setLeagueId(UUID leagueId) {
+            this.leagueId = leagueId;
+        }
 
         public String getRol() {
             return rol;
