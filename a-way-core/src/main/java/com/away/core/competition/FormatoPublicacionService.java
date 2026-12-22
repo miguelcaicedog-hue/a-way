@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 @Service
 public class FormatoPublicacionService {
 
-    static final List<String> TIPOS = Arrays.asList("GOLEADORES", "RESULTADOS", "POSICIONES", "HORARIOS");
+    static final List<String> TIPOS = Arrays.asList("GOLEADORES", "RESULTADOS", "POSICIONES", "HORARIOS", "CLASIFICACION");
     static final List<String> COLUMNAS_POSICIONES = Arrays.asList(
             "POSICION", "EQUIPO", "PJ", "G", "E", "P", "PTS", "GF", "GC", "DIF");
     static final String COLUMNAS_INICIALES = "POSICION,EQUIPO,PJ,PTS,DIF";
@@ -149,7 +149,7 @@ public class FormatoPublicacionService {
     private void aplicarTablas(FormatoPublicacion formato, List<FormatoPublicacionViews.TablaRequest> pedidos,
                                String imagenPlantilla, String usuario) {
         if (pedidos == null || pedidos.size() != TIPOS.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes enviar el estilo de goleadores, resultados, posiciones y horarios");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes enviar el estilo de goleadores, resultados, posiciones, horarios y cuadro de clasificación");
         }
         List<FormatoPublicacionTabla> filas = tablas.findByIdLigaAndEstado(formato.getIdLiga(), "ACTIVO");
         for (String tipo : TIPOS) {
@@ -299,7 +299,7 @@ public class FormatoPublicacionService {
         tabla.setTitulo(tituloDefecto(tipo));
         tabla.setTituloX(196);
         tabla.setTituloY(18);
-        tabla.setTituloTamano(64);
+        tabla.setTituloTamano("CLASIFICACION".equals(tipo) ? 48 : 64);
         tabla.setSubtituloX(196);
         tabla.setSubtituloY(96);
         tabla.setSubtituloTamano(36);
@@ -339,6 +339,9 @@ public class FormatoPublicacionService {
         }
         if ("HORARIOS".equals(tipo)) {
             return "HORARIOS";
+        }
+        if ("CLASIFICACION".equals(tipo)) {
+            return "CUADRO DE CLASIFICACIÓN";
         }
         return "GOLEADORES";
     }

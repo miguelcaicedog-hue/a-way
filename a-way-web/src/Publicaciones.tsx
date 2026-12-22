@@ -5,6 +5,7 @@ import { FechaCampo } from './Fecha'
 import {
   dibujarPublicacion,
   type ColumnaImagen,
+  type CuadroImagen,
   type FilaImagen,
   type Formato,
   type TablaEstilo,
@@ -54,6 +55,7 @@ const TIPOS = [
   { id: 'RESULTADOS', titulo: 'RESULTADOS', etiqueta: 'Resultados' },
   { id: 'POSICIONES', titulo: 'TABLA DE POSICIONES', etiqueta: 'Tabla de posiciones' },
   { id: 'HORARIOS', titulo: 'HORARIOS', etiqueta: 'Horarios de partidos' },
+  { id: 'CLASIFICACION', titulo: 'CUADRO DE CLASIFICACIÓN', etiqueta: 'Fase de Grupos' },
 ] as const
 
 const LETRAS = [
@@ -193,6 +195,7 @@ export function PublicacionesScreen({
   const [grupoId, setGrupoId] = useState('')
   const [partidos, setPartidos] = useState<Partido[]>([])
   const [horarios, setHorarios] = useState<Horario[]>([])
+  const [cuadro, setCuadro] = useState<CuadroImagen | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
@@ -254,16 +257,23 @@ export function PublicacionesScreen({
   }, [editionId, categoryId])
 
   useEffect(() => {
-    if (!editionId || !categoryId || !fecha) {
+    if (!editionId || !categoryId || (!fecha && tipo !== 'CLASIFICACION')) {
       setGoleadores([])
       setGrupos([])
       setPartidos([])
       setHorarios([])
+      setCuadro(null)
       return
     }
     let activo = true
-    const params = new URLSearchParams({ editionId, categoryId, fecha })
-    const consulta = tipo === 'GOLEADORES'
+    setCuadro(null)
+    const params = new URLSearchParams({ editionId, categoryId })
+    if (fecha) params.set('fecha', fecha)
+    const consulta = tipo === 'CLASIFICACION'
+      ? api<CuadroImagen>(`/api/clasificacion?${params.toString()}`).then((panel) => {
+          if (activo) setCuadro(panel)
+        })
+      : tipo === 'GOLEADORES'
       ? api<{ goleadores: Goleador[] }>(`/api/goleadores?${params.toString()}`).then((panel) => {
           if (activo) setGoleadores(panel.goleadores)
         })
@@ -376,7 +386,14 @@ export function PublicacionesScreen({
     const nombreGrupo = tipo === 'POSICIONES'
       ? (grupos.find((item) => (item.id ?? item.nombre) === grupoId)?.nombre ?? '')
       : ''
-    dibujarPublicacion(nodo, formato, tipo, titulo, fecha, columnas, filas, () => serie.current === token, nombreCategoria, nombreGrupo)
+    const fechaImagen = tipo === 'CLASIFICACION' ? (cuadro?.fecha ?? fecha) : fecha
+    dibujarPublicacion(
+      nodo, formato, tipo, titulo, fechaImagen,
+      tipo === 'CLASIFICACION' ? [] : columnas,
+      tipo === 'CLASIFICACION' ? [] : filas,
+      () => serie.current === token, nombreCategoria, nombreGrupo,
+      tipo === 'CLASIFICACION' && cuadro ? cuadro : undefined,
+    )
       .then(() => {
         if (serie.current === token) {
           setError((actual) => (actual && /is not defined|fondo de la publicación|plantilla|estilo de la tabla|preparar la imagen/.test(actual) ? null : actual))
@@ -385,7 +402,7 @@ export function PublicacionesScreen({
       .catch((caught: Error) => {
         if (serie.current === token) setError(caught.message)
       })
-  }, [formato, tipo, fecha, columnas, filas, categorias, categoryId, grupos, grupoId])
+  }, [formato, tipo, fecha, columnas, filas, categorias, categoryId, grupos, grupoId, cuadro])
 
   function cambiar<K extends keyof Formato>(campo: K, valor: Formato[K]) {
     setFormato((actual) => (actual ? { ...actual, [campo]: valor } : actual))
@@ -451,7 +468,8 @@ export function PublicacionesScreen({
       const url = URL.createObjectURL(blob)
       const enlace = document.createElement('a')
       enlace.href = url
-      enlace.download = `${titulo}${fecha ? `-${fecha}` : ''}.png`
+      const dia = tipo === 'CLASIFICACION' ? (cuadro?.fecha ?? fecha) : fecha
+      enlace.download = `${titulo}${dia ? `-${dia}` : ''}.png`
       enlace.click()
       URL.revokeObjectURL(url)
     }, 'image/png')
@@ -545,7 +563,53 @@ export function PublicacionesScreen({
                   ? 'Tabla de posiciones'
                   : tabla.tipo === 'HORARIOS'
                     ? 'Tabla de horarios'
-                    : `Tabla de ${(TIPOS.find((item) => item.id === tabla.tipo)?.etiqueta ?? tabla.tipo).toLowerCase()}`
+                    : tabla.tipo === 'CLASIFICACION'
+                      ? 'Cuadro de clasificación'
+                      : `Tabla de ${(TIPOS.find((item) => item.id === tabla.tipo)?.etiqueta ?? tabla.tipo).toLowerCase()}`
+                if (tabla.tipo === 'CLASIFICACION') {
+                  return (
+                    <Grupo key={tabla.tipo} titulo={leyenda} plano>
+                      <label className="formato-texto">
+                        Fondo publicación
+                        <input
+                          value={tabla.fondoPublicacion}
+                          disabled={!writable}
+                          onChange={(event) => cambiarTabla(tabla.tipo, 'fondoPublicacion', event.target.value)}
+                        />
+                      </label>
+                      <p className="formato-nota">Si queda vacío, toma la imagen plantilla de la liga. La imagen del cuadro de clasificación se actualiza al cambiarlo.</p>
+                      <div className="formato-secciones">
+                        <Grupo titulo="Título" abierto>
+                          <label className="formato-texto">
+                            Texto
+                            <input
+                              value={tabla.titulo}
+                              disabled={!writable}
+                              onChange={(event) => cambiarTabla(tabla.tipo, 'titulo', event.target.value)}
+                            />
+                          </label>
+                          <Numero etiqueta="Tamaño" valor={tabla.tituloTamano} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'tituloTamano', valor)} />
+                          <Numero etiqueta="Posición X" valor={tabla.tituloX} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'tituloX', valor)} />
+                          <Numero etiqueta="Posición Y" valor={tabla.tituloY} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'tituloY', valor)} />
+                        </Grupo>
+                        <Grupo titulo="Subtítulo" abierto>
+                          <Numero etiqueta="Tamaño" valor={tabla.subtituloTamano} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'subtituloTamano', valor)} />
+                          <Numero etiqueta="Posición X" valor={tabla.subtituloX} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'subtituloX', valor)} />
+                          <Numero etiqueta="Posición Y" valor={tabla.subtituloY} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'subtituloY', valor)} />
+                        </Grupo>
+                        <Grupo titulo="Fecha" abierto>
+                          <Numero etiqueta="Tamaño del texto" valor={tabla.fechaTamano} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'fechaTamano', valor)} />
+                          <Numero etiqueta="Posición X" valor={tabla.fechaX} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'fechaX', valor)} />
+                          <Numero etiqueta="Posición Y" valor={tabla.fechaY} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'fechaY', valor)} />
+                        </Grupo>
+                        <Grupo titulo="Nombre de lugar" abierto>
+                          <Numero etiqueta="Tamaño" valor={tabla.lugarTamano} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'lugarTamano', valor)} />
+                          <Numero etiqueta="Posición Y" valor={tabla.lugarY} disabled={!writable} onChange={(valor) => cambiarTabla(tabla.tipo, 'lugarY', valor)} />
+                        </Grupo>
+                      </div>
+                    </Grupo>
+                  )
+                }
                 return (
                   <Grupo key={tabla.tipo} titulo={leyenda} plano>
                     <label className="formato-texto">

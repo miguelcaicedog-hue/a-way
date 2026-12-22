@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { IconoImagen } from './DescargarImagen'
 import { aDia, FechaCampo } from './Fecha'
+import { dibujarPublicacion, type Formato } from './publicacionImagen'
 
 type Category = { id: string; name: string }
 
@@ -100,6 +102,41 @@ export function ClasificacionScreen({
   const [fecha, setFecha] = useState<string | null>(null)
   const [cuadro, setCuadro] = useState<Cuadro | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [descargando, setDescargando] = useState(false)
+  const [errorDescarga, setErrorDescarga] = useState<string | null>(null)
+
+  async function descargarCuadro() {
+    if (!leagueId || !cuadro) return
+    setDescargando(true)
+    setErrorDescarga(null)
+    try {
+      const formato = await api<Formato>(`/api/formatos-publicacion?leagueId=${leagueId}`)
+      const canvas = document.createElement('canvas')
+      const titulo = formato.tablas.find((tabla) => tabla.tipo === 'CLASIFICACION')?.titulo || 'CUADRO DE CLASIFICACIÓN'
+      await dibujarPublicacion(
+        canvas, formato, 'CLASIFICACION', titulo, cuadro.fecha || fecha,
+        [], [], undefined, '', '', cuadro,
+      )
+      await new Promise<void>((resolve) => {
+        canvas.toBlob((blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob)
+            const enlace = document.createElement('a')
+            enlace.href = url
+            const categoria = categories.find((item) => item.id === categoryId)?.name ?? ''
+            enlace.download = `cuadro-clasificacion${categoria ? `-${categoria.toLowerCase().replace(/\s+/g, '-')}` : ''}${cuadro.fecha ? `-${cuadro.fecha}` : ''}.png`
+            enlace.click()
+            URL.revokeObjectURL(url)
+          }
+          resolve()
+        }, 'image/png')
+      })
+    } catch (caught) {
+      setErrorDescarga(caught instanceof Error ? caught.message : 'No se pudo descargar el cuadro')
+    } finally {
+      setDescargando(false)
+    }
+  }
 
   useEffect(() => {
     setCategories([])
@@ -176,6 +213,18 @@ export function ClasificacionScreen({
             Fecha
             <FechaCampo value={fecha} onChange={setFecha} ariaLabel="Fecha" />
           </label>
+          <span className="descarga-imagen">
+            <button
+              type="button"
+              className="con-icono"
+              disabled={descargando || !cuadro || rondas.length === 0}
+              onClick={descargarCuadro}
+            >
+              <IconoImagen />
+              {descargando ? 'Generando…' : 'DESCARGAR CUADRO'}
+            </button>
+            {errorDescarga && <span className="down">{errorDescarga}</span>}
+          </span>
         </form>
       )}
       {cuadro && rondas.length === 0 && <p>Esta categoría no tiene cruces de eliminación.</p>}

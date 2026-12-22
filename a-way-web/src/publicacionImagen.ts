@@ -108,6 +108,30 @@ export type FilaImagen = {
   valores: string[]
 }
 
+export type LlaveImagen = {
+  id: string
+  local: string | null
+  visita: string | null
+  localEquipo: boolean
+  visitaEquipo: boolean
+  golesLocal: number | null
+  golesVisita: number | null
+  localConfigurado: boolean
+  visitaConfigurado: boolean
+}
+
+export type RondaImagen = {
+  nombre: string
+  orden: number
+  lado: 'IZQUIERDA' | 'DERECHA' | 'CENTRO'
+  llaves: LlaveImagen[]
+}
+
+export type CuadroImagen = {
+  fecha: string
+  rondas: RondaImagen[]
+}
+
 export function fechaLarga(iso: string | null) {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) {
     return 'FECHA:'
@@ -230,6 +254,7 @@ export async function dibujarPublicacion(
   vigente: () => boolean = () => true,
   nombreCategoria = '',
   nombreGrupo = '',
+  cuadro?: CuadroImagen,
 ) {
   const tabla = formato.tablas.find((item) => item.tipo === tipo)
   if (!tabla) {
@@ -345,6 +370,10 @@ export async function dibujarPublicacion(
     ctx.textAlign = 'left'
   }
 
+  if (cuadro) {
+    dibujarCuadro(ctx, formato, tabla, cuadro, px, py)
+    return
+  }
   if (columnas.length === 0) {
     return
   }
@@ -481,4 +510,417 @@ export async function dibujarPublicacion(
   ctx.stroke()
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
+}
+
+type CasilleroCuadro = {
+  llave: LlaveImagen
+  x: number
+  y: number
+  alto: number
+  centro: number
+  ronda: number
+}
+
+type ColumnaCuadro = {
+  x: number
+  lado: 'IZQUIERDA' | 'DERECHA' | 'CENTRO'
+  rondas: { ronda: RondaImagen; tituloY: number }[]
+  casilleros: CasilleroCuadro[]
+  parejas: { casilleros: CasilleroCuadro[] }[]
+}
+
+function ranurasVisibles(llave: LlaveImagen) {
+  const paseDirecto = llave.localConfigurado !== llave.visitaConfigurado
+  const ranuras: { nombre: string | null; equipo: boolean; goles: number | null; gana: boolean }[] = []
+  const hayMarcador = llave.golesLocal != null && llave.golesVisita != null
+  if (!paseDirecto || llave.localConfigurado) {
+    ranuras.push({
+      nombre: llave.local,
+      equipo: llave.localEquipo,
+      goles: llave.golesLocal,
+      gana: hayMarcador && llave.golesLocal! > llave.golesVisita!,
+    })
+  }
+  if (!paseDirecto || llave.visitaConfigurado) {
+    ranuras.push({
+      nombre: llave.visita,
+      equipo: llave.visitaEquipo,
+      goles: llave.golesVisita,
+      gana: hayMarcador && llave.golesVisita! > llave.golesLocal!,
+    })
+  }
+  return ranuras
+}
+
+function dibujarCuadro(
+  ctx: CanvasRenderingContext2D,
+  formato: Formato,
+  tabla: TablaEstilo,
+  cuadro: CuadroImagen,
+  px: (valor: number) => number,
+  py: (valor: number) => number,
+) {
+  const rondas = cuadro.rondas ?? []
+  ctx.save()
+  ctx.shadowColor = 'transparent'
+  ctx.textBaseline = 'middle'
+
+  if (rondas.length === 0) {
+    ctx.font = fuente(px(22), 'Arial', true, false)
+    ctx.fillStyle = '#FFFFFF'
+    ctx.textAlign = 'center'
+    ctx.fillText('Esta categoría no tiene cruces de eliminación.', px(MARCO_ANCHO / 2), py(520))
+    ctx.restore()
+    return
+  }
+
+  let baseCabecera = 250
+  if (formato.tituloHabilitado !== false) baseCabecera = Math.max(baseCabecera, tabla.tituloY + tabla.tituloTamano)
+  if (formato.subtituloHabilitado !== false && formato.descripcion.trim()) {
+    baseCabecera = Math.max(baseCabecera, tabla.subtituloY + tabla.subtituloTamano)
+  }
+  if (formato.lugarHabilitado !== false && formato.nombreLugar.trim()) {
+    baseCabecera = Math.max(baseCabecera, tabla.lugarY + tabla.lugarTamano)
+  }
+  if (formato.fechaHabilitado !== false) {
+    baseCabecera = Math.max(baseCabecera, tabla.fechaY + formato.fechaAlto)
+  }
+  const arriba = Math.min(Math.max(276, baseCabecera + 18), 620)
+  const abajo = 790
+  const margen = 22
+  const anchoUtil = MARCO_ANCHO - margen * 2
+
+  const izquierda = rondas.filter((ronda) => ronda.lado === 'IZQUIERDA').sort((a, b) => a.orden - b.orden)
+  const derecha = rondas.filter((ronda) => ronda.lado === 'DERECHA').sort((a, b) => b.orden - a.orden)
+  const centro = rondas.filter((ronda) => ronda.lado === 'CENTRO').sort((a, b) => a.orden - b.orden)
+
+  const definiciones: { lado: ColumnaCuadro['lado']; rondas: RondaImagen[] }[] = [
+    ...izquierda.map((ronda) => ({ lado: 'IZQUIERDA' as const, rondas: [ronda] })),
+    ...(centro.length > 0 ? [{ lado: 'CENTRO' as const, rondas: centro }] : []),
+    ...derecha.map((ronda) => ({ lado: 'DERECHA' as const, rondas: [ronda] })),
+  ]
+  const cantidad = Math.max(1, definiciones.length)
+  const separacion = cantidad > 1 ? Math.min(34, (anchoUtil * 0.14) / (cantidad - 1)) : 0
+  const anchoColumna = (anchoUtil - separacion * (cantidad - 1)) / cantidad
+
+  const tituloAlto = 40
+  const separacionBaseRanuras = 12
+  const altoBaseRanura = 42
+  const separacionEntreCruces = 34
+  let escala = 1
+  definiciones.forEach((definicion) => {
+    const porRonda = (abajo - arriba - definicion.rondas.length * tituloAlto) / definicion.rondas.length
+    definicion.rondas.forEach((ronda) => {
+      const parejas = Math.max(1, Math.ceil(ronda.llaves.length / 2))
+      const altoNecesario = ronda.llaves.reduce((maximo, llave) => {
+        const ranuras = ranurasVisibles(llave).length
+        return Math.max(maximo, ranuras * altoBaseRanura + (ranuras > 1 ? separacionBaseRanuras : 0))
+      }, altoBaseRanura)
+      const disponible = porRonda / (definicion.lado === 'CENTRO' ? ronda.llaves.length || 1 : parejas)
+      if (altoNecesario + 14 > disponible) {
+        escala = Math.min(escala, Math.max(0.45, (disponible - 10) / altoNecesario))
+      }
+    })
+  })
+  const altoRanura = altoBaseRanura * escala
+
+  const altoDeLlave = (llave: LlaveImagen) => {
+    const ranuras = ranurasVisibles(llave).length
+    return ranuras * altoRanura + (ranuras > 1 ? separacionBaseRanuras * escala : 0)
+  }
+
+  const columnas: ColumnaCuadro[] = definiciones.map((definicion, indice) => {
+    const x = margen + indice * (anchoColumna + separacion)
+    const columna: ColumnaCuadro = { x, lado: definicion.lado, rondas: [], casilleros: [], parejas: [] }
+    const altoSeccion = (abajo - arriba) / definicion.rondas.length
+    definicion.rondas.forEach((ronda, indiceRonda) => {
+      const inicio = arriba + indiceRonda * altoSeccion
+      columna.rondas.push({ ronda, tituloY: inicio + tituloAlto / 2 })
+      const inicioLlaves = inicio + tituloAlto
+      const altoLlaves = altoSeccion - tituloAlto - (definicion.lado === 'CENTRO' && indiceRonda === definicion.rondas.length - 1 ? 0 : 0)
+      const grupos: LlaveImagen[][] = []
+      if (definicion.lado === 'CENTRO') {
+        ronda.llaves.forEach((llave) => grupos.push([llave]))
+      } else {
+        for (let i = 0; i < ronda.llaves.length; i += 2) grupos.push(ronda.llaves.slice(i, i + 2))
+      }
+      const altoGrupo = altoLlaves / Math.max(1, grupos.length)
+      grupos.forEach((grupo, indiceGrupo) => {
+        const grupoInicio = inicioLlaves + indiceGrupo * altoGrupo
+        const pareja: CasilleroCuadro[] = []
+        const hueco = separacionEntreCruces * escala
+        const altoBloque = grupo.reduce((suma, llave) => suma + altoDeLlave(llave), 0) + hueco * Math.max(0, grupo.length - 1)
+        let cursorY = grupoInicio + (altoGrupo - altoBloque) / 2
+        grupo.forEach((llave) => {
+          const alto = altoDeLlave(llave)
+          const centroY = cursorY + alto / 2
+          cursorY += alto + hueco
+          const casillero = { llave, x, y: centroY - alto / 2, alto, centro: centroY, ronda: indiceRonda }
+          pareja.push(casillero)
+          columna.casilleros.push(casillero)
+        })
+        columna.parejas.push({ casilleros: pareja })
+      })
+    })
+    return columna
+  })
+
+  const posicionesEtiqueta = (columna: ColumnaCuadro) => columna.rondas.map(({ tituloY }, indiceRonda) => {
+    const deRonda = columna.casilleros.filter((casillero) => casillero.ronda === indiceRonda)
+    const tope = deRonda.length > 0 ? Math.min(...deRonda.map((casillero) => casillero.y)) : tituloY + 40
+    return Math.max(tituloY, tope - 14 - 15)
+  })
+  const limites = columnas.flatMap((columna) => [
+    ...columna.casilleros.flatMap((casillero) => [casillero.y, casillero.y + casillero.alto]),
+    ...posicionesEtiqueta(columna).flatMap((etiquetaY) => [etiquetaY - 15, etiquetaY + 15]),
+  ])
+  if (limites.length > 0) {
+    const limiteSuperior = arriba
+    const limiteInferior = MARCO_ALTO - 24
+    const topeDiagrama = Math.min(...limites)
+    const baseDiagrama = Math.max(...limites)
+    const altoDiagrama = baseDiagrama - topeDiagrama
+    const centroImagen = MARCO_ALTO / 2
+    const topeCentrado = centroImagen - altoDiagrama / 2
+    const topeDeseado = Math.max(limiteSuperior, Math.min(topeCentrado, limiteInferior - altoDiagrama))
+    const desplazamiento = topeDeseado - topeDiagrama
+    columnas.forEach((columna) => {
+      columna.casilleros.forEach((casillero) => {
+        casillero.y += desplazamiento
+        casillero.centro += desplazamiento
+      })
+      columna.rondas.forEach((ronda) => {
+        ronda.tituloY += desplazamiento
+      })
+    })
+  }
+
+  ctx.strokeStyle = '#35C8FF'
+  ctx.lineWidth = Math.max(2, px(2.6))
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.shadowColor = 'rgba(40, 190, 255, 0.9)'
+  ctx.shadowBlur = px(8)
+  columnas.forEach((columna, indice) => {
+    if (columna.lado === 'CENTRO') return
+    const haciaDerecha = columna.lado === 'IZQUIERDA'
+    const indiceDestino = haciaDerecha ? indice + 1 : indice - 1
+    const destino = columnas[indiceDestino]
+    const bordeSalida = haciaDerecha ? columna.x + anchoColumna : columna.x
+    const bordeDestino = destino
+      ? (haciaDerecha ? destino.x : destino.x + anchoColumna)
+      : bordeSalida + (haciaDerecha ? separacion : -separacion)
+    const union = (bordeSalida + bordeDestino) / 2
+    const destinos = destino?.casilleros ?? []
+    const haciaFinal = destino?.lado === 'CENTRO'
+    const direccion = haciaDerecha ? 1 : -1
+
+    columna.parejas.forEach((pareja, indicePareja) => {
+      if (pareja.casilleros.length === 0) return
+      const objetivo = destinos[Math.min(indicePareja, Math.max(0, destinos.length - 1))]
+      const origenes = pareja.casilleros.map((casillero) => casillero.centro)
+      const medio = origenes.reduce((suma, valor) => suma + valor, 0) / origenes.length
+      const llegada = objetivo ? objetivo.centro : medio
+      const finLinea = haciaFinal ? bordeDestino - direccion * 12 : bordeDestino
+      ctx.beginPath()
+      origenes.forEach((y) => {
+        ctx.moveTo(px(bordeSalida), py(y))
+        ctx.lineTo(px(pareja.casilleros.length > 1 ? union : finLinea), py(y))
+      })
+      if (pareja.casilleros.length > 1) {
+        ctx.moveTo(px(union), py(Math.min(...origenes)))
+        ctx.lineTo(px(union), py(Math.max(...origenes)))
+        ctx.moveTo(px(union), py(medio))
+        ctx.lineTo(px(finLinea), py(medio))
+        if (Math.abs(llegada - medio) >= 1) {
+          ctx.lineTo(px(finLinea), py(llegada))
+        }
+      } else if (objetivo && Math.abs(llegada - medio) >= 1) {
+        ctx.lineTo(px(finLinea), py(medio))
+        ctx.lineTo(px(finLinea), py(llegada))
+      }
+      ctx.stroke()
+
+      if (haciaFinal) {
+        const puntaX = bordeDestino - direccion * 2
+        const baseX = puntaX - direccion * 11
+        const yFlecha = llegada
+        ctx.beginPath()
+        ctx.moveTo(px(baseX), py(yFlecha))
+        ctx.lineTo(px(puntaX), py(yFlecha))
+        ctx.moveTo(px(puntaX - direccion * 7), py(yFlecha - 7))
+        ctx.lineTo(px(puntaX), py(yFlecha))
+        ctx.lineTo(px(puntaX - direccion * 7), py(yFlecha + 7))
+        ctx.stroke()
+      }
+    })
+  })
+  ctx.shadowColor = 'transparent'
+  ctx.shadowBlur = 0
+
+  columnas.forEach((columna) => {
+    const etiquetas = posicionesEtiqueta(columna)
+    columna.rondas.forEach(({ ronda }, indiceRonda) => {
+      dibujarEtiquetaFase(ctx, ronda.nombre, columna.x + anchoColumna / 2, etiquetas[indiceRonda], anchoColumna, px, py)
+    })
+    columna.casilleros.forEach((casillero) => dibujarCasilleros(ctx, casillero, anchoColumna, altoRanura, px, py))
+  })
+
+  ctx.restore()
+}
+
+function fondoAzul(ctx: CanvasRenderingContext2D, y: number, alto: number, claro: boolean) {
+  const degradado = ctx.createLinearGradient(0, y, 0, y + alto)
+  if (claro) {
+    degradado.addColorStop(0, '#1769C8')
+    degradado.addColorStop(0.5, '#0B3F8C')
+    degradado.addColorStop(1, '#08306E')
+  } else {
+    degradado.addColorStop(0, '#0A3A86')
+    degradado.addColorStop(0.45, '#06265F')
+    degradado.addColorStop(1, '#03183F')
+  }
+  return degradado
+}
+
+function trazoLuminoso(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radio: number,
+  grosor: number,
+  px: (valor: number) => number,
+) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, radio)
+  ctx.strokeStyle = '#55D6FF'
+  ctx.lineWidth = grosor
+  ctx.shadowColor = 'rgba(45, 195, 255, 0.95)'
+  ctx.shadowBlur = px(10)
+  ctx.stroke()
+  ctx.shadowBlur = 0
+  ctx.strokeStyle = '#BDEFFF'
+  ctx.lineWidth = Math.max(1, grosor * 0.35)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function dibujarEtiquetaFase(
+  ctx: CanvasRenderingContext2D,
+  nombre: string,
+  centroX: number,
+  centroY: number,
+  anchoColumna: number,
+  px: (valor: number) => number,
+  py: (valor: number) => number,
+) {
+  const texto = nombre.toUpperCase()
+  let tamano = px(16)
+  ctx.font = fuente(tamano, 'Arial', true, false)
+  const maximo = px(anchoColumna - 18)
+  while (tamano > px(9) && ctx.measureText(texto).width > maximo) {
+    tamano -= 1
+    ctx.font = fuente(tamano, 'Arial', true, false)
+  }
+  const ancho = Math.min(px(anchoColumna), ctx.measureText(texto).width + px(28))
+  const alto = py(30)
+  const x = px(centroX) - ancho / 2
+  const y = py(centroY) - alto / 2
+  const fondo = ctx.createLinearGradient(0, y, 0, y + alto)
+  fondo.addColorStop(0, '#FFE27A')
+  fondo.addColorStop(0.5, '#F5B82E')
+  fondo.addColorStop(1, '#D98A0B')
+  ctx.beginPath()
+  ctx.roundRect(x, y, ancho, alto, alto / 2)
+  ctx.fillStyle = fondo
+  ctx.save()
+  ctx.shadowColor = 'rgba(255, 190, 40, 0.85)'
+  ctx.shadowBlur = px(12)
+  ctx.fill()
+  ctx.restore()
+  ctx.beginPath()
+  ctx.roundRect(x, y, ancho, alto, alto / 2)
+  ctx.strokeStyle = '#FFF3C4'
+  ctx.lineWidth = Math.max(1.5, px(2))
+  ctx.stroke()
+  ctx.font = fuente(tamano, 'Arial', true, false)
+  ctx.fillStyle = '#10264A'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(texto, px(centroX), py(centroY) + py(1))
+}
+
+function dibujarCasilleros(
+  ctx: CanvasRenderingContext2D,
+  casillero: CasilleroCuadro,
+  ancho: number,
+  altoRanura: number,
+  px: (valor: number) => number,
+  py: (valor: number) => number,
+) {
+  const ranuras = ranurasVisibles(casillero.llave)
+  const x = px(casillero.x)
+  const y = py(casillero.y)
+  const w = px(ancho)
+  const conSeparacion = ranuras.length > 1
+  const radio = 0
+  const separacionRanuras = conSeparacion ? py(12 * (altoRanura / 42)) : 0
+
+  ranuras.forEach((ranura, indice) => {
+    const filaX = x
+    const filaW = w
+    const filaAlto = py(altoRanura)
+    const filaY = y + indice * (filaAlto + separacionRanuras)
+    const avanza = Boolean(ranura.nombre) && ranura.equipo && ranura.gana
+
+    ctx.beginPath()
+    ctx.roundRect(filaX, filaY, filaW, filaAlto, radio)
+    ctx.fillStyle = fondoAzul(ctx, filaY, filaAlto, avanza)
+    ctx.fill()
+    trazoLuminoso(ctx, filaX, filaY, filaW, filaAlto, radio, Math.max(1.5, px(2)), px)
+
+    if (!ranura.nombre && ranura.goles == null) return
+
+    const margenTexto = px(8)
+    let anchoGoles = 0
+    const centroY = filaY + filaAlto / 2
+    if (ranura.goles != null) {
+      const goles = String(ranura.goles)
+      ctx.font = fuente(Math.min(px(16), filaAlto * 0.48), 'Arial', true, false)
+      const caja = Math.max(px(22), ctx.measureText(goles).width + px(10))
+      const cajaAlto = Math.min(filaAlto - py(8), py(24))
+      const cajaX = filaX + filaW - margenTexto - caja
+      ctx.beginPath()
+      ctx.rect(cajaX, centroY - cajaAlto / 2, caja, cajaAlto)
+      ctx.fillStyle = 'rgba(30, 130, 230, 0.55)'
+      ctx.fill()
+      ctx.strokeStyle = '#8FE3FF'
+      ctx.lineWidth = Math.max(1, px(1))
+      ctx.stroke()
+      ctx.fillStyle = '#FFFFFF'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(goles, cajaX + caja / 2, centroY + py(1))
+      anchoGoles = caja + px(6)
+    }
+
+    if (!ranura.nombre) return
+    const texto = ranura.nombre.toUpperCase()
+    const anchoTexto = Math.max(px(12), filaW - margenTexto * 2 - anchoGoles)
+    let tamano = Math.min(px(18), filaAlto * 0.46)
+    ctx.font = fuente(tamano, 'Arial', true, false)
+    while (tamano > px(5) && ctx.measureText(texto).width > anchoTexto) {
+      tamano -= 0.25
+      ctx.font = fuente(tamano, 'Arial', true, false)
+    }
+    ctx.fillStyle = '#FFFFFF'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const centroTexto = filaX + margenTexto + anchoTexto / 2
+    const visible = ctx.measureText(texto).width > anchoTexto ? recortar(ctx, texto, anchoTexto) : texto
+    ctx.fillText(visible, centroTexto, centroY + py(1))
+  })
 }
