@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Category = { id: string; name: string }
 type Team = { id: string; name: string }
@@ -317,7 +318,7 @@ function SuspensionModal({
               onChange={(event) => setObservacion(event.target.value)}
             />
           </label>
-          <button type="button" disabled={ocupado || !motivo} onClick={agregar}>Agregar</button>
+          {puedeFuncionalidad('suspensiones-jugador:agregar') && <button type="button" disabled={ocupado || !motivo} onClick={agregar}>Agregar</button>}
         </form>
         <ul className="lista-detalle">
           {(detalle?.suspensiones ?? []).map((item) => (
@@ -326,7 +327,7 @@ function SuspensionModal({
               <span>{item.jornadaInicio}</span>
               <span>{item.motivo === 'FALTA_GRAVE' ? 'Resto del campeonato' : `${item.jornadas} jornadas`}</span>
               {item.observacion && <span>{item.observacion}</span>}
-              <button type="button" className="ghost" disabled={ocupado} onClick={() => quitar(item.id)}>Quitar</button>
+              {puedeFuncionalidad('suspensiones-jugador:quitar') && <button type="button" className="ghost" disabled={ocupado} onClick={() => quitar(item.id)}>Quitar</button>}
             </li>
           ))}
           {(detalle?.suspensiones.length ?? 0) === 0 && <li className="vacio">No tiene suspensiones.</li>}

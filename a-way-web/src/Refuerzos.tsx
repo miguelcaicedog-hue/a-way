@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { api, encabezadoLiga } from './api'
 import { useFocoEdicion } from './foco'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -192,6 +193,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
       const response = await fetch(`/api/refuerzos?leagueId=${leagueId}&editionId=${editionId}`, {
         method: 'POST',
         credentials: 'include',
+        headers: encabezadoLiga(),
         body,
       })
       const payload = await response.json().catch(() => ({}))
@@ -443,7 +445,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
     <section className="catalog">
       {mensaje && <p className="ok">{mensaje}</p>}
       {!editor && error && <p className="down">{error}</p>}
-      {writable && (
+      {writable && puedeFuncionalidad('refuerzos:cargar') && (
         <label>
           Archivo de refuerzos
           <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
@@ -560,10 +562,12 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
           )}
           {writable && (
             <div className="actions">
+              {puedeFuncionalidad('refuerzos:procesar') && (
               <button type="button" onClick={() => procesar()} disabled={procesando || comprobando || todosProcesados}>
                 {procesando ? 'Procesando…' : comprobando ? 'Comprobando…' : 'Procesar'}
               </button>
-              {sinProcesar && (
+              )}
+              {sinProcesar && puedeFuncionalidad('refuerzos:inactivar-archivo') && (
                 <button type="button" className="ghost" onClick={eliminarArchivo} disabled={procesando || comprobando}>
                   Inactivar archivo
                 </button>
@@ -606,7 +610,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
                         <td className="detalle">{jugador.motivo}</td>
                         {writable && (
                           <td>
-                            <button type="button" className="ghost" onClick={() => abrirEditor(jugador)}>Editar</button>
+                            {puedeFuncionalidad('refuerzos:editar-jugador') && <button type="button" className="ghost" onClick={() => abrirEditor(jugador)}>Editar</button>}
                           </td>
                         )}
                       </tr>
@@ -622,7 +626,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
                 <h2 id="aviso-fotos-titulo">Fotos sin acceso</h2>
                 <p className="detalle">{avisoFotos}</p>
                 <div className="actions">
-                  <button type="button" onClick={() => procesar(true)}>Procesar de todas formas</button>
+                  {puedeFuncionalidad('refuerzos:procesar-forzado') && <button type="button" onClick={() => procesar(true)}>Procesar de todas formas</button>}
                   <button type="button" className="ghost" onClick={() => setAvisoFotos(null)}>Cancelar</button>
                 </div>
               </div>
@@ -660,7 +664,7 @@ export function RefuerzoScreen({ profile, leagueId, editionId, onAbrirPlantel }:
                   </label>
                   <p>Al guardar se corrigen los datos. El alta o el reemplazo se aplica con Procesar.</p>
                   <div className="actions">
-                    <button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+                    {puedeFuncionalidad('refuerzos:guardar-jugador') && <button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>}
                     <button type="button" className="ghost" onClick={() => setEditor(null)}>Cancelar</button>
                   </div>
                   {error && <p className="down">{error}</p>}

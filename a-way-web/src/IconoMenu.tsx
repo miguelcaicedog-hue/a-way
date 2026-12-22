@@ -100,6 +100,9 @@
     case 'Menú Roles':
       dibujo = <><path {...trazo} d="M9 7h10M9 12h10M9 17h10" /><path {...trazo} d="m4 7 1.2 1.2L7.5 6M4 12l1.2 1.2L7.5 11M4 17l1.2 1.2L7.5 16" /></>
       break
+    case 'Funcionalidades por rol':
+      dibujo = <><rect {...trazo} x="3.5" y="4" width="7" height="6" rx="1" /><rect {...trazo} x="13.5" y="4" width="7" height="6" rx="1" /><rect {...trazo} x="8.5" y="14" width="7" height="6" rx="1" /><path {...trazo} d="M7 10v2.5h10V10M12 12.5V14" /></>
+      break
     case 'Cambio de clave':
       dibujo = <><circle {...trazo} cx="8" cy="15" r="3" /><path {...trazo} d="M10.5 15H20v2.5M17 15v2.5" /></>
       break

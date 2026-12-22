@@ -12,29 +12,40 @@ import java.util.UUID;
 public class MenuRolInterceptor implements HandlerInterceptor {
 
     private final MenuRolService menus;
+    private final FuncionalidadRolService funcionalidades;
 
-    public MenuRolInterceptor(MenuRolService menus) {
+    public MenuRolInterceptor(MenuRolService menus, FuncionalidadRolService funcionalidades) {
         this.menus = menus;
+        this.funcionalidades = funcionalidades;
     }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        String opcion = MenuRolCatalog.opcionDeRuta(request.getMethod(), ruta(request));
-        if (opcion == null) {
-            return true;
-        }
+        String path = ruta(request);
+        String opcion = MenuRolCatalog.opcionDeRuta(request.getMethod(), path);
         Principal principal = request.getUserPrincipal();
         if (principal == null) {
             return true;
         }
-        if (menus.permite(principal.getName(), opcion, ligaDe(request))) {
-            return true;
+        UUID liga = ligaDe(request);
+        if (opcion != null && !menus.permite(principal.getName(), opcion, liga)) {
+            prohibido(response, "No tienes permiso para esta opción");
+            return false;
         }
+        java.util.List<String> codigos = FuncionalidadCatalog.funcionalidadesDeRuta(
+                request.getMethod(), path, request.getParameter("orden"));
+        if (!codigos.isEmpty() && !funcionalidades.permite(principal.getName(), codigos, liga)) {
+            prohibido(response, "No tienes permiso para esta funcionalidad");
+            return false;
+        }
+        return true;
+    }
+
+    private void prohibido(HttpServletResponse response, String mensaje) throws java.io.IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"error\":\"No tienes permiso para esta opción\"}");
-        return false;
+        response.getWriter().write("{\"error\":\"" + mensaje + "\"}");
     }
 
     private UUID ligaDe(HttpServletRequest request) {

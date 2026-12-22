@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, encabezadoLiga } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 import { aDia, FechaCampo } from './Fecha'
 import { BotonDescargarImagen, IconoPdf } from './DescargarImagen'
 
@@ -176,7 +177,7 @@ export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; l
       if (filtroCamisa.trim()) params.set('numero', filtroCamisa.trim())
       if (filtroNombre.trim()) params.set('nombre', filtroNombre.trim())
       const ruta = detalle ? '/api/reportes/goleadores/detalle' : '/api/reportes/goleadores'
-      const response = await fetch(`${ruta}?${params.toString()}`, { credentials: 'include' })
+      const response = await fetch(`${ruta}?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -266,11 +267,13 @@ export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; l
           <button type="button" disabled={ocupado} onClick={() => mover(false)}>FILTRAR PROXIMA FECHA</button>
           <BotonDescargarImagen
             leagueId={leagueId}
+            funcionalidad="goles:descargar-imagen"
             tipo="GOLEADORES"
             fecha={fecha}
             goleadores={panel?.goleadores ?? []}
             nombreCategoria={categories.find((item) => item.id === categoryId)?.name ?? ''}
           />
+          {(puedeFuncionalidad('goles:pdf-resumen') || puedeFuncionalidad('goles:pdf-detalle')) && (
           <span className="menu-descarga" ref={menuPdfRef}>
             <button type="button" className="con-icono descarga-pdf" disabled={!fecha || descargando} aria-expanded={menuPdf} onClick={() => setMenuPdf((abierto) => !abierto)}>
               <IconoPdf />
@@ -278,11 +281,12 @@ export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; l
             </button>
             {menuPdf && (
               <span className="menu-descarga-opciones" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf(false) }}>Descargar resumen</button>
-                <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf(true) }}>Descargar detalle</button>
+                {puedeFuncionalidad('goles:pdf-resumen') && <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf(false) }}>Descargar resumen</button>}
+                {puedeFuncionalidad('goles:pdf-detalle') && <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf(true) }}>Descargar detalle</button>}
               </span>
             )}
           </span>
+          )}
         </form>
       )}
       {editionId && categoryId && !fecha && <p>No hay fechas de partidos en esta categoría.</p>}

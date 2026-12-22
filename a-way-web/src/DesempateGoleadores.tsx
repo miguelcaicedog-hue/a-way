@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -60,8 +61,8 @@ export function DesempateGoleadoresScreen({ profile, editionId }: { profile: Pro
               <span>{criterio.descripcion}</span>
               {writable && (
                 <span className="actions">
-                  <button type="button" className="ghost" disabled={indice === 0} onClick={() => mover(indice, indice - 1)}>Subir</button>
-                  <button type="button" className="ghost" disabled={indice === rows.length - 1} onClick={() => mover(indice, indice + 1)}>Bajar</button>
+                  {puedeFuncionalidad('desempate-goleadores:subir') && <button type="button" className="ghost" disabled={indice === 0} onClick={() => mover(indice, indice - 1)}>Subir</button>}
+                  {puedeFuncionalidad('desempate-goleadores:bajar') && <button type="button" className="ghost" disabled={indice === rows.length - 1} onClick={() => mover(indice, indice + 1)}>Bajar</button>}
                 </span>
               )}
             </li>

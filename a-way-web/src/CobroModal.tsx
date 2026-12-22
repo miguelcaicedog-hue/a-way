@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 import { aDia } from './Fecha'
 
 type Equipo = { id: string; nombre: string }
@@ -166,7 +167,7 @@ export function CobroModal({ partidoId, onClose }: { partidoId: string; onClose:
           <div className="actions">
             {grabado && <span className="aviso-grabado">Grabado</span>}
             <button type="button" className="ghost" onClick={onClose}>Cerrar</button>
-            {cobro?.editable && <button type="button" disabled={ocupado} onClick={grabar}>Grabar</button>}
+            {cobro?.editable && puedeFuncionalidad('resultados:grabar-cobro') && <button type="button" disabled={ocupado} onClick={grabar}>Grabar</button>}
           </div>
         </div>
         {error && <p className="down">{error}</p>}

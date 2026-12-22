@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -185,9 +186,9 @@ export function GruposScreen({ profile, editionId }: { profile: Profile; edition
           </label>
           {writable && categoryId && (
             <div className="actions">
-              <button type="button" onClick={() => ejecutar('/api/grupos/generar', { categoryId })}>Crear grupos</button>
-              <button type="button" onClick={() => ejecutar('/api/grupos', { categoryId })}>Agregar grupo</button>
-              <button type="button" onClick={() => asignar()}>Asignar equipos</button>
+              {puedeFuncionalidad('grupos:crear') && <button type="button" onClick={() => ejecutar('/api/grupos/generar', { categoryId })}>Crear grupos</button>}
+              {puedeFuncionalidad('grupos:agregar') && <button type="button" onClick={() => ejecutar('/api/grupos', { categoryId })}>Agregar grupo</button>}
+              {puedeFuncionalidad('grupos:asignar') && <button type="button" onClick={() => asignar()}>Asignar equipos</button>}
             </div>
           )}
         </form>
@@ -227,7 +228,7 @@ export function GruposScreen({ profile, editionId }: { profile: Profile; edition
                 <header>
                   <h2>{grupo.nombre}</h2>
                   <span>{grupo.equipos.length}</span>
-                  {writable && <button type="button" className="ghost" onClick={() => eliminar(grupo.id)}>Inactivar</button>}
+                  {writable && puedeFuncionalidad('grupos:inactivar') && <button type="button" className="ghost" onClick={() => eliminar(grupo.id)}>Inactivar</button>}
                 </header>
                 {excede && <p className="aviso-cupo">Supera el cupo de {panel.equiposPorGrupo} equipos.</p>}
                 {grupo.equipos.map((equipo) => (

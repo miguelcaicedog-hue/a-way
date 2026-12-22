@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, encabezadoLiga } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 import { FechaCampo } from './Fecha'
 import { PartidoModal } from './PartidoModal'
 import { CobroModal } from './CobroModal'
@@ -207,7 +208,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
     try {
       const params = new URLSearchParams({ editionId, fecha })
       if (categoryId) params.set('categoryId', categoryId)
-      const response = await fetch(`/api/reportes/tarjetas-suspensiones?${params.toString()}`, { credentials: 'include' })
+      const response = await fetch(`/api/reportes/tarjetas-suspensiones?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -233,7 +234,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
     try {
       const params = new URLSearchParams({ editionId, fecha })
       if (categoryId) params.set('categoryId', categoryId)
-      const response = await fetch(`/api/reportes/cobros?${params.toString()}`, { credentials: 'include' })
+      const response = await fetch(`/api/reportes/cobros?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -274,7 +275,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
     try {
       const params = new URLSearchParams({ editionId, fecha })
       if (categoryId) params.set('categoryId', categoryId)
-      const response = await fetch(`/api/reportes/pago-arbitros?${params.toString()}`, { credentials: 'include' })
+      const response = await fetch(`/api/reportes/pago-arbitros?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -491,16 +492,20 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
         <span className="reloj-botones">
           <BotonDescargarImagen
             leagueId={leagueId}
+            funcionalidad="resultados:descargar-imagen"
             tipo="RESULTADOS"
             fecha={fecha}
             etiqueta="DESCARGAR RESULTADOS"
             resultados={panel?.partidos ?? []}
             nombreCategoria={categories.find((item) => item.id === categoryId)?.name ?? ''}
           />
+          {puedeFuncionalidad('resultados:amonestados') && (
           <button type="button" className="con-icono descarga-pdf" disabled={!fecha || ocupado} onClick={() => void descargarAmonestados()}>
             <IconoPdf />
             AMONESTADOS Y SUSPENDIDOS
           </button>
+          )}
+          {(puedeFuncionalidad('resultados:cobros-vista') || puedeFuncionalidad('resultados:cobros-pdf')) && (
           <span className="menu-descarga" ref={menuCobroRef}>
             <button type="button" className="con-icono descarga-cobro" disabled={!fecha || ocupado} aria-expanded={menuCobro} onClick={() => setMenuCobro((abierto) => !abierto)}>
               <svg className="icono-cobro" viewBox="0 0 24 24" aria-hidden="true">
@@ -511,11 +516,13 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
             </button>
             {menuCobro && (
               <span className="menu-descarga-opciones" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuCobro(false); void abrirVistaCobros() }}>Vista previa</button>
-                <button type="button" role="menuitem" onClick={() => { setMenuCobro(false); void descargarCobros() }}>Descargar PDF</button>
+                {puedeFuncionalidad('resultados:cobros-vista') && <button type="button" role="menuitem" onClick={() => { setMenuCobro(false); void abrirVistaCobros() }}>Vista previa</button>}
+                {puedeFuncionalidad('resultados:cobros-pdf') && <button type="button" role="menuitem" onClick={() => { setMenuCobro(false); void descargarCobros() }}>Descargar PDF</button>}
               </span>
             )}
           </span>
+          )}
+          {(puedeFuncionalidad('resultados:pago-vista') || puedeFuncionalidad('resultados:pago-pdf')) && (
           <span className="menu-descarga" ref={menuPagoRef}>
             <button type="button" className="con-icono descarga-arbitro" disabled={!fecha || ocupado} aria-expanded={menuPago} onClick={() => setMenuPago((abierto) => !abierto)}>
               <svg className="icono-arbitro" viewBox="0 0 24 24" aria-hidden="true">
@@ -525,11 +532,12 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
             </button>
             {menuPago && (
               <span className="menu-descarga-opciones" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuPago(false); void abrirVistaPago() }}>Vista previa</button>
-                <button type="button" role="menuitem" onClick={() => { setMenuPago(false); void descargarPagoArbitros() }}>Descargar PDF</button>
+                {puedeFuncionalidad('resultados:pago-vista') && <button type="button" role="menuitem" onClick={() => { setMenuPago(false); void abrirVistaPago() }}>Vista previa</button>}
+                {puedeFuncionalidad('resultados:pago-pdf') && <button type="button" role="menuitem" onClick={() => { setMenuPago(false); void descargarPagoArbitros() }}>Descargar PDF</button>}
               </span>
             )}
           </span>
+          )}
         </span>
       </div>
       {jornadaCerrada && <p className="jornada-cerrada">JORNADA CERRADA</p>}
@@ -599,6 +607,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
                       />
                     </td>
                     <td className="acciones-partido">
+                      {puedeFuncionalidad('resultados:detalle') && (
                       <button
                         type="button"
                         className={silbatoRojo(partido) ? 'silbato sin-cobro' : 'silbato'}
@@ -609,7 +618,8 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
                           <path d="M4 10h6l2-2h3a4 4 0 1 1 0 8h-1.2l-1.3 2.2a2 2 0 0 1-3.4 0L8 16H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2zm13 1.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z" />
                         </svg>
                       </button>
-                      {cobroRojo(partido, marcador.local, marcador.visita) ? (
+                      )}
+                      {puedeFuncionalidad('resultados:cobro') && (cobroRojo(partido, marcador.local, marcador.visita) ? (
                         <span className="aviso-sin-cobro">
                           <button type="button" className="silbato sin-cobro" aria-label="No se ha cobrado ningún valor" onClick={() => setPartidoCobro(partido.id)}>
                             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -626,8 +636,8 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
                             <text x="12" y="15.7" textAnchor="middle" fontSize="10.5" fontWeight="700" fontFamily="Arial, sans-serif">$</text>
                           </svg>
                         </button>
-                      )}
-                      {partido.eliminacion && (
+                      ))}
+                      {partido.eliminacion && puedeFuncionalidad('resultados:penales') && (
                         <button
                           type="button"
                           className="silbato boton-penales"
@@ -669,6 +679,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
       )}
       {editionId && (
         <div className="cierre-jornada">
+          {puedeFuncionalidad('resultados:cerrar-jornada') && (
           <button
             type="button"
             disabled={!puedeCualquierFecha || !categoryId || !fecha || ocupado || (panel?.partidos.length ?? 0) === 0 || Boolean(panel?.cerrada)}
@@ -676,6 +687,8 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
           >
             Cerrar jornada
           </button>
+          )}
+          {puedeFuncionalidad('resultados:abrir-jornada') && (
           <button
             type="button"
             disabled={!puedeCualquierFecha || !categoryId || !fecha || ocupado || !panel?.cerrada}
@@ -683,6 +696,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
           >
             Abrir jornada
           </button>
+          )}
         </div>
       )}
       {editionId && !categoryId && !jornadaCerrada && todosConResultado && (

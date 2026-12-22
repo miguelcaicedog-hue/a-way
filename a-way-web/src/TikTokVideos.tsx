@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -698,7 +699,7 @@ export function TikTokVideosScreen({
         {oauth == null ? null : !oauth.conectada ? (
           <div className="tiktok-cuenta tiktok-sesion-aviso">
             <p className="down">Sin sesión TikTok en esta liga.</p>
-            {writable && (
+            {writable && puedeFuncionalidad('tiktok-videos:iniciar-sesion') && (
               <button type="button" disabled={busy} onClick={iniciarSesionTiktok}>
                 Iniciar sesión
               </button>
@@ -711,7 +712,7 @@ export function TikTokVideosScreen({
               @{oauth.username || oauth.displayName || 'conectada'}
               <span className="ok"> · sesión guardada</span>
             </p>
-            {writable && (
+            {writable && puedeFuncionalidad('tiktok-videos:cambiar-cuenta') && (
               <button type="button" className="ghost" disabled={busy} onClick={iniciarSesionTiktok}>
                 Cambiar cuenta
               </button>
@@ -732,7 +733,7 @@ export function TikTokVideosScreen({
 
       <div className="tiktok-list-header">
         <h3>Cargas de videos</h3>
-        {writable && !creando && (
+        {writable && !creando && puedeFuncionalidad('tiktok-videos:crear-carga') && (
           <button type="button" disabled={busy} onClick={() => setCreando(true)}>
             Crear nueva carga
           </button>
@@ -752,9 +753,11 @@ export function TikTokVideosScreen({
             />
           </label>
           <div className="actions">
+            {puedeFuncionalidad('tiktok-videos:guardar-carga') && (
             <button type="submit" disabled={busy || !nuevaDescripcion.trim()}>
               Guardar
             </button>
+            )}
             <button
               type="button"
               className="ghost"
@@ -830,7 +833,7 @@ export function TikTokVideosScreen({
                 <ResumenCargaBlock resumen={resumenDe(carga)} />
               </td>
               <td>
-                {writable && carga.estado !== 'INACTIVO' ? (
+                {writable && carga.estado !== 'INACTIVO' && puedeFuncionalidad('tiktok-videos:eliminar-carga') ? (
                   <button
                     type="button"
                     className="ghost"
@@ -872,7 +875,7 @@ export function TikTokVideosScreen({
               <p className="tiktok-detalle-meta">{fechaCorta(cargaActiva.fechaCreacion)}</p>
             </div>
             <div className="actions">
-              {writable && (
+              {writable && puedeFuncionalidad('tiktok-videos:actualizar-estados') && (
                 <button
                   type="button"
                   className="ghost"
@@ -924,15 +927,16 @@ export function TikTokVideosScreen({
                 disabled={!writable || busy}
               />
             </label>
-            {writable && (
+            {writable && puedeFuncionalidad('tiktok-videos:escanear') && (
               <button type="submit" disabled={busy || !descripcionEdicion.trim()}>
                 Escanear
               </button>
             )}
           </form>
 
-          {writable && (
+          {writable && (puedeFuncionalidad('tiktok-videos:enviar') || puedeFuncionalidad('tiktok-videos:marcar-publicado')) && (
             <div className="actions">
+              {puedeFuncionalidad('tiktok-videos:enviar') && (
               <button
                 type="button"
                 disabled={
@@ -945,9 +949,12 @@ export function TikTokVideosScreen({
               >
                 Enviar a borradores TikTok
               </button>
+              )}
+              {puedeFuncionalidad('tiktok-videos:marcar-publicado') && (
               <button type="button" className="ghost" disabled={busy} onClick={() => void marcarPublicado()}>
                 Marcar publicado en TikTok
               </button>
+              )}
             </div>
           )}
 
@@ -960,17 +967,23 @@ export function TikTokVideosScreen({
               {writable && (trabajoEnvio.estadoTrabajo === 'CORRIENDO' || trabajoEnvio.estadoTrabajo === 'PAUSADO') && (
                 <div className="actions">
                   {trabajoEnvio.estadoTrabajo === 'CORRIENDO' ? (
+                    puedeFuncionalidad('tiktok-videos:pausar') && (
                     <button type="button" className="ghost" disabled={busy} onClick={() => void pausarEnvio()}>
                       Pausar
                     </button>
+                    )
                   ) : (
+                    puedeFuncionalidad('tiktok-videos:reanudar') && (
                     <button type="button" disabled={busy || !oauth?.conectada} onClick={() => void reanudarEnvio()}>
                       Reanudar
                     </button>
+                    )
                   )}
+                  {puedeFuncionalidad('tiktok-videos:cancelar-envio') && (
                   <button type="button" className="ghost" disabled={busy} onClick={() => void cancelarEnvio()}>
                     Cancelar
                   </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1106,7 +1119,7 @@ export function TikTokVideosScreen({
                       />
                     </td>
                     <td>
-                      {writable && (
+                      {writable && puedeFuncionalidad('tiktok-videos:eliminar-video') && (
                         <button
                           type="button"
                           className="ghost"

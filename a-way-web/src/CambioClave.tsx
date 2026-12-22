@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Politica = {
   longitudMinima: number
@@ -96,7 +97,9 @@ export function CambioClaveScreen() {
             {pendientes.map((item) => <li key={item}>{item}</li>)}
           </ul>
         )}
-        <button type="submit" disabled={pendientes.length > 0 || actual.length === 0}>Guardar</button>
+        {puedeFuncionalidad('cambio-clave:guardar') && (
+          <button type="submit" disabled={pendientes.length > 0 || actual.length === 0}>Guardar</button>
+        )}
       </form>
     </section>
   )

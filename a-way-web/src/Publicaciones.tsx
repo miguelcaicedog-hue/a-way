@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { api } from './api'
 import { filasGoleadores } from './DescargarImagen'
 import { FechaCampo } from './Fecha'
+import { puedeFuncionalidad } from './funcionalidades'
 import {
   dibujarPublicacion,
   type ColumnaImagen,
@@ -703,7 +704,7 @@ export function PublicacionesScreen({
           </div>
           {writable && (
             <div className="actions">
-              <button type="submit" disabled={guardando}>Guardar formato</button>
+              {puedeFuncionalidad('publicaciones:guardar') && <button type="submit" disabled={guardando}>Guardar formato</button>}
             </div>
           )}
           {error && <p className="down">{error}</p>}
@@ -738,7 +739,7 @@ export function PublicacionesScreen({
               </select>
             </label>
           )}
-          <button type="button" onClick={descargar}>Descargar PNG</button>
+          {puedeFuncionalidad('publicaciones:png') && <button type="button" onClick={descargar}>Descargar PNG</button>}
         </form>
       )}
       {formato && tipo === 'POSICIONES' && (

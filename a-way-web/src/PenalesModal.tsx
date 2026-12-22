@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 import { aDia } from './Fecha'
 
 type Penales = {
@@ -104,7 +105,7 @@ export function PenalesModal({ partidoId, onClose }: { partidoId: string; onClos
           <div className="actions">
             {grabado && <span className="aviso-grabado">Grabado</span>}
             <button type="button" className="ghost" onClick={onClose}>Cerrar</button>
-            {editable && <button type="button" disabled={ocupado} onClick={() => void grabar()}>Grabar</button>}
+            {editable && puedeFuncionalidad('resultados:grabar-penales') && <button type="button" disabled={ocupado} onClick={() => void grabar()}>Grabar</button>}
           </div>
         </div>
         {error && <p className="down">{error}</p>}

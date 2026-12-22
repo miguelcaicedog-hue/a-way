@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { api, encabezadoLiga } from './api'
 import { useFocoEdicion } from './foco'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -184,6 +185,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
       const response = await fetch(`/api/inscripciones?leagueId=${leagueId}&editionId=${editionId}`, {
         method: 'POST',
         credentials: 'include',
+        headers: encabezadoLiga(),
         body,
       })
       const payload = await response.json().catch(() => ({}))
@@ -392,7 +394,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
     <section className="catalog">
       {mensaje && <p className="ok">{mensaje}</p>}
       {!editor && error && <p className="down">{error}</p>}
-      {writable && (
+      {writable && puedeFuncionalidad('inscripciones:cargar') && (
         <label>
           Archivo de inscripciones
           <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onFile} />
@@ -474,10 +476,12 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
           )}
           {writable && (
             <div className="actions">
+              {puedeFuncionalidad('inscripciones:procesar') && (
               <button type="button" onClick={() => procesar()} disabled={procesando || comprobando || todosProcesados}>
                 {procesando ? 'Procesando…' : comprobando ? 'Comprobando…' : 'Procesar'}
               </button>
-              {sinProcesar && (
+              )}
+              {sinProcesar && puedeFuncionalidad('inscripciones:inactivar-archivo') && (
                 <button type="button" className="ghost" onClick={eliminarArchivo} disabled={procesando || comprobando}>
                   Inactivar archivo
                 </button>
@@ -518,7 +522,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
                         <td className="detalle">{jugador.motivo}</td>
                         {writable && (
                           <td>
-                            <button type="button" className="ghost" onClick={() => abrirEditor(jugador)}>Editar</button>
+                            {puedeFuncionalidad('inscripciones:editar-jugador') && <button type="button" className="ghost" onClick={() => abrirEditor(jugador)}>Editar</button>}
                           </td>
                         )}
                       </tr>
@@ -534,7 +538,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
                 <h2 id="aviso-fotos-titulo">Fotos sin acceso</h2>
                 <p className="detalle">{avisoFotos}</p>
                 <div className="actions">
-                  <button type="button" onClick={() => procesar(true)}>Procesar de todas formas</button>
+                  {puedeFuncionalidad('inscripciones:procesar-forzado') && <button type="button" onClick={() => procesar(true)}>Procesar de todas formas</button>}
                   <button type="button" className="ghost" onClick={() => setAvisoFotos(null)}>Cancelar</button>
                 </div>
               </div>
@@ -571,7 +575,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
                   </label>
                   <p>Al guardar se corrige el jugador y se vuelve a procesar.</p>
                   <div className="actions">
-                    <button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+                    {puedeFuncionalidad('inscripciones:guardar-jugador') && <button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>}
                     <button type="button" className="ghost" onClick={() => setEditor(null)}>Cancelar</button>
                   </div>
                   {error && <p className="down">{error}</p>}

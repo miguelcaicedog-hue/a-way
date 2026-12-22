@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api, encabezadoLiga } from './api'
 import { FechaCampo } from './Fecha'
 import { IconoPdf } from './DescargarImagen'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -274,6 +275,7 @@ export function CalendarioScreen({
             Fecha desde
             <FechaCampo value={fechaDesde || null} onChange={(fecha) => setFechaDesde(fecha ?? '')} ariaLabel="Fecha desde" />
           </label>
+          {puedeFuncionalidad('calendario:pdf') && (
           <button
             type="button"
             className="con-icono descarga-pdf"
@@ -283,16 +285,21 @@ export function CalendarioScreen({
             <IconoPdf />
             Descargar PDF
           </button>
+          )}
           {writable && categoryId && (
             <div className="actions">
+              {puedeFuncionalidad('calendario:generar') && (
               <button type="button" onClick={() => ejecutar(conGrupo('/api/calendario/generar'), 'POST', { categoryId })}>
                 Generar calendario
               </button>
+              )}
               <input ref={archivoRef} type="file" accept=".xlsx" hidden onChange={onFile} />
+              {puedeFuncionalidad('calendario:cargar') && (
               <button type="button" disabled={!puedeCargar} onClick={() => archivoRef.current?.click()}>
                 Cargar calendario predefinido
               </button>
-              {hayCalendario && (
+              )}
+              {hayCalendario && puedeFuncionalidad('calendario:inactivar') && (
                 <button
                   type="button"
                   className="ghost"

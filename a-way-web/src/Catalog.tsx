@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from 'react'
-import { api } from './api'
+import { api, encabezadoLiga } from './api'
 import { IconoPdf } from './DescargarImagen'
 import { aDia, FechaCampo } from './Fecha'
 import { useFocoEdicion } from './foco'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -330,8 +331,8 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
               </td>
               {writable && (
                 <td className="actions">
-                  <button type="button" onClick={() => edit(row)}>Editar</button>
-                  {profile.master && row.active && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
+                  {puedeFuncionalidad('ligas:editar') && <button type="button" onClick={() => edit(row)}>Editar</button>}
+                  {profile.master && row.active && puedeFuncionalidad('ligas:inactivar') && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -343,7 +344,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
           )}
         </tbody>
       </table>
-      {(profile.master || editing) && writable && (
+      {(profile.master || editing) && writable && (editing ? puedeFuncionalidad('ligas:editar') || puedeFuncionalidad('ligas:guardar') : puedeFuncionalidad('ligas:guardar')) && (
         <form ref={formEdicion} onSubmit={onSubmit}>
           <h2>{editing ? 'Editar liga' : 'Nueva liga'}</h2>
           <label>
@@ -400,19 +401,25 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
                     <span>
                       Conectada: @{tiktok.username || tiktok.displayName || 'cuenta'}
                     </span>
+                    {puedeFuncionalidad('ligas:tiktok-conectar') && (
                     <button type="button" disabled={tiktokBusy} onClick={conectarTiktok}>
                       Cambiar cuenta
                     </button>
+                    )}
+                    {puedeFuncionalidad('ligas:tiktok-desconectar') && (
                     <button type="button" className="ghost" disabled={tiktokBusy} onClick={desconectarTiktok}>
                       Desconectar
                     </button>
+                    )}
                   </>
                 ) : (
                   <>
                     <span>No conectada</span>
+                    {puedeFuncionalidad('ligas:tiktok-conectar') && (
                     <button type="button" disabled={tiktokBusy} onClick={conectarTiktok}>
                       Conectar cuenta
                     </button>
+                    )}
                   </>
                 )}
               </div>
@@ -420,7 +427,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
             </details>
           )}
           <div className="actions">
-            <button type="submit">Guardar</button>
+            {puedeFuncionalidad('ligas:guardar') && <button type="submit">Guardar</button>}
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
           </div>
           {error && <p className="down">{error}</p>}
@@ -503,8 +510,8 @@ export function EditionScreen({ profile, leagueId, onScopeChange }: { profile: P
               <td>{aDia(row.endsOn)}</td>
               {writable && (
                 <td className="actions">
-                  <button type="button" onClick={() => { setEditing(row); setName(row.name); setStartsOn(row.startsOn); setEndsOn(row.endsOn) }}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>
+                  {puedeFuncionalidad('ediciones:editar') && <button type="button" onClick={() => { setEditing(row); setName(row.name); setStartsOn(row.startsOn); setEndsOn(row.endsOn) }}>Editar</button>}
+                  {puedeFuncionalidad('ediciones:inactivar') && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -512,14 +519,14 @@ export function EditionScreen({ profile, leagueId, onScopeChange }: { profile: P
           {rows.length === 0 && <tr><td colSpan={4}>No hay ediciones.</td></tr>}
         </tbody>
       </table>
-      {writable && (
+      {writable && (editing ? puedeFuncionalidad('ediciones:editar') || puedeFuncionalidad('ediciones:guardar') : puedeFuncionalidad('ediciones:guardar')) && (
         <form ref={formEdicion} onSubmit={onSubmit}>
           <h2>{editing ? 'Editar edición' : 'Nueva edición'}</h2>
           <label>Nombre<input value={name} onChange={(event) => setName(event.target.value)} required /></label>
           <label>Inicio<FechaCampo value={startsOn || null} required onChange={(fecha) => setStartsOn(fecha ?? '')} /></label>
           <label>Fin<FechaCampo value={endsOn || null} required onChange={(fecha) => setEndsOn(fecha ?? '')} /></label>
           <div className="actions">
-            <button type="submit">Guardar</button>
+            {puedeFuncionalidad('ediciones:guardar') && <button type="submit">Guardar</button>}
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
           </div>
           {error && <p className="down">{error}</p>}
@@ -654,8 +661,8 @@ export function CategoryScreen({ profile, editionId }: { profile: Profile; editi
               <td>{row.estado === 'INACTIVO' ? 'Inactiva' : 'Activa'}</td>
               {writable && (
                 <td className="actions">
-                  <button type="button" onClick={() => { setEditing(row); setName(row.name); setMaxPlayers(String(row.maxPlayers)); setCantidadGrupos(String(row.cantidadGrupos)); setEquiposPorGrupo(row.equiposPorGrupo == null ? '' : String(row.equiposPorGrupo)); setCantidadFases(String(row.cantidadFases)); setValorPagoPartido(Number(row.valorPagoPartido ?? 0).toFixed(2)); setValorCobroEquipo(Number(row.valorCobroEquipo ?? 0).toFixed(2)); setValorPagoSinPito(Number(row.valorPagoSinPito ?? 0).toFixed(2)); setEstado(row.estado === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO') }}>Editar</button>
-                  {row.estado !== 'INACTIVO' && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
+                  {puedeFuncionalidad('categorias:editar') && <button type="button" onClick={() => { setEditing(row); setName(row.name); setMaxPlayers(String(row.maxPlayers)); setCantidadGrupos(String(row.cantidadGrupos)); setEquiposPorGrupo(row.equiposPorGrupo == null ? '' : String(row.equiposPorGrupo)); setCantidadFases(String(row.cantidadFases)); setValorPagoPartido(Number(row.valorPagoPartido ?? 0).toFixed(2)); setValorCobroEquipo(Number(row.valorCobroEquipo ?? 0).toFixed(2)); setValorPagoSinPito(Number(row.valorPagoSinPito ?? 0).toFixed(2)); setEstado(row.estado === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO') }}>Editar</button>}
+                  {row.estado !== 'INACTIVO' && puedeFuncionalidad('categorias:inactivar') && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -663,7 +670,7 @@ export function CategoryScreen({ profile, editionId }: { profile: Profile; editi
           {rows.length === 0 && <tr><td colSpan={writable ? 7 : 6}>No hay categorías.</td></tr>}
         </tbody>
       </table>
-      {writable && editionId && (
+      {writable && editionId && (editing ? puedeFuncionalidad('categorias:editar') || puedeFuncionalidad('categorias:guardar') : puedeFuncionalidad('categorias:guardar')) && (
         <form ref={formEdicion} onSubmit={onSubmit}>
           <h2>{editing ? 'Editar categoría' : 'Nueva categoría'}</h2>
           <label>Nombre<input value={name} onChange={(event) => setName(event.target.value)} required /></label>
@@ -694,7 +701,7 @@ export function CategoryScreen({ profile, editionId }: { profile: Profile; editi
             </select>
           </label>
           <div className="actions">
-            <button type="submit">Guardar</button>
+            {puedeFuncionalidad('categorias:guardar') && <button type="submit">Guardar</button>}
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
           </div>
           {error && <p className="down">{error}</p>}
@@ -944,8 +951,8 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
               <td>{row.jornadaEliminacion || (row.eliminado ? 'Sin jornada' : '—')}</td>
               {writable && (
                 <td className="actions">
-                  <button type="button" onClick={() => edit(row)}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>
+                  {puedeFuncionalidad('equipos:editar') && <button type="button" onClick={() => edit(row)}>Editar</button>}
+                  {puedeFuncionalidad('equipos:inactivar') && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -954,7 +961,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
           {rows.length === 0 && <tr><td colSpan={writable ? 10 : 9}>No hay equipos.</td></tr>}
         </tbody>
       </table>
-      {writable && (
+      {writable && (editing ? puedeFuncionalidad('equipos:editar') || puedeFuncionalidad('equipos:guardar') : puedeFuncionalidad('equipos:guardar')) && (
         <form ref={formEdicion} onSubmit={onSubmit}>
           <h2>{editing ? 'Editar equipo' : 'Nuevo equipo'}</h2>
           <label>Nombre<input value={name} onChange={(event) => setName(event.target.value)} required /></label>
@@ -1023,7 +1030,7 @@ export function TeamScreen({ profile, leagueId, editionId }: { profile: Profile;
             </label>
           )}
           <div className="actions">
-            <button type="submit">Guardar</button>
+            {puedeFuncionalidad('equipos:guardar') && <button type="submit">Guardar</button>}
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
           </div>
           {error && <p className="down">{error}</p>}
@@ -1378,7 +1385,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
     setError(null)
     try {
       const params = new URLSearchParams({ editionId, categoryId })
-      const response = await fetch(`/api/reportes/jugadores-por-equipo?${params.toString()}`, { credentials: 'include' })
+      const response = await fetch(`/api/reportes/jugadores-por-equipo?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -1401,10 +1408,12 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
     <section className="catalog">
       <div className="reloj-descargas">
         <span className="reloj-botones">
+          {puedeFuncionalidad('jugadores:reporte-pdf') && (
           <button type="button" className="con-icono descarga-pdf" disabled={!editionId || !categoryId || ocupado} onClick={() => void descargarJugadores()}>
             <IconoPdf />
             JUGADORES POR EQUIPO
           </button>
+          )}
         </span>
       </div>
       {!editionId && <p>Selecciona una edición.</p>}
@@ -1454,7 +1463,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
       {categoryId && teamId && !entry && (
         <p>
           Este equipo no está inscrito en la categoría.
-          {writable && <button type="button" onClick={enroll}>Inscribir</button>}
+          {writable && puedeFuncionalidad('jugadores:inscribir') && <button type="button" onClick={enroll}>Inscribir</button>}
         </p>
       )}
       {entry && (
@@ -1529,8 +1538,8 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
                 <td>{row.estado === 'INACTIVO' ? 'Inactivo' : 'Activo'}</td>
                 {writable && (
                   <td className="actions">
-                    <button type="button" onClick={() => edit(row)}>Editar</button>
-                    {row.estado !== 'INACTIVO' && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
+                    {puedeFuncionalidad('jugadores:editar') && <button type="button" onClick={() => edit(row)}>Editar</button>}
+                    {row.estado !== 'INACTIVO' && puedeFuncionalidad('jugadores:inactivar') && <button type="button" className="ghost" onClick={() => remove(row)}>Inactivar</button>}
                   </td>
                 )}
               </tr>
@@ -1554,7 +1563,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
           }}
         />
       )}
-      {writable && entry && (
+      {writable && entry && (editing ? puedeFuncionalidad('jugadores:editar') || puedeFuncionalidad('jugadores:guardar') : puedeFuncionalidad('jugadores:guardar')) && (
         <form ref={formEdicion} onSubmit={onSubmit}>
           <h2>{editing ? 'Editar jugador' : 'Nuevo jugador'}</h2>
           <label>Cédula<input value={cedula} maxLength={30} onChange={(event) => setCedula(event.target.value)} required /></label>
@@ -1592,7 +1601,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
             <img className="player-photo preview" alt="" src={preview} style={{ transform: `rotate(${rotation}deg)` }} />
           )}
           <div className="actions">
-            <button type="button" className="ghost" onClick={() => setRotation((value) => (value + 90) % 360)}>Girar</button>
+            {puedeFuncionalidad('jugadores:girar') && <button type="button" className="ghost" onClick={() => setRotation((value) => (value + 90) % 360)}>Girar</button>}
             {editing?.hasPhoto && (
               <label className="check">
                 <input type="checkbox" checked={clearPhoto} onChange={(event) => setClearPhoto(event.target.checked)} />
@@ -1601,7 +1610,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
             )}
           </div>
           <div className="actions">
-            <button type="submit">Guardar</button>
+            {puedeFuncionalidad('jugadores:guardar') && <button type="submit">Guardar</button>}
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
           </div>
           {error && <p className="down">{error}</p>}

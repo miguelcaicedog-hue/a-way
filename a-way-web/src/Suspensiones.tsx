@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -177,7 +178,7 @@ export function SuspensionesScreen({ profile, leagueId }: { profile: Profile; le
           <p>Eliminación del campeonato.</p>
           <h2>Sanción</h2>
           <Estado valor={estadoSancion} writable={writable} onChange={setEstadoSancion} />
-          {writable && <button type="submit">Guardar</button>}
+          {writable && puedeFuncionalidad('suspensiones:guardar') && <button type="submit">Guardar</button>}
           {error && <p className="down">{error}</p>}
         </form>
       )}

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from './api'
 import { useFocoEdicion } from './foco'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -149,8 +150,8 @@ export function SancionesJugadorScreen({ profile, leagueId }: { profile: Profile
               <td>{etiqueta(row.estado)}</td>
               {writable && (
                 <td className="actions">
-                  <button type="button" onClick={() => editar(row)}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>
+                  {puedeFuncionalidad('sanciones-jugador:editar') && <button type="button" onClick={() => editar(row)}>Editar</button>}
+                  {puedeFuncionalidad('sanciones-jugador:inactivar') && <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -158,7 +159,7 @@ export function SancionesJugadorScreen({ profile, leagueId }: { profile: Profile
           {rows.length === 0 && <tr><td colSpan={writable ? 4 : 3}>No hay sanciones.</td></tr>}
         </tbody>
       </table>
-      {writable && leagueId && (
+      {writable && leagueId && (editing ? puedeFuncionalidad('sanciones-jugador:editar') || puedeFuncionalidad('sanciones-jugador:guardar') : puedeFuncionalidad('sanciones-jugador:guardar')) && (
         <form ref={formEdicion} onSubmit={guardar}>
           <h2>{editing ? 'Editar sanción' : 'Nueva sanción'}</h2>
           <label>
@@ -177,7 +178,7 @@ export function SancionesJugadorScreen({ profile, leagueId }: { profile: Profile
             </select>
           </label>
           <div className="actions">
-            <button type="submit">Guardar</button>
+            {puedeFuncionalidad('sanciones-jugador:guardar') && <button type="submit">Guardar</button>}
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
           </div>
           {error && <p className="down">{error}</p>}

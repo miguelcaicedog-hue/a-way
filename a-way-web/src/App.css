@@ -2721,3 +2721,25 @@ button.arbol-nombre {
   height: 1.35rem;
   color: #163a5f;
 }
+
+.arbol-nombre.is-selected {
+  background: #e4eef7;
+  border-radius: 0.3rem;
+}
+
+.funcionalidades-paneles {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  gap: 1.2rem;
+  margin: 0.8rem 0;
+}
+
+.funcionalidades-detalle {
+  min-width: 0;
+}
+
+@media (max-width: 800px) {
+  .funcionalidades-paneles {
+    grid-template-columns: 1fr;
+  }
+}

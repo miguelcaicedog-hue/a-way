@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from './api'
 import { useFocoEdicion } from './foco'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -144,8 +145,8 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
               <td>{etiqueta(row.estado)}</td>
               {writable && (
                 <td className="actions">
-                  <button type="button" onClick={() => editar(row)}>Editar</button>
-                  <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>
+                  {puedeFuncionalidad('canchas:editar') && <button type="button" onClick={() => editar(row)}>Editar</button>}
+                  {puedeFuncionalidad('canchas:inactivar') && <button type="button" className="ghost" onClick={() => eliminar(row)}>Inactivar</button>}
                 </td>
               )}
             </tr>
@@ -153,7 +154,7 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
           {rows.length === 0 && <tr><td colSpan={writable ? 4 : 3}>No hay canchas.</td></tr>}
         </tbody>
       </table>
-      {writable && leagueId && (
+      {writable && leagueId && (editing ? puedeFuncionalidad('canchas:editar') || puedeFuncionalidad('canchas:guardar') : puedeFuncionalidad('canchas:guardar')) && (
         <form ref={formEdicion} onSubmit={guardar}>
           <h2>{editing ? 'Editar cancha' : 'Nueva cancha'}</h2>
           <label>
@@ -172,7 +173,7 @@ export function CanchasScreen({ profile, leagueId }: { profile: Profile; leagueI
             </select>
           </label>
           <div className="actions">
-            <button type="submit">Guardar</button>
+            {puedeFuncionalidad('canchas:guardar') && <button type="submit">Guardar</button>}
             {editing && <button type="button" className="ghost" onClick={reset}>Cancelar</button>}
           </div>
           {error && <p className="down">{error}</p>}

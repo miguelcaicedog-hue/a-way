@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -171,8 +172,8 @@ export function FasesScreen({ profile, editionId }: { profile: Profile; editionI
           </label>
           {writable && categoryId && (
             <div className="actions">
-              <button type="button" onClick={() => ejecutar('/api/fases/generar', 'POST', { categoryId })}>Crear fases</button>
-              {hayFases && (
+              {puedeFuncionalidad('fases:crear') && <button type="button" onClick={() => ejecutar('/api/fases/generar', 'POST', { categoryId })}>Crear fases</button>}
+              {hayFases && puedeFuncionalidad('fases:inactivar') && (
                 <button type="button" className="ghost" onClick={() => ejecutar(`/api/fases?categoryId=${categoryId}`, 'DELETE')}>Inactivar fases</button>
               )}
             </div>

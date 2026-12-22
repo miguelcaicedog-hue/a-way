@@ -1,0 +1,25 @@
+---
+description: Cada botón nuevo de acción debe registrarse en funcionalidades por rol, ocultarse en UI y rechazarse en la API.
+alwaysApply: true
+---
+
+# Funcionalidades por rol
+
+Una funcionalidad es una acción de negocio (Guardar, Editar, Inactivar, Procesar, Generar, Descargar, Grabar, etc.). Consultar, Cancelar, Cerrar, filtros de fecha, paginación, pestañas y botones de solo lectura quedan siempre visibles.
+
+Todo botón nuevo de acción debe:
+
+- registrarse en `FuncionalidadCatalog.java` y `funcionalidades.ts`, con opción, categoría y etiqueta
+- usar una categoría existente: Mantenimiento, Reportes, Modal, Proceso, Carga, Asignación, Jornada, Orden, TikTok o Cabecera
+- aparecer en el árbol de esa opción, dentro de su categoría, checkeado por defecto
+- ocultarse en UI con `puedeFuncionalidad(codigo)` si el rol no lo tiene
+- mapearse en `FuncionalidadCatalog.funcionalidadesDeRuta` para que el interceptor responda 403
+- dejar fuera Consultar, Cancelar, Cerrar, filtros y paginación
+
+El master siempre tiene todas las funcionalidades. Las funcionalidades solo restringen; no otorgan permiso extra sobre `canWrite`. El Guardar de Menú Roles y de Funcionalidades por rol no entra al catálogo.
+
+Ejemplo:
+
+```tsx
+{puedeFuncionalidad('canchas:guardar') && <button type="submit">Guardar</button>}
+```

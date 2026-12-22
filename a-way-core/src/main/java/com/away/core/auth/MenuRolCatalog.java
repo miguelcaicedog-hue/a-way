@@ -121,6 +121,7 @@ public final class MenuRolCatalog {
                 || path.equals("/api/auth/me")
                 || path.equals("/api/auth/foto")
                 || path.startsWith("/api/menu-roles")
+                || path.startsWith("/api/funcionalidades-roles")
                 || path.equals("/api/tiktok/oauth/callback")) {
             return null;
         }

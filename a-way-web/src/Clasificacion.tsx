@@ -3,6 +3,7 @@ import { api } from './api'
 import { IconoImagen } from './DescargarImagen'
 import { aDia, FechaCampo } from './Fecha'
 import { dibujarPublicacion, type Formato } from './publicacionImagen'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Category = { id: string; name: string }
 
@@ -213,6 +214,7 @@ export function ClasificacionScreen({
             Fecha
             <FechaCampo value={fecha} onChange={setFecha} ariaLabel="Fecha" />
           </label>
+          {puedeFuncionalidad('clasificacion:descargar-cuadro') && (
           <span className="descarga-imagen">
             <button
               type="button"
@@ -225,6 +227,7 @@ export function ClasificacionScreen({
             </button>
             {errorDescarga && <span className="down">{errorDescarga}</span>}
           </span>
+          )}
         </form>
       )}
       {cuadro && rondas.length === 0 && <p>Esta categoría no tiene cruces de eliminación.</p>}

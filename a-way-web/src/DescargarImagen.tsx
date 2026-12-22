@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 import {
   dibujarPublicacion,
   type ColumnaImagen,
@@ -106,11 +107,13 @@ export function BotonDescargarImagen({
   horarios = [],
   nombreCategoria = '',
   etiqueta = 'Descargar imagen',
+  funcionalidad,
 }: {
   leagueId: string
   tipo: keyof typeof TITULOS
   fecha: string | null
   etiqueta?: string
+  funcionalidad?: string
   deshabilitado?: boolean
   goleadores?: Goleador[]
   resultados?: Resultado[]
@@ -159,6 +162,7 @@ export function BotonDescargarImagen({
   }
 
   if (!leagueId) return null
+  if (funcionalidad && !puedeFuncionalidad(funcionalidad)) return null
 
   return (
     <span className="descarga-imagen">

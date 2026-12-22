@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, encabezadoLiga } from './api'
 import { FechaCampo } from './Fecha'
 import { BotonDescargarImagen, IconoPdf } from './DescargarImagen'
+import { puedeFuncionalidad } from './funcionalidades'
 
 type Profile = {
   master: boolean
@@ -186,7 +187,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
       const params = new URLSearchParams({ editionId, orden })
       if (categoryId) params.set('categoryId', categoryId)
       if (fecha) params.set('fecha', fecha)
-      const response = await fetch(`/api/reportes/horarios?${params.toString()}`, { credentials: 'include' })
+      const response = await fetch(`/api/reportes/horarios?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -300,6 +301,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
           <button type="button" disabled={ocupado} onClick={filtrarProximaFecha}>FILTRAR PROXIMA FECHA</button>
           <BotonDescargarImagen
             leagueId={leagueId}
+            funcionalidad="horarios:descargar-imagen"
             tipo="HORARIOS"
             fecha={dias.length === 1 ? dias[0].dia : fecha}
             horarios={asignados.map((partido) => ({
@@ -310,6 +312,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
             }))}
             nombreCategoria={categories.find((item) => item.id === categoryId)?.name ?? ''}
           />
+          {(puedeFuncionalidad('horarios:pdf-hora') || puedeFuncionalidad('horarios:pdf-jornada')) && (
           <span className="menu-descarga" ref={menuPdfRef}>
             <button type="button" className="con-icono descarga-pdf" disabled={ocupado} aria-expanded={menuPdf} onClick={() => setMenuPdf((abierto) => !abierto)}>
               <IconoPdf />
@@ -317,11 +320,12 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
             </button>
             {menuPdf && (
               <span className="menu-descarga-opciones" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf('HORA') }}>Ordenado por Hora</button>
-                <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf('JORNADA') }}>Ordenado por Jornada</button>
+                {puedeFuncionalidad('horarios:pdf-hora') && <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf('HORA') }}>Ordenado por Hora</button>}
+                {puedeFuncionalidad('horarios:pdf-jornada') && <button type="button" role="menuitem" onClick={() => { setMenuPdf(false); void descargarPdf('JORNADA') }}>Ordenado por Jornada</button>}
               </span>
             )}
           </span>
+          )}
         </form>
       )}
       {editionId && writable && (
@@ -348,6 +352,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
               <span>minutos</span>
             </span>
           </label>
+          {puedeFuncionalidad('horarios:asignar-dia') && (
           <button
             type="button"
             disabled={!fecha || ocupado || !horaInicio || !Number.isInteger(Number(intervalo)) || Number(intervalo) < 5 || Number(intervalo) > 180}
@@ -355,6 +360,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
           >
             Asignar horarios del día
           </button>
+          )}
         </form>
       )}
       {editionId && panel && panel.canchas.length === 0 && (
@@ -387,7 +393,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
                     {indice === 0 && (
                       <th className="horario-cancha" rowSpan={cancha.partidos.length}>
                         {cancha.nombre}
-                        {writable && (
+                        {writable && puedeFuncionalidad('horarios:eliminar-partidos') && (
                           <button type="button" className="ghost" disabled={ocupado} onClick={() => quitarCancha(dia.dia, cancha.id)}>
                             ELIMINAR PARTIDOS
                           </button>
@@ -401,9 +407,11 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
                     {!categoryId && <td>{partido.categoryName}</td>}
                     {writable && (
                       <td>
+                        {puedeFuncionalidad('horarios:quitar') && (
                         <button type="button" className="ghost" disabled={ocupado} onClick={() => guardar(partido, null, null)}>
                           Quitar
                         </button>
+                        )}
                       </td>
                     )}
                   </tr>
@@ -462,6 +470,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
                           />
                         </td>
                         <td>
+                          {puedeFuncionalidad('horarios:guardar') && (
                           <button
                             type="button"
                             disabled={ocupado || !actual.canchaId || !hora}
@@ -469,6 +478,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
                           >
                             Guardar
                           </button>
+                          )}
                         </td>
                       </>
                     )}

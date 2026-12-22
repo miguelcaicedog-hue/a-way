@@ -2,6 +2,8 @@
 import logoSistema from './assets/logo-sistema.png'
 import './App.css'
 import { api, fijarLigaSeleccionada } from './api'
+import { fijarFuncionalidades, puedeFuncionalidad } from './funcionalidades'
+import { FuncionalidadesRolesScreen } from './FuncionalidadesRoles'
 import { ArbitrosScreen } from './Arbitros'
 import { CategoryScreen, EditionScreen, LeagueScreen, PlayerScreen, TeamScreen } from './Catalog'
 import { CalendarioScreen } from './Calendario'
@@ -43,6 +45,7 @@ type Profile = {
   sessionTimeoutMinutes?: number
   memberships: Membership[]
   opciones?: string[]
+  funcionalidades?: string[]
 }
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -103,6 +106,7 @@ const sections = [
   { id: 'tiktok-videos', label: 'Videos TikTok', summary: 'Escanea una carpeta, estampa el logo y envía videos a borradores de TikTok.' },
   { id: 'usuarios', label: 'Usuario', summary: 'Usuarios del sistema: estado, rol de la liga y foto.' },
   { id: 'menu-roles', label: 'Menú Roles', summary: 'Opciones del menú habilitadas para cada rol.' },
+  { id: 'funcionalidades-roles', label: 'Funcionalidades por rol', summary: 'Acciones de cada opción de menú habilitadas para cada rol.' },
   { id: 'cambio-clave', label: 'Cambio de clave', summary: 'Cambia la clave de la sesión comprobando la actual y la complejidad exigida.' },
 ] as const
 
@@ -118,7 +122,7 @@ const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
   { label: 'Fixture', ids: ['grupos', 'fases', 'clasificacion', 'calendario', 'horarios'] },
   { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador'] },
   { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
-  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'cambio-clave'] },
+  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave'] },
 ]
 
 const ACCESOS_INICIALES: SectionId[] = ['resultados', 'horarios', 'tabla', 'goles', 'calendario']
@@ -239,7 +243,9 @@ function FotoSesion({ hasFoto, onActualizada }: { hasFoto?: boolean; onActualiza
       </button>
       {abierta && (
         <span className="session-foto-opciones">
-          <button type="button" onClick={() => archivo.current?.click()}>Cambiar foto</button>
+          {puedeFuncionalidad('inicio:cambiar-foto') && (
+            <button type="button" onClick={() => archivo.current?.click()}>Cambiar foto</button>
+          )}
           {error && <span className="session-foto-error">{error}</span>}
         </span>
       )}
@@ -442,21 +448,27 @@ function App() {
       return
     }
     if (profile.master) {
+      fijarFuncionalidades(true)
       setLigaOpciones(leagueId)
       return
     }
     let cancelled = false
-    api<string[]>(`/api/menu-roles/opciones?leagueId=${leagueId}`)
-      .then((opciones) => {
+    Promise.all([
+      api<string[]>(`/api/menu-roles/opciones?leagueId=${leagueId}`),
+      api<string[]>(`/api/funcionalidades-roles/mias?leagueId=${leagueId}`),
+    ])
+      .then(([opciones, funcionalidades]) => {
         if (cancelled) {
           return
         }
-        setProfile((actual) => (actual ? { ...actual, opciones } : actual))
+        fijarFuncionalidades(false, funcionalidades)
+        setProfile((actual) => (actual ? { ...actual, opciones, funcionalidades } : actual))
         setLigaOpciones(leagueId)
       })
       .catch(() => {
         if (!cancelled) {
-          setProfile((actual) => (actual ? { ...actual, opciones: [] } : actual))
+          fijarFuncionalidades(false, [])
+          setProfile((actual) => (actual ? { ...actual, opciones: [], funcionalidades: [] } : actual))
           setLigaOpciones(leagueId)
         }
       })
@@ -469,7 +481,7 @@ function App() {
     if (!profile || profile.master || !leagueId || ligaOpciones !== leagueId || section === 'inicio') {
       return
     }
-    if (section === 'usuarios' || section === 'menu-roles') {
+    if (section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles') {
       return
     }
     if (!(profile.opciones ?? []).includes(section)) {
@@ -545,6 +557,7 @@ function App() {
 
   async function onLogout() {
     await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
+    fijarFuncionalidades(false, [])
     setProfile(null)
   }
 
@@ -613,7 +626,7 @@ function App() {
         <nav aria-label="Principal">
           {menuGroups.map((group) => {
             const opcionVisible = (id: SectionId) => {
-              if (id === 'usuarios' || id === 'menu-roles') {
+              if (id === 'usuarios' || id === 'menu-roles' || id === 'funcionalidades-roles') {
                 return profile.master
               }
               if (profile.master) {
@@ -775,7 +788,7 @@ function App() {
           <span className="session-usuario">
             <FotoSesion
               hasFoto={profile.hasFoto}
-              onActualizada={(siguiente) => setProfile((actual) => (actual ? { ...siguiente, opciones: actual.opciones } : siguiente))}
+              onActualizada={(siguiente) => setProfile((actual) => (actual ? { ...siguiente, opciones: actual.opciones, funcionalidades: actual.funcionalidades } : siguiente))}
             />
             {profile.displayName}
           </span>
@@ -784,7 +797,7 @@ function App() {
           </button>
           </div>
         </header>
-        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'cambio-clave' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}`}>
+        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}`}>
         <h1>
           <IconoMenu nombre={current.label} />
           {current.label}
@@ -795,7 +808,7 @@ function App() {
             <p className="accesos-titulo"><span aria-hidden="true">★</span> Accesos directos</p>
             <div className="accesos-inicio">
             {accesosUsados(profile.username, (id) => {
-              if (id === 'usuarios' || id === 'menu-roles') {
+              if (id === 'usuarios' || id === 'menu-roles' || id === 'funcionalidades-roles') {
                 return profile.master
               }
               if (profile.master) {
@@ -874,6 +887,7 @@ function App() {
         )}
         {section === 'usuarios' && <UsuariosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
+        {section === 'funcionalidades-roles' && <FuncionalidadesRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'cambio-clave' && <CambioClaveScreen />}
       </main>
       </div>

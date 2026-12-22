@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { api } from './api'
+import { puedeFuncionalidad } from './funcionalidades'
 import { aDia } from './Fecha'
 
 type Arbitro = {
@@ -440,7 +441,7 @@ export function PartidoModal({ partidoId, onClose }: { partidoId: string; onClos
           <div className="actions">
             {grabado && <span className="aviso-grabado">Grabado</span>}
             <button type="button" className="ghost" onClick={intentarCerrar}>Cerrar</button>
-            {detalle?.editable && <button type="button" disabled={ocupado} onClick={() => void grabar()}>Grabar</button>}
+            {detalle?.editable && puedeFuncionalidad('resultados:grabar-detalle') && <button type="button" disabled={ocupado} onClick={() => void grabar()}>Grabar</button>}
           </div>
         </div>
         {confirmarCierre && (
