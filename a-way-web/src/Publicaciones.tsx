@@ -549,13 +549,22 @@ export function PublicacionesScreen({
                 <Marca etiqueta="Negrita" valor={formato.fechaNegrita} disabled={!writable} onChange={(valor) => cambiar('fechaNegrita', valor)} />
               </div>
             </Grupo>
-            <Grupo titulo="Cabecera de tabla">
+            <Grupo titulo="Categoria - Grupo">
               <div className="formato-marcas">
                 <Marca etiqueta="MOSTRAR GRUPO" valor={Boolean(formato.mostrarGrupo)} disabled={!writable} onChange={(valor) => cambiar('mostrarGrupo', valor)} />
                 <Marca etiqueta="MOSTRAR CATEGORIA" valor={Boolean(formato.mostrarCategoria)} disabled={!writable} onChange={(valor) => cambiar('mostrarCategoria', valor)} />
               </div>
+              <Letra etiqueta="Letra" valor={formato.familiaCategoriaGrupo || 'Arial Black'} disabled={!writable} onChange={(valor) => cambiar('familiaCategoriaGrupo', valor)} />
+              <Numero etiqueta="Tamaño" valor={formato.tamanoCategoriaGrupo || 28} disabled={!writable} onChange={(valor) => cambiar('tamanoCategoriaGrupo', valor)} />
+              <ColorCampo etiqueta="Color del texto" valor={formato.colorCategoriaGrupo || '#FFFFFF'} disabled={!writable} onChange={(valor) => cambiar('colorCategoriaGrupo', valor)} />
               <ColorCampo etiqueta="Color descripcion grupo" valor={formato.colorDescripcionGrupo || '#FFFFFF'} disabled={!writable} onChange={(valor) => cambiar('colorDescripcionGrupo', valor)} />
               <ColorCampo etiqueta="Color descripcion categoria" valor={formato.colorDescripcionCategoria || '#FFFFFF'} disabled={!writable} onChange={(valor) => cambiar('colorDescripcionCategoria', valor)} />
+              <Numero etiqueta="Posición X" valor={formato.xCategoriaGrupo ?? 512} disabled={!writable} onChange={(valor) => cambiar('xCategoriaGrupo', valor)} />
+              <Numero etiqueta="Posición Y" valor={formato.yCategoriaGrupo ?? 188} disabled={!writable} onChange={(valor) => cambiar('yCategoriaGrupo', valor)} />
+              <div className="formato-marcas">
+                <Marca etiqueta="Negrita" valor={formato.negritaCategoriaGrupo !== false} disabled={!writable} onChange={(valor) => cambiar('negritaCategoriaGrupo', valor)} />
+                <Marca etiqueta="Cursiva" valor={formato.cursivaCategoriaGrupo !== false} disabled={!writable} onChange={(valor) => cambiar('cursivaCategoriaGrupo', valor)} />
+              </div>
             </Grupo>
             {[...formato.tablas]
               .sort((a, b) => TIPOS.findIndex((item) => item.id === a.tipo) - TIPOS.findIndex((item) => item.id === b.tipo))

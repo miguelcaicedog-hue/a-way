@@ -29,6 +29,13 @@ public class FormatoPublicacionViews {
         private final boolean mostrarCategoria;
         private final String colorDescripcionGrupo;
         private final String colorDescripcionCategoria;
+        private final String familiaCategoriaGrupo;
+        private final int tamanoCategoriaGrupo;
+        private final String colorCategoriaGrupo;
+        private final boolean negritaCategoriaGrupo;
+        private final boolean cursivaCategoriaGrupo;
+        private final int xCategoriaGrupo;
+        private final int yCategoriaGrupo;
         private final boolean tituloNegrita;
         private final boolean tituloCursiva;
         private final String tituloFamilia;
@@ -79,6 +86,13 @@ public class FormatoPublicacionViews {
             this.mostrarCategoria = formato.isMostrarCategoria();
             this.colorDescripcionGrupo = formato.getColorDescripcionGrupo();
             this.colorDescripcionCategoria = formato.getColorDescripcionCategoria();
+            this.familiaCategoriaGrupo = formato.getFamiliaCategoriaGrupo();
+            this.tamanoCategoriaGrupo = formato.getTamanoCategoriaGrupo();
+            this.colorCategoriaGrupo = formato.getColorCategoriaGrupo();
+            this.negritaCategoriaGrupo = formato.isNegritaCategoriaGrupo();
+            this.cursivaCategoriaGrupo = formato.isCursivaCategoriaGrupo();
+            this.xCategoriaGrupo = formato.getXCategoriaGrupo();
+            this.yCategoriaGrupo = formato.getYCategoriaGrupo();
             this.tituloNegrita = formato.isTituloNegrita();
             this.tituloCursiva = formato.isTituloCursiva();
             this.tituloFamilia = formato.getTituloFamilia();
@@ -128,6 +142,13 @@ public class FormatoPublicacionViews {
         public boolean isMostrarCategoria() { return mostrarCategoria; }
         public String getColorDescripcionGrupo() { return colorDescripcionGrupo; }
         public String getColorDescripcionCategoria() { return colorDescripcionCategoria; }
+        public String getFamiliaCategoriaGrupo() { return familiaCategoriaGrupo; }
+        public int getTamanoCategoriaGrupo() { return tamanoCategoriaGrupo; }
+        public String getColorCategoriaGrupo() { return colorCategoriaGrupo; }
+        public boolean isNegritaCategoriaGrupo() { return negritaCategoriaGrupo; }
+        public boolean isCursivaCategoriaGrupo() { return cursivaCategoriaGrupo; }
+        public int getXCategoriaGrupo() { return xCategoriaGrupo; }
+        public int getYCategoriaGrupo() { return yCategoriaGrupo; }
         public boolean isTituloNegrita() { return tituloNegrita; }
         public boolean isTituloCursiva() { return tituloCursiva; }
         public String getTituloFamilia() { return tituloFamilia; }
@@ -295,6 +316,13 @@ public class FormatoPublicacionViews {
         private boolean mostrarCategoria;
         private String colorDescripcionGrupo;
         private String colorDescripcionCategoria;
+        private String familiaCategoriaGrupo;
+        private Integer tamanoCategoriaGrupo;
+        private String colorCategoriaGrupo;
+        private boolean negritaCategoriaGrupo;
+        private boolean cursivaCategoriaGrupo;
+        private Integer xCategoriaGrupo;
+        private Integer yCategoriaGrupo;
         private boolean tituloNegrita;
         private boolean tituloCursiva;
         private String tituloFamilia;
@@ -353,6 +381,20 @@ public class FormatoPublicacionViews {
         public void setColorDescripcionGrupo(String colorDescripcionGrupo) { this.colorDescripcionGrupo = colorDescripcionGrupo; }
         public String getColorDescripcionCategoria() { return colorDescripcionCategoria; }
         public void setColorDescripcionCategoria(String colorDescripcionCategoria) { this.colorDescripcionCategoria = colorDescripcionCategoria; }
+        public String getFamiliaCategoriaGrupo() { return familiaCategoriaGrupo; }
+        public void setFamiliaCategoriaGrupo(String familiaCategoriaGrupo) { this.familiaCategoriaGrupo = familiaCategoriaGrupo; }
+        public Integer getTamanoCategoriaGrupo() { return tamanoCategoriaGrupo; }
+        public void setTamanoCategoriaGrupo(Integer tamanoCategoriaGrupo) { this.tamanoCategoriaGrupo = tamanoCategoriaGrupo; }
+        public String getColorCategoriaGrupo() { return colorCategoriaGrupo; }
+        public void setColorCategoriaGrupo(String colorCategoriaGrupo) { this.colorCategoriaGrupo = colorCategoriaGrupo; }
+        public boolean isNegritaCategoriaGrupo() { return negritaCategoriaGrupo; }
+        public void setNegritaCategoriaGrupo(boolean negritaCategoriaGrupo) { this.negritaCategoriaGrupo = negritaCategoriaGrupo; }
+        public boolean isCursivaCategoriaGrupo() { return cursivaCategoriaGrupo; }
+        public void setCursivaCategoriaGrupo(boolean cursivaCategoriaGrupo) { this.cursivaCategoriaGrupo = cursivaCategoriaGrupo; }
+        public Integer getXCategoriaGrupo() { return xCategoriaGrupo; }
+        public void setXCategoriaGrupo(Integer xCategoriaGrupo) { this.xCategoriaGrupo = xCategoriaGrupo; }
+        public Integer getYCategoriaGrupo() { return yCategoriaGrupo; }
+        public void setYCategoriaGrupo(Integer yCategoriaGrupo) { this.yCategoriaGrupo = yCategoriaGrupo; }
         public boolean isTituloNegrita() { return tituloNegrita; }
         public void setTituloNegrita(boolean tituloNegrita) { this.tituloNegrita = tituloNegrita; }
         public boolean isTituloCursiva() { return tituloCursiva; }

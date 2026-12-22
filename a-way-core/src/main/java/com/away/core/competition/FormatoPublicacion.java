@@ -63,6 +63,27 @@ public class FormatoPublicacion {
     @Column(name = "color_descripcion_categoria", nullable = false, length = 7)
     private String colorDescripcionCategoria = "#FFFFFF";
 
+    @Column(name = "familia_categoria_grupo", nullable = false, length = 40)
+    private String familiaCategoriaGrupo = "Arial Black";
+
+    @Column(name = "tamano_categoria_grupo", nullable = false)
+    private int tamanoCategoriaGrupo = 28;
+
+    @Column(name = "color_categoria_grupo", nullable = false, length = 7)
+    private String colorCategoriaGrupo = "#FFFFFF";
+
+    @Column(name = "negrita_categoria_grupo", nullable = false)
+    private boolean negritaCategoriaGrupo = true;
+
+    @Column(name = "cursiva_categoria_grupo", nullable = false)
+    private boolean cursivaCategoriaGrupo = true;
+
+    @Column(name = "x_categoria_grupo", nullable = false)
+    private int xCategoriaGrupo = 512;
+
+    @Column(name = "y_categoria_grupo", nullable = false)
+    private int yCategoriaGrupo = 188;
+
     @Column(name = "titulo_negrita", nullable = false)
     private boolean tituloNegrita;
 
@@ -290,6 +311,62 @@ public class FormatoPublicacion {
 
     public void setColorDescripcionCategoria(String colorDescripcionCategoria) {
         this.colorDescripcionCategoria = colorDescripcionCategoria;
+    }
+
+    public String getFamiliaCategoriaGrupo() {
+        return familiaCategoriaGrupo;
+    }
+
+    public void setFamiliaCategoriaGrupo(String familiaCategoriaGrupo) {
+        this.familiaCategoriaGrupo = familiaCategoriaGrupo;
+    }
+
+    public int getTamanoCategoriaGrupo() {
+        return tamanoCategoriaGrupo;
+    }
+
+    public void setTamanoCategoriaGrupo(int tamanoCategoriaGrupo) {
+        this.tamanoCategoriaGrupo = tamanoCategoriaGrupo;
+    }
+
+    public String getColorCategoriaGrupo() {
+        return colorCategoriaGrupo;
+    }
+
+    public void setColorCategoriaGrupo(String colorCategoriaGrupo) {
+        this.colorCategoriaGrupo = colorCategoriaGrupo;
+    }
+
+    public boolean isNegritaCategoriaGrupo() {
+        return negritaCategoriaGrupo;
+    }
+
+    public void setNegritaCategoriaGrupo(boolean negritaCategoriaGrupo) {
+        this.negritaCategoriaGrupo = negritaCategoriaGrupo;
+    }
+
+    public boolean isCursivaCategoriaGrupo() {
+        return cursivaCategoriaGrupo;
+    }
+
+    public void setCursivaCategoriaGrupo(boolean cursivaCategoriaGrupo) {
+        this.cursivaCategoriaGrupo = cursivaCategoriaGrupo;
+    }
+
+    public int getXCategoriaGrupo() {
+        return xCategoriaGrupo;
+    }
+
+    public void setXCategoriaGrupo(int xCategoriaGrupo) {
+        this.xCategoriaGrupo = xCategoriaGrupo;
+    }
+
+    public int getYCategoriaGrupo() {
+        return yCategoriaGrupo;
+    }
+
+    public void setYCategoriaGrupo(int yCategoriaGrupo) {
+        this.yCategoriaGrupo = yCategoriaGrupo;
     }
 
     public boolean isTituloNegrita() {

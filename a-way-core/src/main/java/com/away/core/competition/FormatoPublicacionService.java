@@ -118,6 +118,13 @@ public class FormatoPublicacionService {
         formato.setMostrarCategoria(request.isMostrarCategoria());
         formato.setColorDescripcionGrupo(color(request.getColorDescripcionGrupo(), "descripción del grupo"));
         formato.setColorDescripcionCategoria(color(request.getColorDescripcionCategoria(), "descripción de la categoría"));
+        formato.setFamiliaCategoriaGrupo(familia(request.getFamiliaCategoriaGrupo(), "categoría y grupo"));
+        formato.setTamanoCategoriaGrupo(medida(request.getTamanoCategoriaGrupo(), "tamaño de categoría y grupo", 8, 120));
+        formato.setColorCategoriaGrupo(color(request.getColorCategoriaGrupo(), "texto de categoría y grupo"));
+        formato.setNegritaCategoriaGrupo(request.isNegritaCategoriaGrupo());
+        formato.setCursivaCategoriaGrupo(request.isCursivaCategoriaGrupo());
+        formato.setXCategoriaGrupo(medida(request.getXCategoriaGrupo(), "categoría y grupo x", 0, 4000));
+        formato.setYCategoriaGrupo(medida(request.getYCategoriaGrupo(), "categoría y grupo y", 0, 4000));
         formato.setTituloNegrita(request.isTituloNegrita());
         formato.setTituloCursiva(request.isTituloCursiva());
         formato.setTituloFamilia(familia(request.getTituloFamilia(), "título"));
@@ -238,6 +245,13 @@ public class FormatoPublicacionService {
         formato.setMostrarCategoria(false);
         formato.setColorDescripcionGrupo("#FFFFFF");
         formato.setColorDescripcionCategoria("#FFFFFF");
+        formato.setFamiliaCategoriaGrupo("Arial Black");
+        formato.setTamanoCategoriaGrupo(28);
+        formato.setColorCategoriaGrupo("#FFFFFF");
+        formato.setNegritaCategoriaGrupo(true);
+        formato.setCursivaCategoriaGrupo(true);
+        formato.setXCategoriaGrupo(512);
+        formato.setYCategoriaGrupo(188);
         formato.setTituloNegrita(true);
         formato.setTituloCursiva(true);
         formato.setTituloFamilia("Arial Black");

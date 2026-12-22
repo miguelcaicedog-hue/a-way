@@ -68,6 +68,13 @@ export type Formato = {
   mostrarCategoria: boolean
   colorDescripcionGrupo: string
   colorDescripcionCategoria: string
+  familiaCategoriaGrupo: string
+  tamanoCategoriaGrupo: number
+  colorCategoriaGrupo: string
+  negritaCategoriaGrupo: boolean
+  cursivaCategoriaGrupo: boolean
+  xCategoriaGrupo: number
+  yCategoriaGrupo: number
   tituloNegrita: boolean
   tituloCursiva: boolean
   tituloFamilia: string
@@ -377,32 +384,14 @@ export async function dibujarPublicacion(
   if (columnas.length === 0) {
     return
   }
-  type SegmentoCabecera = { texto: string; color: string }
-  const segmentosCabecera: SegmentoCabecera[] = []
-  const conCategoria = Boolean(formato.mostrarCategoria && nombreCategoria.trim())
-  const conGrupo = Boolean(formato.mostrarGrupo && nombreGrupo.trim())
-  if (conCategoria) {
-    segmentosCabecera.push({ texto: 'CATEGORIA: ', color: '' })
-    segmentosCabecera.push({ texto: nombreCategoria.trim(), color: formato.colorDescripcionCategoria || '#FFFFFF' })
-  }
-  if (conCategoria && conGrupo) {
-    segmentosCabecera.push({ texto: ' · ', color: '' })
-  }
-  if (conGrupo) {
-    segmentosCabecera.push({ texto: 'GRUPO: ', color: '' })
-    segmentosCabecera.push({ texto: nombreGrupo.trim(), color: formato.colorDescripcionGrupo || '#FFFFFF' })
-  }
-  const conBanda = segmentosCabecera.length > 0
-
   const izquierda = px(tabla.tablaX)
   const arriba = py(tabla.tablaY)
   const ancho = px(tabla.tablaAncho)
   const disponible = canvas.height - arriba - py(16)
   const altoCabecera = py(tabla.cabeceraAlto)
-  const altoBanda = conBanda ? altoCabecera : 0
   let altoFila = py(tabla.filaAlto)
   const minimo = py(22)
-  const fijoSuperior = altoBanda + altoCabecera
+  const fijoSuperior = altoCabecera
   if (filas.length > 0 && fijoSuperior + filas.length * altoFila > disponible) {
     altoFila = Math.max(minimo, (disponible - fijoSuperior) / filas.length)
   }
@@ -411,36 +400,12 @@ export async function dibujarPublicacion(
   const alto = fijoSuperior + visibles.length * altoFila
   const anchos = anchosDeColumnas(ctx, tabla, columnas, visibles, ancho, altoFila, px)
   const anchoTabla = anchos.reduce((suma, item) => suma + item, 0)
-  const cabeceraY = arriba + altoBanda
+  const cabeceraY = arriba
 
   ctx.textBaseline = 'middle'
   ctx.lineWidth = Math.max(1, px(tabla.bordeGrosor))
   ctx.strokeStyle = tabla.bordeColor
   ctx.font = fuente(px(tabla.cabeceraTamano), 'Arial', true, false)
-
-  if (conBanda) {
-    ctx.fillStyle = tabla.cabeceraFondo
-    ctx.fillRect(izquierda, arriba, anchoTabla, altoBanda)
-    const margen = px(16)
-    const anchoUtil = Math.max(0, anchoTabla - margen)
-    const textoPlano = segmentosCabecera.map((item) => item.texto).join('')
-    const centroY = arriba + altoBanda / 2
-    if (ctx.measureText(textoPlano).width > anchoUtil) {
-      ctx.fillStyle = tabla.cabeceraColor
-      ctx.textAlign = 'center'
-      ctx.fillText(recortar(ctx, textoPlano, anchoUtil), izquierda + anchoTabla / 2, centroY)
-    } else {
-      const anchosSeg = segmentosCabecera.map((item) => ctx.measureText(item.texto).width)
-      const anchoBloque = anchosSeg.reduce((suma, item) => suma + item, 0)
-      let cursorTexto = izquierda + (anchoTabla - anchoBloque) / 2
-      ctx.textAlign = 'left'
-      segmentosCabecera.forEach((item, indice) => {
-        ctx.fillStyle = item.color || tabla.cabeceraColor
-        ctx.fillText(item.texto, cursorTexto, centroY)
-        cursorTexto += anchosSeg[indice]
-      })
-    }
-  }
 
   let cursor = izquierda
   columnas.forEach((columna, indice) => {
@@ -495,10 +460,6 @@ export async function dibujarPublicacion(
     ctx.moveTo(x, cabeceraY)
     ctx.lineTo(x, arriba + alto)
   }
-  if (conBanda) {
-    ctx.moveTo(izquierda, cabeceraY)
-    ctx.lineTo(izquierda + anchoTabla, cabeceraY)
-  }
   ctx.moveTo(izquierda, cabeceraY + altoCabecera)
   ctx.lineTo(izquierda + anchoTabla, cabeceraY + altoCabecera)
   for (let indice = 1; indice <= visibles.length; indice += 1) {
@@ -508,8 +469,172 @@ export async function dibujarPublicacion(
     ctx.lineTo(izquierda + anchoTabla, y)
   }
   ctx.stroke()
+  dibujarPastillaCategoriaGrupo(ctx, formato, nombreCategoria, nombreGrupo, px, py)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
+}
+
+type SegmentoPastilla = { texto: string; color: string }
+
+function dibujarPastillaCategoriaGrupo(
+  ctx: CanvasRenderingContext2D,
+  formato: Formato,
+  nombreCategoria: string,
+  nombreGrupo: string,
+  px: (valor: number) => number,
+  py: (valor: number) => number,
+) {
+  const colorTexto = formato.colorCategoriaGrupo || '#FFFFFF'
+  const segmentos: SegmentoPastilla[] = []
+  const conCategoria = Boolean(formato.mostrarCategoria && nombreCategoria.trim())
+  const conGrupo = Boolean(formato.mostrarGrupo && nombreGrupo.trim())
+  if (conCategoria) {
+    segmentos.push({ texto: 'CATEGORÍA ', color: colorTexto })
+    segmentos.push({ texto: nombreCategoria.trim().toLocaleUpperCase('es'), color: formato.colorDescripcionCategoria || '#FFFFFF' })
+  }
+  if (conCategoria && conGrupo) {
+    segmentos.push({ texto: ' - ', color: colorTexto })
+  }
+  if (conGrupo) {
+    segmentos.push({ texto: 'GRUPO ', color: colorTexto })
+    segmentos.push({ texto: nombreGrupo.trim().toLocaleUpperCase('es'), color: formato.colorDescripcionGrupo || '#FFFFFF' })
+  }
+  if (segmentos.length === 0) {
+    return
+  }
+
+  const familia = formato.familiaCategoriaGrupo || 'Arial Black'
+  const negrita = formato.negritaCategoriaGrupo !== false
+  const cursiva = formato.cursivaCategoriaGrupo !== false
+  let tamano = px(formato.tamanoCategoriaGrupo || 28)
+  const minimo = px(9)
+  const centroX = px(formato.xCategoriaGrupo ?? 512)
+  const arriba = py(formato.yCategoriaGrupo ?? 188)
+  const limite = ctx.canvas.width - px(16)
+
+  const medir = () => {
+    ctx.font = fuente(tamano, familia, negrita, cursiva)
+    const anchoTexto = segmentos.reduce((suma, item) => suma + ctx.measureText(item.texto).width, 0)
+    const alto = Math.max(py(52), tamano * 1.85)
+    const margen = alto * 0.48
+    const chevronAncho = alto * 0.5
+    const chevronGrosor = alto * 0.24
+    const separacion = alto * 0.06
+    const hueco = alto * 0.08
+    const anchoPastilla = anchoTexto + margen * 2
+    const anchoChevrones = chevronAncho * 2 + separacion
+    const anchoTotal = anchoPastilla + (anchoChevrones + hueco) * 2
+    return { anchoTexto, alto, margen, chevronAncho, chevronGrosor, separacion, hueco, anchoPastilla, anchoTotal }
+  }
+
+  let medida = medir()
+  while (tamano > minimo && medida.anchoTotal > limite) {
+    tamano -= 1
+    medida = medir()
+  }
+
+  const xPastilla = centroX - medida.anchoPastilla / 2
+  const centroY = arriba + medida.alto / 2
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(xPastilla, arriba, medida.anchoPastilla, medida.alto, medida.alto / 2)
+  const fondo = ctx.createLinearGradient(0, arriba, 0, arriba + medida.alto)
+  fondo.addColorStop(0, '#0A1C3A')
+  fondo.addColorStop(1, '#040B18')
+  ctx.fillStyle = fondo
+  ctx.fill()
+  ctx.shadowColor = 'rgba(70, 210, 255, 0.95)'
+  ctx.shadowBlur = px(10)
+  ctx.strokeStyle = '#4AD4FF'
+  ctx.lineWidth = Math.max(2, px(3))
+  ctx.stroke()
+  ctx.shadowBlur = 0
+  ctx.strokeStyle = '#E8FBFF'
+  ctx.lineWidth = Math.max(1, px(1.2))
+  ctx.stroke()
+
+  ctx.font = fuente(tamano, familia, negrita, cursiva)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  let cursorTexto = xPastilla + medida.margen
+  segmentos.forEach((item) => {
+    ctx.fillStyle = item.color
+    ctx.fillText(item.texto, cursorTexto, centroY + tamano * 0.04)
+    cursorTexto += ctx.measureText(item.texto).width
+  })
+
+  const altoChevron = medida.alto * 0.92
+  dibujarParChevrones(
+    ctx,
+    xPastilla - medida.hueco,
+    centroY,
+    altoChevron,
+    medida.chevronAncho,
+    medida.chevronGrosor,
+    medida.separacion,
+    -1,
+  )
+  dibujarParChevrones(
+    ctx,
+    xPastilla + medida.anchoPastilla + medida.hueco,
+    centroY,
+    altoChevron,
+    medida.chevronAncho,
+    medida.chevronGrosor,
+    medida.separacion,
+    1,
+  )
+  ctx.restore()
+}
+
+function dibujarParChevrones(
+  ctx: CanvasRenderingContext2D,
+  borde: number,
+  centroY: number,
+  alto: number,
+  ancho: number,
+  grosor: number,
+  separacion: number,
+  direccion: -1 | 1,
+) {
+  const colores = ['#F7FDFF', '#7FE7FF']
+  ctx.save()
+  ctx.shadowColor = 'rgba(90, 220, 255, 0.95)'
+  ctx.shadowBlur = alto * 0.22
+  for (let indice = 0; indice < 2; indice += 1) {
+    const punta = borde + direccion * (ancho + indice * (ancho * 0.72 + separacion))
+    dibujarChevron(ctx, punta, centroY, alto, ancho, grosor, direccion, colores[indice])
+  }
+  ctx.restore()
+}
+
+function dibujarChevron(
+  ctx: CanvasRenderingContext2D,
+  puntaX: number,
+  centroY: number,
+  alto: number,
+  ancho: number,
+  grosor: number,
+  direccion: -1 | 1,
+  color: string,
+) {
+  const atras = puntaX - direccion * ancho
+  const mitad = alto / 2
+  const corte = Math.min(grosor, ancho * 0.72)
+  ctx.beginPath()
+  ctx.moveTo(atras, centroY - mitad)
+  ctx.lineTo(puntaX, centroY)
+  ctx.lineTo(atras, centroY + mitad)
+  ctx.lineTo(atras - direccion * corte, centroY + mitad - corte * 0.55)
+  ctx.lineTo(puntaX - direccion * corte * 1.15, centroY)
+  ctx.lineTo(atras - direccion * corte, centroY - mitad + corte * 0.55)
+  ctx.closePath()
+  const brillo = ctx.createLinearGradient(0, centroY - mitad, 0, centroY + mitad)
+  brillo.addColorStop(0, '#FFFFFF')
+  brillo.addColorStop(0.45, color)
+  brillo.addColorStop(1, '#3EC8FF')
+  ctx.fillStyle = brillo
+  ctx.fill()
 }
 
 type CasilleroCuadro = {
