@@ -3,6 +3,7 @@ import { api } from './api'
 import { FechaCampo } from './Fecha'
 import { PartidoModal } from './PartidoModal'
 import { CobroModal } from './CobroModal'
+import { PenalesModal } from './PenalesModal'
 import { BotonDescargarImagen, IconoPdf } from './DescargarImagen'
 
 type Profile = {
@@ -34,6 +35,9 @@ type Partido = {
   tieneArbitro: boolean
   arbitroNoPito: boolean
   equiposCobrados: number
+  eliminacion: boolean
+  penalesLocal: number | null
+  penalesVisita: number | null
 }
 
 type Panel = {
@@ -183,6 +187,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
   const [error, setError] = useState<string | null>(null)
   const [partidoDetalle, setPartidoDetalle] = useState<string | null>(null)
   const [partidoCobro, setPartidoCobro] = useState<string | null>(null)
+  const [partidoPenales, setPartidoPenales] = useState<string | null>(null)
   const [revisionCobro, setRevisionCobro] = useState(0)
   const [revisionDetalle, setRevisionDetalle] = useState(0)
   const [revisionMarcador, setRevisionMarcador] = useState(0)
@@ -622,6 +627,31 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
                           </svg>
                         </button>
                       )}
+                      {partido.eliminacion && (
+                        <button
+                          type="button"
+                          className="silbato boton-penales"
+                          aria-label="Resultado por penales"
+                          title={
+                            partido.penalesLocal != null && partido.penalesVisita != null
+                              ? `Penales: ${partido.penalesLocal} - ${partido.penalesVisita}`
+                              : 'Resultado por penales'
+                          }
+                          disabled={
+                            partido.golesLocal == null
+                            || partido.golesVisita == null
+                            || partido.golesLocal !== partido.golesVisita
+                            || !partido.equiposDefinidos
+                          }
+                          onClick={() => setPartidoPenales(partido.id)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+                            <circle cx="12" cy="12" r="2.2" />
+                            <path d="M12 3v3M12 18v3M3 12h3M18 12h3" fill="none" stroke="currentColor" strokeWidth="2" />
+                          </svg>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )
@@ -664,6 +694,15 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
           </svg>
           Selecciona una categoría para cerrar la jornada.
         </p>
+      )}
+      {partidoPenales && (
+        <PenalesModal
+          partidoId={partidoPenales}
+          onClose={() => {
+            setPartidoPenales(null)
+            setRevisionMarcador((valor) => valor + 1)
+          }}
+        />
       )}
       {partidoCobro && (
         <CobroModal

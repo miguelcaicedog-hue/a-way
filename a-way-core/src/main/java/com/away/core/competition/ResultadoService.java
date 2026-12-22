@@ -158,6 +158,10 @@ public class ResultadoService {
         }
         partido.setGolesLocal(goles(request.getGolesLocal(), "local"));
         partido.setGolesVisita(goles(request.getGolesVisita(), "visita"));
+        if (!empate(partido)) {
+            partido.setPenalesLocal(null);
+            partido.setPenalesVisita(null);
+        }
         partido.setFechaModificacion(OffsetDateTime.now());
         partido.setUsuarioModificacion(usuario());
         partidos.save(partido);
@@ -277,7 +281,10 @@ public class ResultadoService {
                 tieneGolesJugador(partido, contexto),
                 tieneArbitro(partido, contexto),
                 arbitroNoPito(partido, contexto),
-                equiposCobrados(partido, contexto));
+                equiposCobrados(partido, contexto),
+                partido.getIdCruce() != null,
+                partido.getPenalesLocal(),
+                partido.getPenalesVisita());
     }
 
     private void marcarGolesJugador(List<Partido> delDia, Contexto contexto) {
@@ -500,6 +507,92 @@ public class ResultadoService {
         }
         Jornada jornada = contexto.porJornada.get(partido.getIdJornada());
         return jornada == null ? null : jornada.getFecha();
+    }
+
+    @Transactional(readOnly = true)
+    public ResultadoViews.PenalesView penales(UUID partidoId) {
+        Partido partido = partidoActivo(partidoId);
+        Category categoria = categoria(partido);
+        assertRead(categoria.getEdition().getLeague().getId());
+        return vistaPenales(partido, categoria);
+    }
+
+    @Transactional
+    public ResultadoViews.PenalesView guardarPenales(UUID partidoId, ResultadoViews.PenalesGuardarRequest request) {
+        Partido partido = partidoActivo(partidoId);
+        Category categoria = categoria(partido);
+        if (partido.getIdCruce() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Los penales solo se registran en partidos de eliminación directa");
+        }
+        assertMarcador(categoria.getEdition().getLeague().getId(), partido);
+        if (!equiposDefinidos(partido, nombresClasificacion(partido.getIdCategoria()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El partido todavía no tiene los dos equipos");
+        }
+        if (!empate(partido)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Los penales solo se registran cuando el resultado es un empate");
+        }
+        Integer local = request == null ? null : request.getPenalesLocal();
+        Integer visita = request == null ? null : request.getPenalesVisita();
+        if ((local == null) != (visita == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe ingresar los penales de los dos equipos");
+        }
+        if (local != null && (local < 0 || visita < 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los penales deben ser cero o más");
+        }
+        if (local != null && local.equals(visita)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Los penales deben definir un ganador");
+        }
+        partido.setPenalesLocal(local);
+        partido.setPenalesVisita(visita);
+        partido.setFechaModificacion(OffsetDateTime.now());
+        partido.setUsuarioModificacion(usuario());
+        partidos.save(partido);
+        return vistaPenales(partido, categoria);
+    }
+
+    private boolean empate(Partido partido) {
+        return partido.getGolesLocal() != null && partido.getGolesVisita() != null
+                && partido.getGolesLocal().equals(partido.getGolesVisita());
+    }
+
+    private ResultadoViews.PenalesView vistaPenales(Partido partido, Category categoria) {
+        Jornada jornada = jornadas.findById(partido.getIdJornada()).orElse(null);
+        Map<UUID, String[]> nombres = nombresClasificacion(partido.getIdCategoria());
+        String local = nombreClasificado(partido, true, nombres);
+        String visita = nombreClasificado(partido, false, nombres);
+        if (local == null) {
+            UUID equipoId = partido.getIdEquipoLocal();
+            local = equipoId == null ? etiquetas.etiquetaPendiente(partido, true) : null;
+            if (local == null) {
+                local = nombreEquipo(equipoId);
+            }
+        }
+        if (visita == null) {
+            UUID equipoId = partido.getIdEquipoVisita();
+            visita = equipoId == null ? etiquetas.etiquetaPendiente(partido, false) : null;
+            if (visita == null) {
+                visita = nombreEquipo(equipoId);
+            }
+        }
+        boolean editable = !cierres.jornadaCerrada(partido.getIdJornada())
+                && puedeEditar(categoria.getEdition().getLeague().getId(), partido)
+                && partido.getIdCruce() != null
+                && empate(partido)
+                && equiposDefinidos(partido, nombres);
+        return new ResultadoViews.PenalesView(
+                local,
+                visita,
+                jornada == null ? "" : jornada.getNombre(),
+                partido.getFecha() != null ? partido.getFecha() : (jornada == null ? null : jornada.getFecha()),
+                textoHora(partido.getHora()),
+                partido.getIdCancha() == null ? null : canchas.findById(partido.getIdCancha()).map(ResultadoService::nombreCancha).orElse(null),
+                partido.getGolesLocal(),
+                partido.getGolesVisita(),
+                partido.getPenalesLocal(),
+                partido.getPenalesVisita(),
+                editable);
     }
 
     @Transactional(readOnly = true)

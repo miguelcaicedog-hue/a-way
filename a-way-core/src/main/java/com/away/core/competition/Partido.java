@@ -66,6 +66,12 @@ public class Partido {
     @Column(name = "goles_visita")
     private Integer golesVisita;
 
+    @Column(name = "penales_local")
+    private Integer penalesLocal;
+
+    @Column(name = "penales_visita")
+    private Integer penalesVisita;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
 
@@ -223,6 +229,22 @@ public class Partido {
 
     public void setGolesVisita(Integer golesVisita) {
         this.golesVisita = golesVisita;
+    }
+
+    public Integer getPenalesLocal() {
+        return penalesLocal;
+    }
+
+    public void setPenalesLocal(Integer penalesLocal) {
+        this.penalesLocal = penalesLocal;
+    }
+
+    public Integer getPenalesVisita() {
+        return penalesVisita;
+    }
+
+    public void setPenalesVisita(Integer penalesVisita) {
+        this.penalesVisita = penalesVisita;
     }
 
     public OffsetDateTime getFechaCreacion() {

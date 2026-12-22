@@ -395,7 +395,53 @@ public class ClasificacionService {
         }
         boolean completo = idaYVuelta ? ida > 0 && vuelta > 0 : ida > 0;
         boolean decidido = completo && golesLocal != golesVisita;
-        return new Marcador(golesLocal, golesVisita, completo, decidido, golesLocal > golesVisita);
+        boolean localGana = golesLocal > golesVisita;
+        if (completo && golesLocal == golesVisita) {
+            Boolean ganadorPenales = ganadorPorPenales(cruce, partidos, jornadas, corte);
+            if (ganadorPenales != null) {
+                decidido = true;
+                localGana = ganadorPenales;
+            }
+        }
+        return new Marcador(golesLocal, golesVisita, completo, decidido, localGana);
+    }
+
+    /**
+     * Si el marcador global está empatado, los penales registrados en un partido del cruce
+     * definen al ganador. Devuelve true si gana el local del cruce, false si gana la visita,
+     * y null si no hay penales que definan un ganador.
+     */
+    private Boolean ganadorPorPenales(Cruce cruce, List<Partido> partidos, Map<UUID, Jornada> jornadas,
+                                      LocalDate corte) {
+        Boolean ganador = null;
+        boolean desdeVuelta = false;
+        for (Partido partido : partidos) {
+            if (!cruce.getId().equals(partido.getIdCruce())) {
+                continue;
+            }
+            if (partido.getGolesLocal() == null || partido.getGolesVisita() == null
+                    || !partido.getGolesLocal().equals(partido.getGolesVisita())) {
+                continue;
+            }
+            Integer penalesLocal = partido.getPenalesLocal();
+            Integer penalesVisita = partido.getPenalesVisita();
+            if (penalesLocal == null || penalesVisita == null || penalesLocal.equals(penalesVisita)) {
+                continue;
+            }
+            Jornada jornada = jornadas.get(partido.getIdJornada());
+            LocalDate dia = partido.getFecha() != null ? partido.getFecha() : jornada == null ? null : jornada.getFecha();
+            if (dia == null || dia.isAfter(corte)) {
+                continue;
+            }
+            boolean esVuelta = jornada != null && jornada.getNombre() != null && jornada.getNombre().endsWith(" VUELTA");
+            if (ganador != null && desdeVuelta && !esVuelta) {
+                continue;
+            }
+            boolean ganaLocalPartido = penalesLocal > penalesVisita;
+            ganador = esVuelta ? !ganaLocalPartido : ganaLocalPartido;
+            desdeVuelta = esVuelta;
+        }
+        return ganador;
     }
 
     private String etiqueta(Grupo grupo, int posicion) {

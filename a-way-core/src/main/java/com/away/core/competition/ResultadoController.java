@@ -72,6 +72,17 @@ public class ResultadoController {
         return resultados.guardar(id, request);
     }
 
+    @GetMapping("/partido/{id}/penales")
+    public ResultadoViews.PenalesView penales(@PathVariable UUID id) {
+        return resultados.penales(id);
+    }
+
+    @PutMapping("/partido/{id}/penales")
+    public ResultadoViews.PenalesView guardarPenales(@PathVariable UUID id,
+                                                      @RequestBody ResultadoViews.PenalesGuardarRequest request) {
+        return resultados.guardarPenales(id, request);
+    }
+
     @GetMapping("/partido/{id}/detalle")
     public ResultadoViews.DetalleView detalle(@PathVariable UUID id) {
         return resultados.detalle(id);

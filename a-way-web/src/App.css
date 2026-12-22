@@ -1904,6 +1904,38 @@ button.silbato.sin-cobro {
   background: #c62828;
 }
 
+button.silbato.boton-penales:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.penales-titulo {
+  margin: 0 0 0.75rem;
+  text-align: center;
+  color: #163a5f;
+  font-size: 1.15rem;
+}
+
+.penales-campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.penales-campos label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.penales-campos .equipo-visita {
+  background: #163a5f;
+  color: white;
+  border: 1px solid #163a5f;
+}
+
 .aviso-sin-cobro {
   position: relative;
   display: inline-flex;

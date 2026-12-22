@@ -63,12 +63,19 @@ public class ResultadoViews {
         private final boolean tieneArbitro;
         private final boolean arbitroNoPito;
         private final int equiposCobrados;
+        private final boolean eliminacion;
+        private final Integer penalesLocal;
+        private final Integer penalesVisita;
 
         ResultadoPartidoView(UUID id, String categoryName, int jornadaNumero, String jornadaNombre, String canchaNombre,
                              LocalDate fecha, String hora, String local, String visita,
                              Integer golesLocal, Integer golesVisita, boolean equiposDefinidos, int orden,
                              BigDecimal valorCobrado, boolean cerrada, boolean tieneGolesJugador,
-                             boolean tieneArbitro, boolean arbitroNoPito, int equiposCobrados) {
+                             boolean tieneArbitro, boolean arbitroNoPito, int equiposCobrados,
+                             boolean eliminacion, Integer penalesLocal, Integer penalesVisita) {
+            this.eliminacion = eliminacion;
+            this.penalesLocal = penalesLocal;
+            this.penalesVisita = penalesVisita;
             this.id = id;
             this.categoryName = categoryName;
             this.jornadaNumero = jornadaNumero;
@@ -164,6 +171,113 @@ public class ResultadoViews {
 
         public int getEquiposCobrados() {
             return equiposCobrados;
+        }
+
+        public boolean isEliminacion() {
+            return eliminacion;
+        }
+
+        public Integer getPenalesLocal() {
+            return penalesLocal;
+        }
+
+        public Integer getPenalesVisita() {
+            return penalesVisita;
+        }
+    }
+
+    public static class PenalesGuardarRequest {
+        private Integer penalesLocal;
+        private Integer penalesVisita;
+
+        public Integer getPenalesLocal() {
+            return penalesLocal;
+        }
+
+        public void setPenalesLocal(Integer penalesLocal) {
+            this.penalesLocal = penalesLocal;
+        }
+
+        public Integer getPenalesVisita() {
+            return penalesVisita;
+        }
+
+        public void setPenalesVisita(Integer penalesVisita) {
+            this.penalesVisita = penalesVisita;
+        }
+    }
+
+    public static class PenalesView {
+        private final String local;
+        private final String visita;
+        private final String jornadaNombre;
+        private final LocalDate fecha;
+        private final String hora;
+        private final String canchaNombre;
+        private final Integer golesLocal;
+        private final Integer golesVisita;
+        private final Integer penalesLocal;
+        private final Integer penalesVisita;
+        private final boolean editable;
+
+        public PenalesView(String local, String visita, String jornadaNombre, LocalDate fecha, String hora,
+                           String canchaNombre, Integer golesLocal, Integer golesVisita,
+                           Integer penalesLocal, Integer penalesVisita, boolean editable) {
+            this.local = local;
+            this.visita = visita;
+            this.jornadaNombre = jornadaNombre;
+            this.fecha = fecha;
+            this.hora = hora;
+            this.canchaNombre = canchaNombre;
+            this.golesLocal = golesLocal;
+            this.golesVisita = golesVisita;
+            this.penalesLocal = penalesLocal;
+            this.penalesVisita = penalesVisita;
+            this.editable = editable;
+        }
+
+        public String getLocal() {
+            return local;
+        }
+
+        public String getVisita() {
+            return visita;
+        }
+
+        public String getJornadaNombre() {
+            return jornadaNombre;
+        }
+
+        public LocalDate getFecha() {
+            return fecha;
+        }
+
+        public String getHora() {
+            return hora;
+        }
+
+        public String getCanchaNombre() {
+            return canchaNombre;
+        }
+
+        public Integer getGolesLocal() {
+            return golesLocal;
+        }
+
+        public Integer getGolesVisita() {
+            return golesVisita;
+        }
+
+        public Integer getPenalesLocal() {
+            return penalesLocal;
+        }
+
+        public Integer getPenalesVisita() {
+            return penalesVisita;
+        }
+
+        public boolean isEditable() {
+            return editable;
         }
     }
 
