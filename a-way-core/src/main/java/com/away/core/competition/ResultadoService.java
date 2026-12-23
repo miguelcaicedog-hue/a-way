@@ -1104,18 +1104,10 @@ public class ResultadoService {
         if (user.isMaster()) {
             return true;
         }
-        boolean admin = user.getMemberships().stream()
+        return user.getMemberships().stream()
                 .anyMatch(membership -> membership.getLeague().getId().equals(leagueId)
-                        && "ADMINISTRATIVO".equals(membership.getRole()));
-        if (admin) {
-            return true;
-        }
-        boolean asistente = user.getMemberships().stream()
-                .anyMatch(membership -> membership.getLeague().getId().equals(leagueId)
-                        && "ASISTENTE".equals(membership.getRole()));
-        Jornada jornada = jornadas.findById(partido.getIdJornada()).orElse(null);
-        LocalDate dia = partido.getFecha() != null ? partido.getFecha() : jornada == null ? null : jornada.getFecha();
-        return asistente && LocalDate.now().equals(dia);
+                        && ("ADMINISTRATIVO".equals(membership.getRole())
+                                || "ASISTENTE".equals(membership.getRole())));
     }
 
     private void assertMarcador(UUID leagueId, Partido partido) {

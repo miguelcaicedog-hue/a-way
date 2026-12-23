@@ -79,6 +79,7 @@ export const FUNCIONALIDADES: Funcionalidad[] = [
   item('resultados:cobros-pdf', 'resultados', 'Reportes', 'COBROS PDF'),
   item('resultados:pago-vista', 'resultados', 'Reportes', 'PAGO ÁRBITROS vista previa'),
   item('resultados:pago-pdf', 'resultados', 'Reportes', 'PAGO ÁRBITROS PDF'),
+  item('resultados:guardar-marcador', 'resultados', 'Jornada', 'Guardar marcador'),
   item('resultados:detalle', 'resultados', 'Modal', 'Detalle del partido'),
   item('resultados:grabar-detalle', 'resultados', 'Modal', 'Grabar detalle'),
   item('resultados:cobro', 'resultados', 'Modal', 'Cobro del partido'),

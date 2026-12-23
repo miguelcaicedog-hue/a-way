@@ -872,7 +872,7 @@ function App() {
           />
         )}
         {section === 'horarios' && <HorariosScreen profile={profile} editionId={editionId} leagueId={leagueId} />}
-        {section === 'resultados' && <ResultadosScreen key={editionId} profile={profile} editionId={editionId} leagueId={leagueId} />}
+        {section === 'resultados' && <ResultadosScreen key={editionId} editionId={editionId} leagueId={leagueId} />}
         {section === 'goles' && <GoleadoresScreen key={editionId} editionId={editionId} leagueId={leagueId} />}
         {section === 'tabla' && <TablaScreen key={editionId} editionId={editionId} leagueId={leagueId} />}
         {section === 'arbitros' && <ArbitrosScreen profile={profile} leagueId={leagueId} />}

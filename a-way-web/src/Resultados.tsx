@@ -7,11 +7,6 @@ import { CobroModal } from './CobroModal'
 import { PenalesModal } from './PenalesModal'
 import { BotonDescargarImagen, IconoPdf } from './DescargarImagen'
 
-type Profile = {
-  master: boolean
-  memberships: { role: string }[]
-}
-
 type Category = {
   id: string
   name: string
@@ -178,7 +173,7 @@ function silbatoRojo(partido: Partido) {
   return sinGoleadores || !partido.tieneArbitro
 }
 
-export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Profile; editionId: string; leagueId: string }) {
+export function ResultadosScreen({ editionId, leagueId }: { editionId: string; leagueId: string }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [categoryId, setCategoryId] = useState('')
   const [fecha, setFecha] = useState<string | null>(null)
@@ -309,9 +304,6 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
     }
   }
 
-  const puedeCualquierFecha = profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
-  const esAsistente = profile.memberships.some((item) => item.role === 'ASISTENTE')
-
   useEffect(() => {
     if (!menuPago && !menuCobro) return
     function cerrar(event: MouseEvent) {
@@ -398,8 +390,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
 
   function puedeEditar(partido: Partido) {
     if (!partido.equiposDefinidos || partido.cerrada) return false
-    if (puedeCualquierFecha) return true
-    return esAsistente && partido.fecha != null && panel?.hoy === partido.fecha
+    return puedeFuncionalidad('resultados:guardar-marcador')
   }
 
   async function cambiarCierre(cerrar: boolean) {
@@ -682,7 +673,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
           {puedeFuncionalidad('resultados:cerrar-jornada') && (
           <button
             type="button"
-            disabled={!puedeCualquierFecha || !categoryId || !fecha || ocupado || (panel?.partidos.length ?? 0) === 0 || Boolean(panel?.cerrada)}
+            disabled={!categoryId || !fecha || ocupado || (panel?.partidos.length ?? 0) === 0 || Boolean(panel?.cerrada)}
             onClick={() => cambiarCierre(true)}
           >
             Cerrar jornada
@@ -691,7 +682,7 @@ export function ResultadosScreen({ profile, editionId, leagueId }: { profile: Pr
           {puedeFuncionalidad('resultados:abrir-jornada') && (
           <button
             type="button"
-            disabled={!puedeCualquierFecha || !categoryId || !fecha || ocupado || !panel?.cerrada}
+            disabled={!categoryId || !fecha || ocupado || !panel?.cerrada}
             onClick={() => cambiarCierre(false)}
           >
             Abrir jornada

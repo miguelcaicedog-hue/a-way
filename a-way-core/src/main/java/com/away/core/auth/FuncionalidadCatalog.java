@@ -79,6 +79,7 @@ public final class FuncionalidadCatalog {
         items.add(item("resultados:cobros-pdf", "resultados", "Reportes", "COBROS PDF"));
         items.add(item("resultados:pago-vista", "resultados", "Reportes", "PAGO ÁRBITROS vista previa"));
         items.add(item("resultados:pago-pdf", "resultados", "Reportes", "PAGO ÁRBITROS PDF"));
+        items.add(item("resultados:guardar-marcador", "resultados", "Jornada", "Guardar marcador"));
         items.add(item("resultados:detalle", "resultados", "Modal", "Detalle del partido"));
         items.add(item("resultados:grabar-detalle", "resultados", "Modal", "Grabar detalle"));
         items.add(item("resultados:cobro", "resultados", "Modal", "Cobro del partido"));
@@ -282,6 +283,9 @@ public final class FuncionalidadCatalog {
         }
         if ("PUT".equalsIgnoreCase(method) && path.equals("/api/resultados/jornada/abrir")) {
             return uno("resultados:abrir-jornada");
+        }
+        if ("PUT".equalsIgnoreCase(method) && path.matches("/api/resultados/partido/[^/]+")) {
+            return uno("resultados:guardar-marcador");
         }
         if ("GET".equalsIgnoreCase(method) && path.matches("/api/resultados/partido/[^/]+/detalle")) {
             return uno("resultados:detalle");
