@@ -11,16 +11,18 @@ public final class UsuarioViews {
     public static class UsuarioView {
         private final UUID id;
         private final String username;
+        private final String email;
         private final String displayName;
         private final boolean master;
         private final String estado;
         private final String role;
         private final boolean hasFoto;
 
-        public UsuarioView(UUID id, String username, String displayName, boolean master,
+        public UsuarioView(UUID id, String username, String email, String displayName, boolean master,
                            String estado, String role, boolean hasFoto) {
             this.id = id;
             this.username = username;
+            this.email = email;
             this.displayName = displayName;
             this.master = master;
             this.estado = estado;
@@ -30,6 +32,7 @@ public final class UsuarioViews {
 
         public UUID getId() { return id; }
         public String getUsername() { return username; }
+        public String getEmail() { return email; }
         public String getDisplayName() { return displayName; }
         public boolean isMaster() { return master; }
         public String getEstado() { return estado; }
@@ -40,6 +43,7 @@ public final class UsuarioViews {
     public static class UsuarioRequest {
         private UUID leagueId;
         private String username;
+        private String email;
         private String displayName;
         private String password;
         private String estado;
@@ -52,6 +56,8 @@ public final class UsuarioViews {
         public void setLeagueId(UUID leagueId) { this.leagueId = leagueId; }
         public String getUsername() { return username; }
         public void setUsername(String username) { this.username = username; }
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
         public String getDisplayName() { return displayName; }
         public void setDisplayName(String displayName) { this.displayName = displayName; }
         public String getPassword() { return password; }

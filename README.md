@@ -47,3 +47,6 @@ La conexión a la base no se escribe en este archivo. La API la lee del entorno 
 | `TIKTOK_REDIRECT_URI` | Callback OAuth; lo rellenan los scripts de up con la URL de `cloudflared` |
 | `TIKTOK_FFMPEG_CONTAINER` | Contenedor ffmpeg (`away-ffmpeg` por defecto) |
 | `TIKTOK_WORK_DIR` | Work dir Java; en Docker `/away-data/tiktok-work` (vacío en Maven = `APP_SECRETOS_DIR/tiktok-work`) |
+| `SPRING_MAIL_HOST` / `SPRING_MAIL_PORT` | SMTP de Gmail (`smtp.gmail.com`, `587`) |
+| `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` | Cuenta Gmail y clave de aplicación |
+| `APP_MAIL_FROM` | Remitente; la misma cuenta Gmail |

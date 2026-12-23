@@ -47,7 +47,13 @@ function CampoClave({
   )
 }
 
-export function CambioClaveScreen() {
+export function CambioClaveScreen({
+  obligatorio = false,
+  onCambiada,
+}: {
+  obligatorio?: boolean
+  onCambiada?: () => void
+}) {
   const [politica, setPolitica] = useState<Politica | null>(null)
   const [actual, setActual] = useState('')
   const [nueva, setNueva] = useState('')
@@ -79,6 +85,7 @@ export function CambioClaveScreen() {
       setActual('')
       setNueva('')
       setAviso('Clave actualizada')
+      onCambiada?.()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo cambiar la clave')
     }
@@ -89,15 +96,16 @@ export function CambioClaveScreen() {
       {aviso && <p className="ok">{aviso}</p>}
       {error && <p className="down">{error}</p>}
       <form onSubmit={guardar}>
-        <h2>Cambio de clave</h2>
-        <CampoClave etiqueta="Clave actual" valor={actual} visible={verActual} onChange={setActual} onVisible={() => setVerActual((valor) => !valor)} />
+        <h2>{obligatorio ? 'Cambia la clave temporal' : 'Cambio de clave'}</h2>
+        {obligatorio && <p>Ingresaste con una clave temporal. Debes cambiarla para continuar.</p>}
+        <CampoClave etiqueta={obligatorio ? 'Clave temporal' : 'Clave actual'} valor={actual} visible={verActual} onChange={setActual} onVisible={() => setVerActual((valor) => !valor)} />
         <CampoClave etiqueta="Clave nueva" valor={nueva} visible={verNueva} onChange={setNueva} onVisible={() => setVerNueva((valor) => !valor)} />
         {nueva.length > 0 && pendientes.length > 0 && (
           <ul className="clave-requisitos">
             {pendientes.map((item) => <li key={item}>{item}</li>)}
           </ul>
         )}
-        {puedeFuncionalidad('cambio-clave:guardar') && (
+        {(obligatorio || puedeFuncionalidad('cambio-clave:guardar')) && (
           <button type="submit" disabled={pendientes.length > 0 || actual.length === 0}>Guardar</button>
         )}
       </form>

@@ -55,6 +55,7 @@ public class UsuarioService {
         if (users.existsByUsernameIgnoreCase(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese usuario ya existe");
         }
+        String email = correo(request.getEmail(), null);
         String clave = request.getPassword() == null ? "" : request.getPassword().trim();
         if (clave.length() < 4) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave es obligatoria");
@@ -62,6 +63,7 @@ public class UsuarioService {
         AppUser user = new AppUser();
         user.setId(UUID.randomUUID());
         user.setUsername(username);
+        user.setEmail(email);
         user.setPasswordHash(passwords.encode(clave));
         user.setDisplayName(nombre(request.getDisplayName()));
         user.setMaster(false);
@@ -75,7 +77,7 @@ public class UsuarioService {
         users.save(user);
         String role = rol(request.getRole());
         asignarRol(user, league, role);
-        return new UsuarioViews.UsuarioView(user.getId(), user.getUsername(), user.getDisplayName(),
+        return new UsuarioViews.UsuarioView(user.getId(), user.getUsername(), user.getEmail(), user.getDisplayName(),
                 user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0);
     }
 
@@ -86,6 +88,7 @@ public class UsuarioService {
         AppUser user = users.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El usuario no existe"));
         user.setDisplayName(nombre(request.getDisplayName()));
+        user.setEmail(correo(request.getEmail(), user.getId()));
         user.setEstado(estado(request.getEstado(), user.isMaster()));
         String clave = request.getPassword() == null ? "" : request.getPassword().trim();
         if (!user.isMaster() && !clave.isEmpty()) {
@@ -93,6 +96,8 @@ public class UsuarioService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave debe tener al menos 4 caracteres");
             }
             user.setPasswordHash(passwords.encode(clave));
+            user.setClaveTemporal(false);
+            user.setFechaVenceClaveTemporal(null);
         }
         aplicarFoto(user, request);
         user.setFechaModificacion(OffsetDateTime.now());
@@ -107,7 +112,7 @@ public class UsuarioService {
                 memberships.save(membership);
             }
         }
-        return new UsuarioViews.UsuarioView(user.getId(), user.getUsername(), user.getDisplayName(),
+        return new UsuarioViews.UsuarioView(user.getId(), user.getUsername(), user.getEmail(), user.getDisplayName(),
                 user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0);
     }
 
@@ -225,6 +230,7 @@ public class UsuarioService {
         return new UsuarioViews.UsuarioView(
                 user.getId(),
                 user.getUsername(),
+                user.getEmail(),
                 user.getDisplayName(),
                 user.isMaster(),
                 user.getEstado(),
@@ -267,6 +273,20 @@ public class UsuarioService {
         String texto = valor == null ? "" : valor.trim();
         if (texto.isEmpty() || texto.length() > 80) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El usuario es obligatorio");
+        }
+        return texto;
+    }
+
+    private String correo(String valor, UUID idActual) {
+        String texto = valor == null ? "" : valor.trim().toLowerCase(Locale.ROOT);
+        if (texto.isEmpty() || texto.length() > 255 || !texto.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo es obligatorio");
+        }
+        boolean repetido = idActual == null
+                ? users.existsByEmailIgnoreCase(texto)
+                : users.existsByEmailIgnoreCaseAndIdNot(texto, idActual);
+        if (repetido) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya existe");
         }
         return texto;
     }

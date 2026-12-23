@@ -17,4 +17,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     List<AppUser> listarConMembresias();
 
     boolean existsByUsernameIgnoreCase(String username);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, UUID id);
+
+    @Query("select u from AppUser u where lower(u.username) = lower(:identificador) or (u.email is not null and lower(u.email) = lower(:identificador))")
+    Optional<AppUser> buscarPorUsuarioOCorreo(@Param("identificador") String identificador);
 }

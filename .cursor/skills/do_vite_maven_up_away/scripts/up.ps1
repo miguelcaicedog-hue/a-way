@@ -43,6 +43,44 @@ if (-not $llave) {
 }
 $env:APP_CIFRADO_LLAVE = $llave
 
+function Import-AwayDotEnv([string]$path) {
+    if (-not (Test-Path $path)) {
+        return
+    }
+    Get-Content $path | ForEach-Object {
+        $linea = $_.Trim()
+        if ($linea -eq '' -or $linea.StartsWith('#')) {
+            return
+        }
+        $igual = $linea.IndexOf('=')
+        if ($igual -lt 1) {
+            return
+        }
+        $nombre = $linea.Substring(0, $igual).Trim()
+        $valor = $linea.Substring($igual + 1).Trim()
+        if ($valor.StartsWith('"') -and $valor.EndsWith('"') -and $valor.Length -ge 2) {
+            $valor = $valor.Substring(1, $valor.Length - 2)
+        }
+        if (-not [string]::IsNullOrWhiteSpace($nombre) -and -not [System.Environment]::GetEnvironmentVariable($nombre, 'Process')) {
+            Set-Item -Path "Env:$nombre" -Value $valor
+        }
+    }
+}
+
+Import-AwayDotEnv (Join-Path $repoRoot '.env')
+foreach ($nombreCorreo in @('SPRING_MAIL_HOST', 'SPRING_MAIL_PORT', 'SPRING_MAIL_USERNAME', 'SPRING_MAIL_PASSWORD', 'APP_MAIL_FROM')) {
+    if ([System.Environment]::GetEnvironmentVariable($nombreCorreo, 'Process')) {
+        continue
+    }
+    $valorCorreo = [System.Environment]::GetEnvironmentVariable($nombreCorreo, 'User')
+    if (-not $valorCorreo) {
+        $valorCorreo = [System.Environment]::GetEnvironmentVariable($nombreCorreo, 'Machine')
+    }
+    if ($valorCorreo) {
+        Set-Item -Path "Env:$nombreCorreo" -Value $valorCorreo
+    }
+}
+
 $logs = Join-Path $PSScriptRoot 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $apiOut = Join-Path $logs 'api.out.log'

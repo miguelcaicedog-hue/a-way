@@ -9,6 +9,7 @@ type Profile = {
 type Usuario = {
   id: string
   username: string
+  email: string
   displayName: string
   master: boolean
   estado: string
@@ -51,6 +52,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
   const [rows, setRows] = useState<Usuario[]>([])
   const [filtroEstado, setFiltroEstado] = useState('ACTIVO')
   const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [estado, setEstado] = useState('ACTIVO')
@@ -139,6 +141,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
   function reset() {
     setEditing(null)
     setUsername('')
+    setEmail('')
     setDisplayName('')
     setPassword('')
     setEstado('ACTIVO')
@@ -151,6 +154,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
   function editar(row: Usuario) {
     setEditing(row)
     setUsername(row.username)
+    setEmail(row.email ?? '')
     setDisplayName(row.displayName)
     setPassword('')
     setEstado(row.master ? 'ACTIVO' : row.estado)
@@ -188,6 +192,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
     const body = {
       leagueId,
       username: username.trim(),
+      email: email.trim(),
       displayName: displayName.trim(),
       password: editing?.master ? null : (password.trim() || null),
       estado,
@@ -237,6 +242,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
           <tr>
             <th>Foto</th>
             <th>Usuario</th>
+            <th>Correo</th>
             <th>Nombre</th>
             <th>Rol</th>
             <th>Estado</th>
@@ -248,6 +254,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
             <tr key={row.id}>
               <td><FotoUsuario id={row.id} hasFoto={row.hasFoto} stamp={fotoStamp} /></td>
               <td>{row.username}</td>
+              <td>{row.email}</td>
               <td>{row.displayName}</td>
               <td>{row.master ? 'Master' : etiquetaRol(row.role)}</td>
               <td>{etiqueta(row.estado)}</td>
@@ -259,7 +266,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={6}>No hay usuarios.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={7}>No hay usuarios.</td></tr>}
         </tbody>
       </table>
       {leagueId && (
@@ -268,6 +275,10 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
           <label>
             Usuario
             <input value={username} maxLength={80} required disabled={editing != null} onChange={(event) => setUsername(event.target.value)} />
+          </label>
+          <label>
+            Correo
+            <input type="email" value={email} maxLength={255} required onChange={(event) => setEmail(event.target.value)} />
           </label>
           <label>
             Nombre

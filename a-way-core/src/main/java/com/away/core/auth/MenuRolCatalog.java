@@ -118,6 +118,7 @@ public final class MenuRolCatalog {
         if (path.equals("/api/health")
                 || path.equals("/api/version")
                 || path.equals("/api/auth/login")
+                || path.equals("/api/auth/olvide-clave")
                 || path.equals("/api/auth/logout")
                 || path.equals("/api/auth/me")
                 || path.equals("/api/auth/foto")

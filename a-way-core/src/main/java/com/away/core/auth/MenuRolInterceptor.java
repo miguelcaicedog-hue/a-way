@@ -13,10 +13,17 @@ public class MenuRolInterceptor implements HandlerInterceptor {
 
     private final MenuRolService menus;
     private final FuncionalidadRolService funcionalidades;
+    private final AppUserRepository users;
+    private final OlvideClaveService olvideClave;
 
-    public MenuRolInterceptor(MenuRolService menus, FuncionalidadRolService funcionalidades) {
+    public MenuRolInterceptor(MenuRolService menus,
+                              FuncionalidadRolService funcionalidades,
+                              AppUserRepository users,
+                              OlvideClaveService olvideClave) {
         this.menus = menus;
         this.funcionalidades = funcionalidades;
+        this.users = users;
+        this.olvideClave = olvideClave;
     }
 
     @Override
@@ -25,6 +32,21 @@ public class MenuRolInterceptor implements HandlerInterceptor {
         String opcion = MenuRolCatalog.opcionDeRuta(request.getMethod(), path);
         Principal principal = request.getUserPrincipal();
         if (principal == null) {
+            return true;
+        }
+        AppUser user = users.findWithMembershipsByUsername(principal.getName()).orElse(null);
+        if (olvideClave.claveTemporalVencida(user)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter().write("{\"error\":\"La clave temporal venció\"}");
+            return false;
+        }
+        if (olvideClave.claveTemporalVigente(user) && !rutaClaveTemporal(path)) {
+            prohibido(response, "Debes cambiar la clave temporal");
+            return false;
+        }
+        if (olvideClave.claveTemporalVigente(user)) {
             return true;
         }
         UUID liga = ligaDe(request);
@@ -39,6 +61,15 @@ public class MenuRolInterceptor implements HandlerInterceptor {
             return false;
         }
         return true;
+    }
+
+    private boolean rutaClaveTemporal(String path) {
+        return "/api/auth/me".equals(path)
+                || "/api/auth/logout".equals(path)
+                || "/api/auth/politica-clave".equals(path)
+                || "/api/auth/cambiar-clave".equals(path)
+                || "/api/health".equals(path)
+                || "/api/version".equals(path);
     }
 
     private void prohibido(HttpServletResponse response, String mensaje) throws java.io.IOException {

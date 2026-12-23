@@ -25,6 +25,15 @@ public class AppUser {
     @Column(name = "password_hash")
     private String passwordHash;
 
+    @Column(length = 255)
+    private String email;
+
+    @Column(name = "clave_temporal", nullable = false)
+    private boolean claveTemporal;
+
+    @Column(name = "fecha_vence_clave_temporal")
+    private OffsetDateTime fechaVenceClaveTemporal;
+
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
@@ -68,6 +77,18 @@ public class AppUser {
         return passwordHash;
     }
 
+    public String getEmail() {
+        return email;
+    }
+
+    public boolean isClaveTemporal() {
+        return claveTemporal;
+    }
+
+    public OffsetDateTime getFechaVenceClaveTemporal() {
+        return fechaVenceClaveTemporal;
+    }
+
     public String getDisplayName() {
         return displayName;
     }
@@ -86,6 +107,18 @@ public class AppUser {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public void setClaveTemporal(boolean claveTemporal) {
+        this.claveTemporal = claveTemporal;
+    }
+
+    public void setFechaVenceClaveTemporal(OffsetDateTime fechaVenceClaveTemporal) {
+        this.fechaVenceClaveTemporal = fechaVenceClaveTemporal;
     }
 
     public void setDisplayName(String displayName) {

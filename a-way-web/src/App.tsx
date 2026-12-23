@@ -47,15 +47,20 @@ type Profile = {
   memberships: Membership[]
   opciones?: string[]
   funcionalidades?: string[]
+  claveTemporal?: boolean
 }
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
 
 function mensajeLogin(status: number, body: Record<string, unknown>): string {
   const error = typeof body.error === 'string' ? body.error.trim() : ''
+  const message = typeof body.message === 'string' ? body.message.trim() : ''
   const genericoSpring = /^(Bad Request|Unauthorized|Forbidden|Not Found|Internal Server Error|Bad Gateway|Service Unavailable)$/i
   if (error && !genericoSpring.test(error)) {
     return error
+  }
+  if (message && !genericoSpring.test(message)) {
+    return message
   }
   if (status === 400) {
     return 'Usuario y clave son obligatorios'
@@ -283,6 +288,9 @@ function App() {
   const [password, setPassword] = useState('')
   const [loginError, setLoginError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [olvide, setOlvide] = useState(false)
+  const [identificador, setIdentificador] = useState('')
+  const [olvideMensaje, setOlvideMensaje] = useState<string | null>(null)
   const [section, setSection] = useState<SectionId>('inicio')
   const [equipoJugadores, setEquipoJugadores] = useState<{ categoryId: string; teamId: string } | null>(null)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
@@ -386,7 +394,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!profile) {
+    if (!profile || profile.claveTemporal) {
       return
     }
     let cancelled = false
@@ -446,7 +454,7 @@ function App() {
   }, [leagueId])
 
   useEffect(() => {
-    if (!profile || !leagueId) {
+    if (!profile || profile.claveTemporal || !leagueId) {
       return
     }
     if (profile.master) {
@@ -509,6 +517,8 @@ function App() {
       }
       setProfile((await response.json()) as Profile)
       setPassword('')
+      setOlvide(false)
+      setOlvideMensaje(null)
     } catch {
       setLoginError('No se pudo contactar la API')
     } finally {
@@ -563,6 +573,38 @@ function App() {
     setProfile(null)
   }
 
+  async function onOlvide(event: FormEvent) {
+    event.preventDefault()
+    setSubmitting(true)
+    setOlvideMensaje(null)
+    try {
+      const response = await fetch(`${apiBase}/api/auth/olvide-clave`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identificador: identificador.trim() }),
+      })
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+      const mensaje = typeof body.mensaje === 'string'
+        ? body.mensaje
+        : 'Si la cuenta existe, enviamos una clave temporal al correo registrado.'
+      setOlvideMensaje(mensaje)
+    } catch {
+      setOlvideMensaje('No se pudo contactar la API')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function onClaveCambiada() {
+    const response = await fetch(`${apiBase}/api/auth/me`, { credentials: 'include' })
+    if (!response.ok) {
+      setProfile(null)
+      return
+    }
+    setProfile((await response.json()) as Profile)
+  }
+
   if (checkingSession) {
     return (
       <div className="login-screen">
@@ -585,31 +627,70 @@ function App() {
             <img src={logoSistema} alt="A-WAY" />
           </div>
           <p>Ingreso a la administración</p>
-          <form onSubmit={onLogin}>
-            <label>
-              Usuario
-              <input
-                name="username"
-                autoComplete="username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-              />
-            </label>
-            <label>
-              Clave
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </label>
-            {loginError && <p className="down">{loginError}</p>}
-            <button type="submit" disabled={submitting}>
-              Entrar
-            </button>
-          </form>
+          {olvide ? (
+            <form onSubmit={onOlvide}>
+              <label>
+                Usuario o correo
+                <input
+                  name="identificador"
+                  autoComplete="username"
+                  value={identificador}
+                  onChange={(event) => setIdentificador(event.target.value)}
+                />
+              </label>
+              {olvideMensaje && <p className="ok">{olvideMensaje}</p>}
+              <button type="submit" disabled={submitting || identificador.trim() === ''}>
+                Enviar clave temporal
+              </button>
+              <button type="button" className="ghost" onClick={() => { setOlvide(false); setOlvideMensaje(null) }}>
+                Volver al ingreso
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={onLogin}>
+              <label>
+                Usuario
+                <input
+                  name="username"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                />
+              </label>
+              <label>
+                Clave
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </label>
+              {loginError && <p className="down">{loginError}</p>}
+              <button type="submit" disabled={submitting}>
+                Entrar
+              </button>
+              <button type="button" className="ghost" onClick={() => { setOlvide(true); setLoginError(null) }}>
+                Olvidé mi clave
+              </button>
+            </form>
+          )}
+        </main>
+        <AppFooter className="login-pie" />
+      </div>
+    )
+  }
+
+  if (profile.claveTemporal) {
+    return (
+      <div className="login-screen">
+        <main>
+          <div className="login-logo">
+            <img src={logoSistema} alt="A-WAY" />
+          </div>
+          <CambioClaveScreen obligatorio onCambiada={onClaveCambiada} />
+          <button type="button" className="ghost" onClick={onLogout}>Salir</button>
         </main>
         <AppFooter className="login-pie" />
       </div>

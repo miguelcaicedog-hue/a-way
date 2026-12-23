@@ -44,6 +44,8 @@ public class ClaveService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(" ", faltan));
         }
         user.setPasswordHash(passwords.encode(nueva));
+        user.setClaveTemporal(false);
+        user.setFechaVenceClaveTemporal(null);
         user.setFechaModificacion(OffsetDateTime.now());
         user.setUsuarioModificacion(username);
         users.save(user);

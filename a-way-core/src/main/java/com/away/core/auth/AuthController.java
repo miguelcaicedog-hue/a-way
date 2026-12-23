@@ -39,17 +39,20 @@ public class AuthController {
     private final AppUserRepository users;
     private final UsuarioService usuarios;
     private final MenuRolService menuRoles;
+    private final OlvideClaveService olvideClave;
     private final int sessionTimeoutMinutes;
 
     public AuthController(AuthenticationManager authenticationManager,
                           AppUserRepository users,
                           UsuarioService usuarios,
                           MenuRolService menuRoles,
+                          OlvideClaveService olvideClave,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
         this.authenticationManager = authenticationManager;
         this.users = users;
         this.usuarios = usuarios;
         this.menuRoles = menuRoles;
+        this.olvideClave = olvideClave;
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
     }
 
@@ -57,6 +60,11 @@ public class AuthController {
     public UserProfile login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+        AppUser autenticado = users.findWithMembershipsByUsername(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (olvideClave.claveTemporalVencida(autenticado)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La clave temporal venció");
+        }
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
@@ -127,7 +135,7 @@ public class AuthController {
                 .collect(Collectors.toList());
         return new UserProfile(user.getUsername(), user.getDisplayName(), user.isMaster(),
                 user.getFoto() != null && user.getFoto().length > 0, sessionTimeoutMinutes, memberships,
-                menuRoles.opcionesDe(user, null));
+                menuRoles.opcionesDe(user, null), olvideClave.claveTemporalVigente(user));
     }
 
     public static class FotoRequest {
@@ -182,9 +190,11 @@ public class AuthController {
         private final int sessionTimeoutMinutes;
         private final List<MembershipView> memberships;
         private final List<String> opciones;
+        private final boolean claveTemporal;
 
         public UserProfile(String username, String displayName, boolean master, boolean hasFoto,
-                           int sessionTimeoutMinutes, List<MembershipView> memberships, List<String> opciones) {
+                           int sessionTimeoutMinutes, List<MembershipView> memberships, List<String> opciones,
+                           boolean claveTemporal) {
             this.username = username;
             this.displayName = displayName;
             this.master = master;
@@ -192,6 +202,7 @@ public class AuthController {
             this.sessionTimeoutMinutes = sessionTimeoutMinutes;
             this.memberships = memberships;
             this.opciones = opciones;
+            this.claveTemporal = claveTemporal;
         }
 
         public String getUsername() {
@@ -220,6 +231,10 @@ public class AuthController {
 
         public List<String> getOpciones() {
             return opciones;
+        }
+
+        public boolean isClaveTemporal() {
+            return claveTemporal;
         }
     }
 
