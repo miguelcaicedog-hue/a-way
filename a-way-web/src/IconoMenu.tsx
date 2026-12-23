@@ -88,6 +88,9 @@
     case 'Suspender jugador':
       dibujo = <><circle {...trazo} cx="10" cy="8" r="3" /><path {...trazo} d="M4 19c1-3 3-4.5 6-4.5M16 13l4 4M20 13l-4 4" /></>
       break
+    case 'Sanciones a equipos':
+      dibujo = <><path {...trazo} d="M5 7h14M5 12h10M5 17h7" /><path {...trazo} d="M16 15l4 4M20 15l-4 4" /></>
+      break
     case 'Administración':
       dibujo = <><circle {...trazo} cx="12" cy="12" r="3" /><path {...trazo} d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5" /></>
       break

@@ -78,6 +78,7 @@ const ARBOL: Rama[] = [
       { id: 'goles', label: 'Goleadores' },
       { id: 'tabla', label: 'Tabla' },
       { id: 'suspensiones-jugador', label: 'Suspender jugador' },
+      { id: 'sanciones-equipo', label: 'Sanciones a equipos' },
     ],
   },
   {

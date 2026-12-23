@@ -55,6 +55,7 @@ public final class MenuRolCatalog {
             nodo("opcion:goles", "OPCION", "menu:jornada"),
             nodo("opcion:tabla", "OPCION", "menu:jornada"),
             nodo("opcion:suspensiones-jugador", "OPCION", "menu:jornada"),
+            nodo("opcion:sanciones-equipo", "OPCION", "menu:jornada"),
             nodo("menu:administracion", "MENU", null),
             nodo("menu:general", "MENU", "menu:administracion"),
             nodo("opcion:canchas", "OPCION", "menu:general"),
@@ -186,6 +187,9 @@ public final class MenuRolCatalog {
         }
         if (path.startsWith("/api/suspensiones-jugador")) {
             return "suspensiones-jugador";
+        }
+        if (path.startsWith("/api/sanciones-equipo")) {
+            return "sanciones-equipo";
         }
         if (path.startsWith("/api/suspensiones")) {
             return "suspensiones";

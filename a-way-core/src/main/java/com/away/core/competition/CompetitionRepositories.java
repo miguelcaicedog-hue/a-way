@@ -317,6 +317,13 @@ interface CriterioDesempateEquipoRepository extends JpaRepository<CriterioDesemp
     List<CriterioDesempateEquipo> findByIdEdicionAndEstadoOrderByOrdenAsc(UUID idEdicion, String estado);
 }
 
+interface SancionEquipoRepository extends JpaRepository<SancionEquipo, UUID> {
+    List<SancionEquipo> findByIdCategoriaAndEstado(UUID idCategoria, String estado);
+
+    List<SancionEquipo> findByIdCategoriaAndIdEquipoAndEstadoOrderByFechaSancionDescFechaCreacionDesc(
+            UUID idCategoria, UUID idEquipo, String estado);
+}
+
 interface CanchaRepository extends JpaRepository<Cancha, UUID> {
     @Query("select c from Cancha c where c.idLiga = :liga and c.estado <> 'ELIMINADO' "
             + "and (:estado = '' or c.estado = :estado) "

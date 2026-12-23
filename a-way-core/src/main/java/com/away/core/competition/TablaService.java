@@ -32,13 +32,14 @@ public class TablaService {
     private final TarjetaJugadorRepository tarjetasJugador;
     private final TarjetaRepository tarjetas;
     private final PlayerRepository jugadores;
+    private final SancionEquipoRepository sancionesEquipo;
     private final AppUserRepository users;
 
     public TablaService(EditionRepository editions, CategoryRepository categories, JornadaRepository jornadas,
                         PartidoRepository partidos, GrupoRepository grupos, GrupoEquipoRepository asignaciones,
                         TeamEntryRepository entradas, CriterioDesempateEquipoService criterios,
                         TarjetaJugadorRepository tarjetasJugador, TarjetaRepository tarjetas,
-                        PlayerRepository jugadores, AppUserRepository users) {
+                        PlayerRepository jugadores, SancionEquipoRepository sancionesEquipo, AppUserRepository users) {
         this.editions = editions;
         this.categories = categories;
         this.jornadas = jornadas;
@@ -50,6 +51,7 @@ public class TablaService {
         this.tarjetasJugador = tarjetasJugador;
         this.tarjetas = tarjetas;
         this.jugadores = jugadores;
+        this.sancionesEquipo = sancionesEquipo;
         this.users = users;
     }
 
@@ -124,6 +126,8 @@ public class TablaService {
             tabla.encuentros.add(new Encuentro(partido.getId(), partido.getIdEquipoLocal(), partido.getIdEquipoVisita(),
                     partido.getGolesLocal(), partido.getGolesVisita()));
         }
+
+        aplicarSanciones(categoryId, fecha, porGrupo);
 
         List<String> ordenCriterios = criterios.orden(edition.getId());
         int pesoAmarilla = peso(cercano(edition.getLeague().getId(), true, null));
@@ -339,6 +343,24 @@ public class TablaService {
         }
     }
 
+    private void aplicarSanciones(UUID categoryId, LocalDate fecha, Map<UUID, TablaGrupo> porGrupo) {
+        Map<UUID, Acumulado> filas = new HashMap<>();
+        for (TablaGrupo tabla : porGrupo.values()) {
+            filas.putAll(tabla.filas);
+        }
+        for (SancionEquipo sancion : sancionesEquipo.findByIdCategoriaAndEstado(categoryId, "ACTIVO")) {
+            if (sancion.getFechaSancion() == null || sancion.getFechaSancion().isAfter(fecha)) {
+                continue;
+            }
+            Acumulado fila = filas.get(sancion.getIdEquipo());
+            if (fila == null) {
+                continue;
+            }
+            fila.puntosSancion += sancion.getPuntos();
+            fila.golesFavor -= sancion.getGoles();
+        }
+    }
+
     private void assertRead(UUID leagueId) {
         AppUser user = users.findWithMembershipsByUsername(
                         org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName())
@@ -371,6 +393,7 @@ public class TablaService {
         private int perdidos;
         private int golesFavor;
         private int golesContra;
+        private int puntosSancion;
 
         private Acumulado(UUID teamId, String equipo) {
             this.teamId = teamId;
@@ -378,7 +401,7 @@ public class TablaService {
         }
 
         private int puntos() {
-            return ganados * 3 + empatados;
+            return ganados * 3 + empatados - puntosSancion;
         }
 
         private int diferencia() {

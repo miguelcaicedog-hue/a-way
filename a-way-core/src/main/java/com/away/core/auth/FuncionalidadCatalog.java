@@ -92,6 +92,8 @@ public final class FuncionalidadCatalog {
         items.add(item("goles:pdf-detalle", "goles", "Reportes", "Descargar detalle"));
         items.add(item("suspensiones-jugador:agregar", "suspensiones-jugador", "Modal", "Agregar"));
         items.add(item("suspensiones-jugador:quitar", "suspensiones-jugador", "Modal", "Quitar"));
+        items.add(item("sanciones-equipo:agregar", "sanciones-equipo", "Modal", "Agregar"));
+        items.add(item("sanciones-equipo:quitar", "sanciones-equipo", "Modal", "Quitar"));
         mantenimiento(items, "canchas", "Guardar", "Editar", "Inactivar");
         mantenimiento(items, "arbitros", "Guardar", "Editar", "Inactivar");
         mantenimiento(items, "sanciones-jugador", "Guardar", "Editar", "Inactivar");
@@ -304,6 +306,12 @@ public final class FuncionalidadCatalog {
         }
         if ("DELETE".equalsIgnoreCase(method) && path.matches("/api/suspensiones-jugador/[^/]+")) {
             return uno("suspensiones-jugador:quitar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.equals("/api/sanciones-equipo")) {
+            return uno("sanciones-equipo:agregar");
+        }
+        if ("DELETE".equalsIgnoreCase(method) && path.matches("/api/sanciones-equipo/[^/]+")) {
+            return uno("sanciones-equipo:quitar");
         }
         if (crud(method, path, "/api/canchas")) {
             return crudCodigos("canchas", method);

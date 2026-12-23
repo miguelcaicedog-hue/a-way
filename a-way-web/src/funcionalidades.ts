@@ -92,6 +92,8 @@ export const FUNCIONALIDADES: Funcionalidad[] = [
   item('goles:pdf-detalle', 'goles', 'Reportes', 'Descargar detalle'),
   item('suspensiones-jugador:agregar', 'suspensiones-jugador', 'Modal', 'Agregar'),
   item('suspensiones-jugador:quitar', 'suspensiones-jugador', 'Modal', 'Quitar'),
+  item('sanciones-equipo:agregar', 'sanciones-equipo', 'Modal', 'Agregar'),
+  item('sanciones-equipo:quitar', 'sanciones-equipo', 'Modal', 'Quitar'),
   ...mantenimiento('canchas'),
   ...mantenimiento('arbitros'),
   ...mantenimiento('sanciones-jugador'),
