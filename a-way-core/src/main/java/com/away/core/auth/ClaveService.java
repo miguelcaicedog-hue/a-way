@@ -36,7 +36,13 @@ public class ClaveService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         String actual = request.getActual() == null ? "" : request.getActual();
         String nueva = request.getNueva() == null ? "" : request.getNueva();
-        if (user.getPasswordHash() == null || !passwords.matches(actual, user.getPasswordHash())) {
+        boolean claveNormal = user.getPasswordHash() != null && passwords.matches(actual, user.getPasswordHash());
+        boolean claveTemporal = user.isClaveTemporal()
+                && user.getHashClaveTemporal() != null
+                && user.getFechaVenceClaveTemporal() != null
+                && user.getFechaVenceClaveTemporal().isAfter(OffsetDateTime.now())
+                && passwords.matches(actual, user.getHashClaveTemporal());
+        if (!claveNormal && !claveTemporal) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave actual no es correcta");
         }
         List<String> faltan = faltantes(nueva, vigente());
@@ -44,6 +50,7 @@ public class ClaveService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(" ", faltan));
         }
         user.setPasswordHash(passwords.encode(nueva));
+        user.setHashClaveTemporal(null);
         user.setClaveTemporal(false);
         user.setFechaVenceClaveTemporal(null);
         user.setFechaModificacion(OffsetDateTime.now());

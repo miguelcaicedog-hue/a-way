@@ -31,6 +31,9 @@ public class AppUser {
     @Column(name = "clave_temporal", nullable = false)
     private boolean claveTemporal;
 
+    @Column(name = "hash_clave_temporal", length = 255)
+    private String hashClaveTemporal;
+
     @Column(name = "fecha_vence_clave_temporal")
     private OffsetDateTime fechaVenceClaveTemporal;
 
@@ -85,6 +88,10 @@ public class AppUser {
         return claveTemporal;
     }
 
+    public String getHashClaveTemporal() {
+        return hashClaveTemporal;
+    }
+
     public OffsetDateTime getFechaVenceClaveTemporal() {
         return fechaVenceClaveTemporal;
     }
@@ -115,6 +122,10 @@ public class AppUser {
 
     public void setClaveTemporal(boolean claveTemporal) {
         this.claveTemporal = claveTemporal;
+    }
+
+    public void setHashClaveTemporal(String hashClaveTemporal) {
+        this.hashClaveTemporal = hashClaveTemporal;
     }
 
     public void setFechaVenceClaveTemporal(OffsetDateTime fechaVenceClaveTemporal) {

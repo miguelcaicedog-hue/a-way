@@ -23,7 +23,9 @@ public class DatabaseUserDetailsService implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) {
-        AppUser user = users.findWithMembershipsByUsername(username)
+        AppUser encontrado = users.buscarPorUsuarioOCorreo(username)
+                .orElseThrow(() -> new UsernameNotFoundException(username));
+        AppUser user = users.findWithMembershipsByUsername(encontrado.getUsername())
                 .orElseThrow(() -> new UsernameNotFoundException(username));
         List<SimpleGrantedAuthority> authorities = new ArrayList<>();
         if (user.isMaster()) {

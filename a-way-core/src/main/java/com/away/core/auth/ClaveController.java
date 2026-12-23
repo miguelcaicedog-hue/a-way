@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
+
 @RestController
 @RequestMapping("/api/auth")
 public class ClaveController {
@@ -22,7 +25,11 @@ public class ClaveController {
     }
 
     @PostMapping("/cambiar-clave")
-    public void cambiar(@RequestBody ClaveViews.CambioRequest request) {
+    public void cambiar(@RequestBody ClaveViews.CambioRequest request, HttpServletRequest httpRequest) {
         claves.cambiar(request);
+        HttpSession session = httpRequest.getSession(false);
+        if (session != null) {
+            session.removeAttribute(OlvideClaveService.SESION_CLAVE_TEMPORAL);
+        }
     }
 }

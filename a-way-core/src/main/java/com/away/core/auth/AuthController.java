@@ -5,13 +5,15 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,20 +37,23 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final AuthenticationManager authenticationManager;
+    private final UserDetailsService userDetailsService;
+    private final PasswordEncoder passwords;
     private final AppUserRepository users;
     private final UsuarioService usuarios;
     private final MenuRolService menuRoles;
     private final OlvideClaveService olvideClave;
     private final int sessionTimeoutMinutes;
 
-    public AuthController(AuthenticationManager authenticationManager,
+    public AuthController(UserDetailsService userDetailsService,
+                          PasswordEncoder passwords,
                           AppUserRepository users,
                           UsuarioService usuarios,
                           MenuRolService menuRoles,
                           OlvideClaveService olvideClave,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
-        this.authenticationManager = authenticationManager;
+        this.userDetailsService = userDetailsService;
+        this.passwords = passwords;
         this.users = users;
         this.usuarios = usuarios;
         this.menuRoles = menuRoles;
@@ -58,19 +63,35 @@ public class AuthController {
 
     @PostMapping("/login")
     public UserProfile login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
-        AppUser autenticado = users.findWithMembershipsByUsername(authentication.getName())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        if (olvideClave.claveTemporalVencida(autenticado)) {
+        String identificador = request.getUsername() == null ? "" : request.getUsername().trim();
+        AppUser autenticado = users.buscarPorUsuarioOCorreo(identificador)
+                .orElseThrow(() -> new BadCredentialsException("Usuario o clave incorrectos"));
+        if (!"ACTIVO".equals(autenticado.getEstado())) {
+            throw new DisabledException("El usuario está inactivo o bloqueado");
+        }
+        String clave = request.getPassword() == null ? "" : request.getPassword();
+        boolean claveNormal = autenticado.getPasswordHash() != null
+                && passwords.matches(clave, autenticado.getPasswordHash());
+        boolean coincideTemporal = autenticado.getHashClaveTemporal() != null
+                && passwords.matches(clave, autenticado.getHashClaveTemporal());
+        boolean claveTemporalVigente = coincideTemporal && olvideClave.claveTemporalVigente(autenticado);
+        if (!claveNormal && coincideTemporal && !claveTemporalVigente) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La clave temporal venció");
         }
+        if (!claveNormal && !claveTemporalVigente) {
+            throw new BadCredentialsException("Usuario o clave incorrectos");
+        }
+        boolean ingresoTemporal = !claveNormal && claveTemporalVigente;
+        UserDetails details = userDetailsService.loadUserByUsername(autenticado.getUsername());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                details, clave, details.getAuthorities());
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         HttpSession session = httpRequest.getSession(true);
         session.setAttribute("SPRING_SECURITY_CONTEXT", context);
-        return profile(authentication.getName());
+        session.setAttribute(OlvideClaveService.SESION_CLAVE_TEMPORAL, ingresoTemporal);
+        return profile(autenticado.getUsername(), httpRequest);
     }
 
     @PostMapping("/logout")
@@ -91,12 +112,18 @@ public class AuthController {
         return Collections.singletonMap("error", "Usuario o clave incorrectos");
     }
 
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> status(ResponseStatusException exception) {
+        String mensaje = exception.getReason() == null ? "unauthorized" : exception.getReason();
+        return ResponseEntity.status(exception.getStatus()).body(Collections.singletonMap("error", mensaje));
+    }
+
     @GetMapping("/me")
-    public UserProfile me(Principal principal) {
+    public UserProfile me(Principal principal, HttpServletRequest request) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        return profile(principal.getName());
+        return profile(principal.getName(), request);
     }
 
     @GetMapping("/foto")
@@ -116,15 +143,15 @@ public class AuthController {
     }
 
     @PostMapping("/foto")
-    public UserProfile cambiarFoto(Principal principal, @RequestBody FotoRequest request) {
+    public UserProfile cambiarFoto(Principal principal, HttpServletRequest httpRequest, @RequestBody FotoRequest request) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
         usuarios.cambiarFotoPropia(request.getFotoBase64(), request.getFotoContentType());
-        return profile(principal.getName());
+        return profile(principal.getName(), httpRequest);
     }
 
-    private UserProfile profile(String username) {
+    private UserProfile profile(String username, HttpServletRequest request) {
         AppUser user = users.findWithMembershipsByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         List<MembershipView> memberships = user.getMemberships().stream()
@@ -135,7 +162,7 @@ public class AuthController {
                 .collect(Collectors.toList());
         return new UserProfile(user.getUsername(), user.getDisplayName(), user.isMaster(),
                 user.getFoto() != null && user.getFoto().length > 0, sessionTimeoutMinutes, memberships,
-                menuRoles.opcionesDe(user, null), olvideClave.claveTemporalVigente(user));
+                menuRoles.opcionesDe(user, null), OlvideClaveService.ingresoConClaveTemporal(request));
     }
 
     public static class FotoRequest {

@@ -35,18 +35,19 @@ public class MenuRolInterceptor implements HandlerInterceptor {
             return true;
         }
         AppUser user = users.findWithMembershipsByUsername(principal.getName()).orElse(null);
-        if (olvideClave.claveTemporalVencida(user)) {
+        boolean ingresoTemporal = OlvideClaveService.ingresoConClaveTemporal(request);
+        if (ingresoTemporal && olvideClave.claveTemporalVencida(user)) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.setCharacterEncoding("UTF-8");
             response.getWriter().write("{\"error\":\"La clave temporal venció\"}");
             return false;
         }
-        if (olvideClave.claveTemporalVigente(user) && !rutaClaveTemporal(path)) {
+        if (ingresoTemporal && !rutaClaveTemporal(path)) {
             prohibido(response, "Debes cambiar la clave temporal");
             return false;
         }
-        if (olvideClave.claveTemporalVigente(user)) {
+        if (ingresoTemporal) {
             return true;
         }
         UUID liga = ligaDe(request);

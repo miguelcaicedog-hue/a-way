@@ -96,6 +96,7 @@ public class UsuarioService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave debe tener al menos 4 caracteres");
             }
             user.setPasswordHash(passwords.encode(clave));
+            user.setHashClaveTemporal(null);
             user.setClaveTemporal(false);
             user.setFechaVenceClaveTemporal(null);
         }

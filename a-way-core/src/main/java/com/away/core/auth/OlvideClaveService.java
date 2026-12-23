@@ -4,6 +4,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OlvideClaveService {
 
     static final String MENSAJE = "Si la cuenta existe, enviamos una clave temporal al correo registrado.";
+    public static final String SESION_CLAVE_TEMPORAL = "AWAY_INGRESO_CLAVE_TEMPORAL";
 
     private static final int MAX_INTENTOS = 5;
     private static final long VENTANA_MS = 15 * 60 * 1000L;
@@ -63,7 +66,7 @@ public class OlvideClaveService {
         if (!correo.enviarClaveTemporal(user.getEmail(), user.getUsername(), temporal)) {
             return Collections.singletonMap("mensaje", MENSAJE);
         }
-        user.setPasswordHash(passwords.encode(temporal));
+        user.setHashClaveTemporal(passwords.encode(temporal));
         user.setClaveTemporal(true);
         user.setFechaVenceClaveTemporal(OffsetDateTime.now().plusMinutes(30));
         user.setFechaModificacion(OffsetDateTime.now());
@@ -84,6 +87,14 @@ public class OlvideClaveService {
                 && user.isClaveTemporal()
                 && (user.getFechaVenceClaveTemporal() == null
                 || !user.getFechaVenceClaveTemporal().isAfter(OffsetDateTime.now()));
+    }
+
+    public static boolean ingresoConClaveTemporal(HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        HttpSession session = request.getSession(false);
+        return session != null && Boolean.TRUE.equals(session.getAttribute(SESION_CLAVE_TEMPORAL));
     }
 
     private boolean correoEnviable(String email) {

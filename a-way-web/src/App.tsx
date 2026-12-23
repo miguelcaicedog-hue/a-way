@@ -291,6 +291,8 @@ function App() {
   const [olvide, setOlvide] = useState(false)
   const [identificador, setIdentificador] = useState('')
   const [olvideMensaje, setOlvideMensaje] = useState<string | null>(null)
+  const [claveTemporalLista, setClaveTemporalLista] = useState(false)
+  const [claveTemporalIngreso, setClaveTemporalIngreso] = useState('')
   const [section, setSection] = useState<SectionId>('inicio')
   const [equipoJugadores, setEquipoJugadores] = useState<{ categoryId: string; teamId: string } | null>(null)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
@@ -519,6 +521,8 @@ function App() {
       setPassword('')
       setOlvide(false)
       setOlvideMensaje(null)
+      setClaveTemporalLista(false)
+      setClaveTemporalIngreso('')
     } catch {
       setLoginError('No se pudo contactar la API')
     } finally {
@@ -573,10 +577,10 @@ function App() {
     setProfile(null)
   }
 
-  async function onOlvide(event: FormEvent) {
-    event.preventDefault()
+  async function enviarClaveTemporal() {
     setSubmitting(true)
     setOlvideMensaje(null)
+    setLoginError(null)
     try {
       const response = await fetch(`${apiBase}/api/auth/olvide-clave`, {
         method: 'POST',
@@ -589,11 +593,56 @@ function App() {
         ? body.mensaje
         : 'Si la cuenta existe, enviamos una clave temporal al correo registrado.'
       setOlvideMensaje(mensaje)
+      if (response.ok) {
+        setClaveTemporalLista(true)
+      }
     } catch {
       setOlvideMensaje('No se pudo contactar la API')
     } finally {
       setSubmitting(false)
     }
+  }
+
+  async function onOlvide(event: FormEvent) {
+    event.preventDefault()
+    await enviarClaveTemporal()
+  }
+
+  async function onIngresoTemporal(event: FormEvent) {
+    event.preventDefault()
+    setSubmitting(true)
+    setLoginError(null)
+    try {
+      const response = await fetch(`${apiBase}/api/auth/login`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: identificador.trim(), password: claveTemporalIngreso }),
+      })
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+        setLoginError(mensajeLogin(response.status, body))
+        return
+      }
+      setProfile((await response.json()) as Profile)
+      setPassword('')
+      setOlvide(false)
+      setOlvideMensaje(null)
+      setClaveTemporalLista(false)
+      setClaveTemporalIngreso('')
+    } catch {
+      setLoginError('No se pudo contactar la API')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function volverAlIngreso() {
+    setOlvide(false)
+    setOlvideMensaje(null)
+    setClaveTemporalLista(false)
+    setClaveTemporalIngreso('')
+    setLoginError(null)
   }
 
   async function onClaveCambiada() {
@@ -628,7 +677,7 @@ function App() {
           </div>
           <p>Ingreso a la administración</p>
           {olvide ? (
-            <form onSubmit={onOlvide}>
+            <form onSubmit={claveTemporalLista ? onIngresoTemporal : onOlvide}>
               <label>
                 Usuario o correo
                 <input
@@ -639,17 +688,47 @@ function App() {
                 />
               </label>
               {olvideMensaje && <p className="ok">{olvideMensaje}</p>}
-              <button type="submit" disabled={submitting || identificador.trim() === ''}>
-                Enviar clave temporal
-              </button>
-              <button type="button" className="ghost" onClick={() => { setOlvide(false); setOlvideMensaje(null) }}>
+              {claveTemporalLista && (
+                <label>
+                  Clave temporal
+                  <input
+                    name="claveTemporal"
+                    type="password"
+                    autoComplete="one-time-code"
+                    value={claveTemporalIngreso}
+                    onChange={(event) => setClaveTemporalIngreso(event.target.value)}
+                  />
+                </label>
+              )}
+              {loginError && claveTemporalLista && <p className="down">{loginError}</p>}
+              {!claveTemporalLista && (
+                <button type="submit" disabled={submitting || identificador.trim() === ''}>
+                  Enviar clave temporal
+                </button>
+              )}
+              {claveTemporalLista && (
+                <>
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={submitting || identificador.trim() === ''}
+                    onClick={() => { void enviarClaveTemporal() }}
+                  >
+                    Enviar clave temporal
+                  </button>
+                  <button type="submit" disabled={submitting || identificador.trim() === '' || claveTemporalIngreso === ''}>
+                    Ingresar
+                  </button>
+                </>
+              )}
+              <button type="button" className="ghost" onClick={volverAlIngreso}>
                 Volver al ingreso
               </button>
             </form>
           ) : (
             <form onSubmit={onLogin}>
               <label>
-                Usuario
+                Usuario o correo
                 <input
                   name="username"
                   autoComplete="username"
