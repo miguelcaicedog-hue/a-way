@@ -39,7 +39,7 @@ function Estado({ valor, writable, onChange }: { valor: string; writable: boolea
 }
 
 function canWrite(profile: Profile) {
-  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
+  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO' || item.role === 'ASISTENTE')
 }
 
 export function SuspensionesScreen({ profile, leagueId }: { profile: Profile; leagueId: string }) {

@@ -99,7 +99,7 @@ function horaVisible(hora: string | null) {
 }
 
 function canWrite(profile: Profile) {
-  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
+  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO' || item.role === 'ASISTENTE')
 }
 
 function valorFila(fila: FilaTabla, codigo: string) {

@@ -85,7 +85,7 @@ function fechaCarga(valor: string) {
 }
 
 function canWrite(profile: Profile) {
-  return profile.master || profile.memberships.some((membership) => membership.role === 'ADMINISTRATIVO')
+  return profile.master || profile.memberships.some((membership) => membership.role === 'ADMINISTRATIVO' || membership.role === 'ASISTENTE')
 }
 
 function FotoVacia({ grande = false }: { grande?: boolean }) {

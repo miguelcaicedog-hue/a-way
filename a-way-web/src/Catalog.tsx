@@ -104,7 +104,7 @@ function LogoEquipo({ id, hasLogo, stamp, grande = false }: { id?: string; hasLo
 }
 
 function canWrite(profile: Profile) {
-  return profile.master || profile.memberships.some((membership) => membership.role === 'ADMINISTRATIVO')
+  return profile.master || profile.memberships.some((membership) => membership.role === 'ADMINISTRATIVO' || membership.role === 'ASISTENTE')
 }
 
 type ScopeChange = (next?: { leagueId?: string; editionId?: string }) => void

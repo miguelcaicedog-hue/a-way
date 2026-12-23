@@ -54,7 +54,7 @@ type Panel = {
 }
 
 function canWrite(profile: Profile) {
-  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
+  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO' || item.role === 'ASISTENTE')
 }
 
 export function FasesScreen({ profile, editionId }: { profile: Profile; editionId: string }) {

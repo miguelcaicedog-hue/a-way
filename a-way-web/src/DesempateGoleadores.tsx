@@ -14,7 +14,7 @@ type Criterio = {
 }
 
 function canWrite(profile: Profile) {
-  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
+  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO' || item.role === 'ASISTENTE')
 }
 
 export function DesempateGoleadoresScreen({ profile, editionId }: { profile: Profile; editionId: string }) {

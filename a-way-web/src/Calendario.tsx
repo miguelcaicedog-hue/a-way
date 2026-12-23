@@ -44,7 +44,7 @@ type Panel = {
 }
 
 function canWrite(profile: Profile) {
-  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
+  return profile.master || profile.memberships.some((item) => item.role === 'ADMINISTRATIVO' || item.role === 'ASISTENTE')
 }
 
 function fechaEfectiva(partido: Partido, jornada: Jornada) {

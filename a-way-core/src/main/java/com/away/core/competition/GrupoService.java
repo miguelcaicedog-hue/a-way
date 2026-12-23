@@ -358,7 +358,8 @@ public class GrupoService {
         }
         boolean admin = user.getMemberships().stream()
                 .anyMatch(membership -> membership.getLeague().getId().equals(leagueId)
-                        && "ADMINISTRATIVO".equals(membership.getRole()));
+                        && ("ADMINISTRATIVO".equals(membership.getRole())
+                                || "ASISTENTE".equals(membership.getRole())));
         if (!admin) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para modificar esta liga");
         }

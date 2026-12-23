@@ -16,7 +16,7 @@ Todo botón nuevo de acción debe:
 - mapearse en `FuncionalidadCatalog.funcionalidadesDeRuta` para que el interceptor responda 403
 - dejar fuera Consultar, Cancelar, Cerrar, filtros y paginación
 
-El master siempre tiene todas las funcionalidades. Las funcionalidades solo restringen; no otorgan permiso extra sobre `canWrite`. El Guardar de Menú Roles y de Funcionalidades por rol no entra al catálogo.
+El master siempre tiene todas las funcionalidades. Un miembro de la liga (Administrativo o Asistente) ejecuta una acción si tiene la opción en Menú Roles y la funcionalidad habilitada. Las funcionalidades habilitan la acción para el rol. El Guardar de Menú Roles y de Funcionalidades por rol no entra al catálogo.
 
 Ejemplo:
 
