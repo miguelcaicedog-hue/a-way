@@ -1450,15 +1450,15 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
             <option value="NO">No</option>
           </select>
         </label>
+        <label>
+          Estado
+          <select value={filtroEstado} onChange={(event) => setFiltroEstado(event.target.value)}>
+            <option value="ACTIVO">Activo</option>
+            <option value="INACTIVO">Inactivo</option>
+            <option value="">Todos</option>
+          </select>
+        </label>
       </form>
-      <label>
-        Estado
-        <select value={filtroEstado} onChange={(event) => setFiltroEstado(event.target.value)}>
-          <option value="ACTIVO">Activo</option>
-          <option value="INACTIVO">Inactivo</option>
-          <option value="">Todos</option>
-        </select>
-      </label>
       {category && <p>Máximo de jugadores: {category.maxPlayers}. Inscritos: {rows.filter((row) => row.estado === 'ACTIVO').length}.</p>}
       {categoryId && teamId && !entry && (
         <p>
