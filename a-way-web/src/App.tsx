@@ -296,9 +296,7 @@ function App() {
   const [section, setSection] = useState<SectionId>('inicio')
   const [equipoJugadores, setEquipoJugadores] = useState<{ categoryId: string; teamId: string } | null>(null)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
-  const cierreMenu = useRef<number | null>(null)
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null)
-  const cierreSubmenu = useRef<number | null>(null)
   const [leagues, setLeagues] = useState<{ id: string; name: string; hasLogo: boolean; active: boolean }[]>([])
   const [editions, setEditions] = useState<{ id: string; name: string }[]>([])
   const [leagueId, setLeagueId] = useState('')
@@ -315,49 +313,8 @@ function App() {
       sumarUso(profile.username, id)
     }
     setSection(id)
-    if (cierreMenu.current != null) {
-      window.clearTimeout(cierreMenu.current)
-      cierreMenu.current = null
-    }
     setOpenMenu(null)
     setOpenSubmenu(null)
-  }
-
-  function abrirMenu(label: string) {
-    if (cierreMenu.current != null) {
-      window.clearTimeout(cierreMenu.current)
-      cierreMenu.current = null
-    }
-    setOpenMenu(label)
-  }
-
-  function abrirSubmenu(label: string) {
-    if (cierreSubmenu.current != null) {
-      window.clearTimeout(cierreSubmenu.current)
-      cierreSubmenu.current = null
-    }
-    setOpenSubmenu(label)
-  }
-
-  function programarCierreSubmenu() {
-    if (cierreSubmenu.current != null) {
-      window.clearTimeout(cierreSubmenu.current)
-    }
-    cierreSubmenu.current = window.setTimeout(() => {
-      cierreSubmenu.current = null
-      setOpenSubmenu(null)
-    }, 1000)
-  }
-
-  function programarCierreMenu() {
-    if (cierreMenu.current != null) {
-      window.clearTimeout(cierreMenu.current)
-    }
-    cierreMenu.current = window.setTimeout(() => {
-      cierreMenu.current = null
-      setOpenMenu(null)
-      setOpenSubmenu(null)
-    }, 1000)
   }
 
   function refreshScope(next?: { leagueId?: string; editionId?: string }) {
@@ -533,15 +490,6 @@ function App() {
   useEffect(() => {
     const relojId = window.setInterval(() => setAhora(new Date()), 1000)
     return () => window.clearInterval(relojId)
-  }, [])
-
-  useEffect(() => () => {
-    if (cierreMenu.current != null) {
-      window.clearTimeout(cierreMenu.current)
-    }
-    if (cierreSubmenu.current != null) {
-      window.clearTimeout(cierreSubmenu.current)
-    }
   }, [])
 
   useEffect(() => {
@@ -825,8 +773,6 @@ function App() {
               <div
                 key={group.label}
                 className={openMenu === group.label ? 'menu-group is-open' : 'menu-group'}
-                onMouseEnter={() => abrirMenu(group.label)}
-                onMouseLeave={programarCierreMenu}
               >
                 <button
                   type="button"
@@ -834,11 +780,9 @@ function App() {
                   aria-expanded={openMenu === group.label}
                   aria-haspopup="true"
                   onClick={() => {
-                    if (cierreMenu.current != null) {
-                      window.clearTimeout(cierreMenu.current)
-                      cierreMenu.current = null
-                    }
-                    setOpenMenu(openMenu === group.label ? null : group.label)
+                    const abrir = openMenu !== group.label
+                    setOpenMenu(abrir ? group.label : null)
+                    setOpenSubmenu(null)
                   }}
                 >
                   <IconoMenu nombre={group.label} />
@@ -873,8 +817,6 @@ function App() {
                       <div
                         key={nodo.label}
                         className={submenuAbierto ? 'menu-group is-open' : 'menu-group'}
-                        onMouseEnter={() => abrirSubmenu(nodo.label)}
-                        onMouseLeave={programarCierreSubmenu}
                       >
                         <button
                           type="button"
@@ -882,10 +824,6 @@ function App() {
                           aria-expanded={submenuAbierto}
                           aria-haspopup="true"
                           onClick={() => {
-                            if (cierreSubmenu.current != null) {
-                              window.clearTimeout(cierreSubmenu.current)
-                              cierreSubmenu.current = null
-                            }
                             setOpenSubmenu(submenuAbierto ? null : nodo.label)
                           }}
                         >

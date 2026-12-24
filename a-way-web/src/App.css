@@ -250,8 +250,7 @@ button:disabled {
   padding: 0.1rem 0 0.3rem 0.35rem;
 }
 
-.menu-group.is-open > .menu-tree,
-.menu-group:focus-within > .menu-tree {
+.menu-group.is-open > .menu-tree {
   display: flex;
   flex-direction: column;
 }
