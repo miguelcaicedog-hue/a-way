@@ -48,6 +48,7 @@ type Profile = {
   opciones?: string[]
   funcionalidades?: string[]
   claveTemporal?: boolean
+  tieneLigaVigente?: boolean
 }
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -353,7 +354,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!profile || profile.claveTemporal) {
+    if (!profile || profile.claveTemporal || (!profile.master && profile.tieneLigaVigente === false)) {
       return
     }
     let cancelled = false
@@ -413,7 +414,7 @@ function App() {
   }, [leagueId])
 
   useEffect(() => {
-    if (!profile || profile.claveTemporal || !leagueId) {
+    if (!profile || profile.claveTemporal || (!profile.master && profile.tieneLigaVigente === false) || !leagueId) {
       return
     }
     if (profile.master) {
@@ -602,6 +603,18 @@ function App() {
     setProfile((await response.json()) as Profile)
   }
 
+  useEffect(() => {
+    if (!profile || profile.claveTemporal || profile.master || profile.tieneLigaVigente !== false) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      void fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
+      fijarFuncionalidades(false, [])
+      setProfile(null)
+    }, 5000)
+    return () => window.clearTimeout(timer)
+  }, [profile])
+
   if (checkingSession) {
     return (
       <div className="login-screen">
@@ -718,6 +731,20 @@ function App() {
           </div>
           <CambioClaveScreen obligatorio onCambiada={onClaveCambiada} />
           <button type="button" className="ghost" onClick={onLogout}>Salir</button>
+        </main>
+        <AppFooter className="login-pie" />
+      </div>
+    )
+  }
+
+  if (!profile.master && profile.tieneLigaVigente === false) {
+    return (
+      <div className="login-screen">
+        <main>
+          <div className="login-logo">
+            <img src={logoSistema} alt="A-WAY" />
+          </div>
+          <p>No tienes una liga asignada o vigente. Debes comunicarte con el administrador.</p>
         </main>
         <AppFooter className="login-pie" />
       </div>

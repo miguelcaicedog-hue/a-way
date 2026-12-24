@@ -28,6 +28,7 @@ import javax.servlet.http.HttpSession;
 import javax.validation.Valid;
 import javax.validation.constraints.NotBlank;
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -162,7 +163,24 @@ public class AuthController {
                 .collect(Collectors.toList());
         return new UserProfile(user.getUsername(), user.getDisplayName(), user.isMaster(),
                 user.getFoto() != null && user.getFoto().length > 0, sessionTimeoutMinutes, memberships,
-                menuRoles.opcionesDe(user, null), OlvideClaveService.ingresoConClaveTemporal(request));
+                menuRoles.opcionesDe(user, null), OlvideClaveService.ingresoConClaveTemporal(request),
+                tieneLigaVigente(user));
+    }
+
+    private boolean tieneLigaVigente(AppUser user) {
+        if (user.isMaster()) {
+            return true;
+        }
+        LocalDate hoy = LocalDate.now();
+        return user.getMemberships().stream().anyMatch(membership -> {
+            League league = membership.getLeague();
+            return league != null
+                    && league.isActive()
+                    && league.getValidFrom() != null
+                    && league.getValidUntil() != null
+                    && !hoy.isBefore(league.getValidFrom())
+                    && !hoy.isAfter(league.getValidUntil());
+        });
     }
 
     public static class FotoRequest {
@@ -218,10 +236,11 @@ public class AuthController {
         private final List<MembershipView> memberships;
         private final List<String> opciones;
         private final boolean claveTemporal;
+        private final boolean tieneLigaVigente;
 
         public UserProfile(String username, String displayName, boolean master, boolean hasFoto,
                            int sessionTimeoutMinutes, List<MembershipView> memberships, List<String> opciones,
-                           boolean claveTemporal) {
+                           boolean claveTemporal, boolean tieneLigaVigente) {
             this.username = username;
             this.displayName = displayName;
             this.master = master;
@@ -230,6 +249,7 @@ public class AuthController {
             this.memberships = memberships;
             this.opciones = opciones;
             this.claveTemporal = claveTemporal;
+            this.tieneLigaVigente = tieneLigaVigente;
         }
 
         public String getUsername() {
@@ -262,6 +282,10 @@ public class AuthController {
 
         public boolean isClaveTemporal() {
             return claveTemporal;
+        }
+
+        public boolean isTieneLigaVigente() {
+            return tieneLigaVigente;
         }
     }
 
