@@ -86,19 +86,76 @@ tunnel_healthy() {
   url_reachable "$url"
 }
 
+core_cid() {
+  cid="$(docker compose -f "$COMPOSE_FILE" ps -aq a-way-core 2>/dev/null | head -n 1 || true)"
+  if [ -z "$cid" ]; then
+    cid="$(docker ps -aq --filter name=a-way-core | head -n 1 || true)"
+  fi
+  printf '%s' "$cid"
+}
+
+core_env_value() {
+  key="$1"
+  cid="$(core_cid)"
+  [ -n "$cid" ] || return 0
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null \
+    | sed -n "s/^${key}=//p" \
+    | head -n 1
+}
+
 core_encryption_key() {
   if [ -n "${APP_CIFRADO_LLAVE:-}" ]; then
     printf '%s' "$APP_CIFRADO_LLAVE"
     return 0
   fi
-  cid="$(docker compose -f "$COMPOSE_FILE" ps -aq a-way-core 2>/dev/null | head -n 1 || true)"
-  if [ -z "$cid" ]; then
-    cid="$(docker ps -aq --filter name=a-way-core | head -n 1 || true)"
+  core_env_value APP_CIFRADO_LLAVE
+}
+
+update_env_file() {
+  redirect="$1"
+  cors="$2"
+  envf="$(dirname "$URL_FILE")/.env"
+  [ -f "$envf" ] || return 0
+  if grep -q '^TIKTOK_REDIRECT_URI=' "$envf"; then
+    sed -i "s|^TIKTOK_REDIRECT_URI=.*|TIKTOK_REDIRECT_URI=${redirect}|" "$envf"
+  else
+    printf '\nTIKTOK_REDIRECT_URI=%s\n' "$redirect" >> "$envf"
   fi
-  [ -n "$cid" ] || return 0
-  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null \
-    | sed -n 's/^APP_CIFRADO_LLAVE=//p' \
-    | head -n 1
+  if grep -q '^APP_CORS_ALLOWED_ORIGINS=' "$envf"; then
+    sed -i "s|^APP_CORS_ALLOWED_ORIGINS=.*|APP_CORS_ALLOWED_ORIGINS=${cors}|" "$envf"
+  else
+    printf 'APP_CORS_ALLOWED_ORIGINS=%s\n' "$cors" >> "$envf"
+  fi
+}
+
+sync_core_redirect() {
+  url="$1"
+  [ -n "$url" ] || return 0
+  redirect="${url}/api/tiktok/oauth/callback"
+  cors="https://away,https://localhost,http://away,http://localhost,${url}"
+  update_env_file "$redirect" "$cors"
+
+  if ! docker compose -f "$COMPOSE_FILE" ps --status running --services 2>/dev/null | grep -qx 'a-way-core'; then
+    log "a-way-core no está running; se guardó $URL_FILE"
+    return 0
+  fi
+
+  current="$(core_env_value TIKTOK_REDIRECT_URI)"
+  if [ "$current" = "$redirect" ]; then
+    return 0
+  fi
+
+  key="$(core_encryption_key)"
+  if [ -z "$key" ]; then
+    log "aviso: no se encontró APP_CIFRADO_LLAVE; no se recrea a-way-core para no dejar la API sin la llave"
+    return 1
+  fi
+
+  log "recreando a-way-core con TIKTOK_REDIRECT_URI nuevo..."
+  TIKTOK_REDIRECT_URI="$redirect" \
+    APP_CORS_ALLOWED_ORIGINS="$cors" \
+    APP_CIFRADO_LLAVE="$key" \
+    docker compose -f "$COMPOSE_FILE" up -d --no-deps --force-recreate a-way-core
 }
 
 recreate_tunnel() {
@@ -150,27 +207,12 @@ recreate_tunnel() {
 
   printf '%s' "$url" > "$URL_FILE"
   redirect="${url}/api/tiktok/oauth/callback"
-  cors="https://away,https://localhost,http://away,http://localhost,${url}"
 
   log "túnel nuevo: $url"
   log "tiktok-redirect: $redirect"
   log "actualiza Redirect URI en TikTok Developers si cambió"
 
-  # Reinyectar redirect/CORS en la API si el servicio está definido/corriendo.
-  if docker compose -f "$COMPOSE_FILE" ps --status running --services 2>/dev/null | grep -qx 'a-way-core'; then
-    key="$(core_encryption_key)"
-    if [ -z "$key" ]; then
-      log "aviso: no se encontró APP_CIFRADO_LLAVE; no se recrea a-way-core para no dejar la API sin la llave"
-    else
-      log "recreando a-way-core con TIKTOK_REDIRECT_URI nuevo..."
-      TIKTOK_REDIRECT_URI="$redirect" \
-        APP_CORS_ALLOWED_ORIGINS="$cors" \
-        APP_CIFRADO_LLAVE="$key" \
-        docker compose -f "$COMPOSE_FILE" up -d --no-deps --force-recreate a-way-core
-    fi
-  else
-    log "a-way-core no está running; solo se guardó $URL_FILE (el próximo up inyectará el redirect)"
-  fi
+  sync_core_redirect "$url"
 
   LAST_RECREATE="$(date +%s)"
 }
@@ -184,6 +226,7 @@ while true; do
   elif tunnel_healthy; then
     url="$(latest_url)"
     printf '%s' "$url" > "$URL_FILE"
+    sync_core_redirect "$url" || true
     log "ok $url"
   else
     log "túnel no saludable; recuperando..."

@@ -28,16 +28,16 @@ Haz esto la primera vez. No lo repitas cada día salvo que cambies de PC o de ap
    - No hace falta instalar ffmpeg en Windows.
    - Imagen `lscr.io/linuxserver/ffmpeg`, contenedor `away-ffmpeg` (definido en `docker-compose.yml`).
    - Queda idle (`sleep infinity`); la API invoca `docker exec away-ffmpeg ffmpeg …` sobre el volumen `a-way_away-volumns` montado en `/away-data` (work dir: `/away-data/tiktok-work`).
-   - `/do_vite_maven_up_away` y `/do_docker_up_away` lo **levantan si no está corriendo**; si ya corre, **lo reutilizan**.
+   - `docker compose up -d ffmpeg` lo **levanta si no está corriendo**; si ya corre, **lo reutiliza**.
    - Requisito: **Docker Desktop** en marcha (también con Maven local).
 
 2. **cloudflared** (túnel HTTPS) — **contenedor Docker** del proyecto
    - No hace falta instalar cloudflared en Windows.
    - Está definido en `docker-compose.yml` (imagen `cloudflare/cloudflared`, contenedor `away-cloudflared`).
    - Apunta a `http://host.docker.internal:8080` (API publicada en el puerto 8080 del PC, ya sea Docker o Maven).
-   - `/do_vite_maven_up_away` y `/do_docker_up_away` lo **levantan si no está corriendo**; si ya corre **y el túnel responde**, reutilizan la misma URL; si el túnel caducó, recrean y sale URL nueva.
-   - Servicio Compose **`cloudflared-guard`**: si levantas con Docker Desktop / `docker compose up` y el túnel caduca, lo recrea solo, escribe `.tiktok-tunnel-url` y reinicia `a-way-core` con el redirect nuevo (sigue haciendo falta pegar el Redirect URI en TikTok Developers si cambió).
-   - Requisito: **Docker Desktop** en marcha.
+   - `docker compose up -d cloudflared cloudflared-guard` lo **levanta si no está corriendo**.
+   - Servicio Compose **`cloudflared-guard`**: si el túnel caduca, lo recrea solo, escribe `.tiktok-tunnel-url` y reinicia `a-way-core` con el redirect nuevo (sigue haciendo falta pegar el Redirect URI en TikTok Developers si cambió).
+   - Requisito: **Docker Desktop** en marcha. No hace falta Cursor.
 
 ### A2. Página pública (GitHub Pages)
 
@@ -83,36 +83,61 @@ TIKTOK_FFMPEG_MODE=docker-exec
 TIKTOK_FFMPEG_CONTAINER=away-ffmpeg
 ```
 
-3. **No hace falta** poner a mano `TIKTOK_REDIRECT_URI` ni el CORS del túnel: los scripts de arranque los rellenan solos al levantar A-WAY.
+3. **No hace falta** poner a mano `TIKTOK_REDIRECT_URI` ni el CORS del túnel: `scripts/tiktok-tunel.ps1` y `cloudflared-guard` los rellenan con la URL actual.
 
 ---
 
 ## Parte B — Cada vez que trabajes (arranque diario)
 
-Cada vez que uses `/do_vite_maven_up_away` o `/do_docker_up_away`, el script asegura **ffmpeg** (`away-ffmpeg`) y el túnel Docker. Si `away-cloudflared` **ya estaba corriendo**, se reutiliza la misma URL; solo cambia si el contenedor se recrea.
+Desde la raíz del repositorio, con Docker Desktop en marcha. No hace falta Cursor.
 
-### B1. Levantar A-WAY
+### B1. Validar el túnel
 
-En Cursor, ejecuta una de estas skills:
+```powershell
+powershell -File scripts/tiktok-tunel.ps1 -SoloValidar
+```
 
-- `/do_vite_maven_up_away` (Maven + Vite), o
-- `/do_docker_up_away` (contenedores API + web)
+El script imprime `tunnel`, `tiktok-redirect`, `tunel-sano` y si `a-way-core` tiene el mismo Redirect URI (`core-alineado`). Código de salida `0` = túnel sano.
 
-El script, entre otras cosas:
+También puedes comprobarlo a mano:
 
-1. Si `away-ffmpeg` no está arriba → `docker compose up -d ffmpeg` (si ya corre, lo reutiliza)
-2. Si `away-cloudflared` no está arriba **o el túnel no responde** (contenedor Up pero hostname muerto / `Tunnel not found`) → recrea cloudflared y obtiene URL nueva; solo reutiliza si el túnel responde de verdad
-3. Lee la URL pública de los logs del contenedor
-4. Exporta `TIKTOK_REDIRECT_URI` y CORS
-5. Guarda la base del túnel en `.tiktok-tunnel-url`
+```powershell
+docker compose ps
+docker logs away-cloudflared --tail 40
+docker logs away-cloudflared-guard --tail 20
+Get-Content .tiktok-tunnel-url
+$url = (Get-Content .tiktok-tunnel-url -Raw).Trim()
+curl.exe -sS -o NUL -w "%{http_code}" "$url/api/health"
+```
 
-Al final verás líneas parecidas a:
+`away-cloudflared` y `away-cloudflared-guard` deben estar `Up`. Cualquier código HTTP del túnel vale; `000` significa que el hostname está muerto.
+
+### B1b. Levantar o recuperar el túnel
+
+Si el túnel no está, no responde, o la API tiene un Redirect URI viejo:
+
+```powershell
+powershell -File scripts/tiktok-tunel.ps1
+```
+
+El script:
+
+1. Levanta `ffmpeg`, `cloudflared` y `cloudflared-guard` si no están arriba
+2. Reutiliza el túnel si responde; si está muerto, recrea `away-cloudflared`
+3. Guarda la URL en `.tiktok-tunnel-url` y actualiza `TIKTOK_REDIRECT_URI` / CORS en `.env`
+4. Si `a-way-core` corre en Docker y el Redirect URI no coincide, recrea solo ese contenedor
+
+`APP_CIFRADO_LLAVE` tiene que estar en el entorno, o ya cargada en el contenedor de la API.
+
+Si `cloudflared-guard` está `Up`, en uno o dos minutos también recrea un túnel caducado y alinea la API. Igual hay que actualizar el Redirect URI en TikTok si la URL cambió.
+
+Al terminar verás algo así:
 
 ```text
-pantalla https://away
-api http://localhost:8080/api/health
-tunnel https://algo-aleatorio.trycloudflare.com
-tiktok-redirect https://algo-aleatorio.trycloudflare.com/api/tiktok/oauth/callback
+tunnel=https://algo-aleatorio.trycloudflare.com
+tiktok-redirect=https://algo-aleatorio.trycloudflare.com/api/tiktok/oauth/callback
+tunel-sano=si
+core-alineado=si
 ```
 
 ### B2. ¿Cuál es “la URL”? ¿Dónde la miro?
@@ -177,8 +202,8 @@ La API lee la carpeta en **el proceso donde corre `a-way-core`**, no en el naveg
 
 | Cómo levantaste A-WAY | Qué ruta pegar | Ejemplo |
 | --- | --- | --- |
-| `/do_docker_up_away` | Ruta **dentro del contenedor**, bajo el volumen `/away-data` (en el host: carpeta del volumen `a-way_away-volumns`, p. ej. `C:\Users\Usuario\a_way\VOLUMNS\…`) | Host: copia videos a `C:\Users\Usuario\a_way\VOLUMNS\videos\por_pasar` → en A-WAY: `/away-data/videos/por_pasar` |
-| `/do_vite_maven_up_away` | Ruta **de Windows** (Java corre en el PC) | `C:\Videos\por_pasar` |
+| Docker (`docker compose` o API en contenedor) | Ruta **dentro del contenedor**, bajo el volumen `/away-data` (en el host: carpeta del volumen `a-way_away-volumns`, p. ej. `C:\Users\Usuario\a_way\VOLUMNS\…`) | Host: copia videos a `C:\Users\Usuario\a_way\VOLUMNS\videos\por_pasar` → en A-WAY: `/away-data/videos/por_pasar` |
+| Maven + Vite (Java en el PC) | Ruta **de Windows** | `C:\Videos\por_pasar` |
 
 Con Docker, una ruta tipo `C:\Videos\…` **falla** con “La ruta no es una carpeta válida”: el contenedor Linux no ve el disco `C:` de Windows, solo lo montado en `/away-data`.
 
@@ -194,13 +219,14 @@ Con Docker, una ruta tipo `C:\Videos\…` **falla** con “La ruta no es una car
 
 | Síntoma | Qué revisar |
 | --- | --- |
-| Fallo al iniciar cloudflared / sin URL de túnel | Docker Desktop en marcha; `docker logs away-cloudflared`; los ups recrean el túnel si está muerto |
-| `ERR_NAME_NOT_RESOLVED` en trycloudflare | Túnel quick caducado: el up o `cloudflared-guard` recrean URL; actualiza Redirect URI en TikTok |
+| Fallo al iniciar cloudflared / sin URL de túnel | Docker Desktop en marcha; `docker logs away-cloudflared`; `powershell -File scripts/tiktok-tunel.ps1` |
+| `ERR_NAME_NOT_RESOLVED` en trycloudflare | Túnel quick caducado: `powershell -File scripts/tiktok-tunel.ps1` o espera a `cloudflared-guard`; actualiza Redirect URI en TikTok |
+| “Conectar cuenta” falla tras un túnel nuevo | `core-alineado=no`: ejecuta `scripts/tiktok-tunel.ps1` y pega el `tiktok-redirect` en TikTok |
 | “Configura TIKTOK_CLIENT_KEY…” | Falta `.env` o variables; Client Key/Secret |
 | Error al autorizar en TikTok / redirect inválido | El Redirect URI del portal **no coincide** con el `tiktok-redirect` de este arranque |
 | Conectar cuenta abre TikTok pero no vuelve a A-WAY | Túnel caído, o redirect mal pegado, o `TIKTOK_SUCCESS_REDIRECT` distinto de `https://away/` |
 | “La liga no tiene logo…” | Sube logo en la ficha de la liga |
-| “ffmpeg no pudo…” / docker exec | `docker ps` debe mostrar `away-ffmpeg`; `docker compose up -d ffmpeg`; ups `do_*_up_away` |
+| “ffmpeg no pudo…” / docker exec | `docker ps` debe mostrar `away-ffmpeg`; `docker compose up -d ffmpeg` |
 | “La ruta no es una carpeta válida” | Docker: usa `/away-data/…` (copia videos al volumen en el host). Maven: usa `C:\…` real. Ver § B5 |
 | Error de cupos / spam pending | Hay 5 en borrador: publica/descarta en TikTok y **Marcar publicado** en A-WAY |
 | Preview no carga el video | La ruta del archivo ya no existe en disco (misma regla Docker vs host) |
@@ -218,7 +244,8 @@ UNA VEZ
   GitHub Pages como Website / ToS / Privacy
 
 CADA ARRANQUE
-  /do_vite_maven_up_away  (o docker)  → asegura ffmpeg + túnel
+  powershell -File scripts/tiktok-tunel.ps1
+  Validar: powershell -File scripts/tiktok-tunel.ps1 -SoloValidar
   Si el túnel es nuevo: copiar "tiktok-redirect" → TikTok Developers → Login Kit
   (si aún no) Ligas → Conectar cuenta TikTok
   Publicaciones → Videos TikTok → escanear
@@ -255,6 +282,6 @@ CADA ARRANQUE
 ### Estabilidad de la URL del túnel
 
 - El servicio usa **quick tunnel** (`trycloudflare.com`).
-- Si el contenedor sigue arriba **y** el túnel responde, los ups **reutilizan** la misma URL.
-- Si el túnel caduca (hostname sin DNS / `Tunnel not found`), el up o el servicio **`cloudflared-guard`** recrean el túnel (URL nueva) y reinician la API con el redirect; hay que actualizar el Redirect URI en TikTok Developers.
+- Si el contenedor sigue arriba **y** el túnel responde, se **reutiliza** la misma URL.
+- Si el túnel caduca (hostname sin DNS / `Tunnel not found`), `cloudflared-guard` o `scripts/tiktok-tunel.ps1` recrean el túnel (URL nueva) y reinician la API con el redirect; hay que actualizar el Redirect URI en TikTok Developers.
 - Para un hostname permanente (sin `trycloudflare`), haría falta un Named Tunnel con dominio propio (no cableado aún).

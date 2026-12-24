@@ -70,6 +70,15 @@ docker compose ps
 - Pantalla: https://away
 - API: http://localhost:8080/api/health
 
+El túnel de TikTok no depende de Cursor. Con Docker Desktop, desde la raíz del repositorio:
+
+```powershell
+powershell -File scripts/tiktok-tunel.ps1 -SoloValidar
+powershell -File scripts/tiktok-tunel.ps1
+```
+
+El primero valida. El segundo levanta o recrea el túnel si no responde, y alinea `TIKTOK_REDIRECT_URI` de la API. Detalle: parte B de [docs/tiktok-developers-setup.md](docs/tiktok-developers-setup.md).
+
 Detener los contenedores sin borrar la base:
 
 ```powershell

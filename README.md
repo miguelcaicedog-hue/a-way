@@ -24,7 +24,7 @@ docker compose up --build
 - Pantalla: https://away
 - API: http://localhost:8080/api/health
 
-Los ups de Cursor levantan `ffmpeg`, `cloudflared` y `cloudflared-guard`. El guard también corre con un `docker compose up` / Docker Desktop y recupera túneles quick caducados.
+`docker compose up -d` levanta `ffmpeg`, `cloudflared` y `cloudflared-guard`. Para validar o recuperar el túnel sin Cursor: `powershell -File scripts/tiktok-tunel.ps1`. Guía: [docs/tiktok-developers-setup.md](docs/tiktok-developers-setup.md).
 
 Volúmenes Docker, rutas en contenedor/host y uso de cada directorio: [docs/volumenes-contenedores.md](docs/volumenes-contenedores.md).
 
@@ -41,10 +41,10 @@ La conexión a la base no se escribe en este archivo. La API la lee del entorno 
 
 | Variable | Uso |
 | --- | --- |
-| `APP_CORS_ALLOWED_ORIGINS` | Orígenes permitidos para `/api` (los ups añaden la URL del túnel) |
+| `APP_CORS_ALLOWED_ORIGINS` | Orígenes permitidos para `/api` (`scripts/tiktok-tunel.ps1` y el guard añaden la URL del túnel) |
 | `VITE_API_BASE_URL` | Prefijo de la API en el front. Vacío: las llamadas van a `/api` |
 | `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` | App en TikTok Developers |
-| `TIKTOK_REDIRECT_URI` | Callback OAuth; lo rellenan los scripts de up con la URL de `cloudflared` |
+| `TIKTOK_REDIRECT_URI` | Callback OAuth; `scripts/tiktok-tunel.ps1` y el guard lo rellenan con la URL de `cloudflared` |
 | `TIKTOK_FFMPEG_CONTAINER` | Contenedor ffmpeg (`away-ffmpeg` por defecto) |
 | `TIKTOK_WORK_DIR` | Work dir Java; en Docker `/away-data/tiktok-work` (vacío en Maven = `APP_SECRETOS_DIR/tiktok-work`) |
 | `SPRING_MAIL_HOST` / `SPRING_MAIL_PORT` | SMTP de Gmail (`smtp.gmail.com`, `587`) |
