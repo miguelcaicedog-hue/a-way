@@ -73,12 +73,14 @@ public class ClasificacionService {
             jornadaPorId.put(jornada.getId(), jornada);
         }
         List<Partido> partidosCategoria = partidos.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO");
+        Map<UUID, Cruce> crucePorId = new HashMap<>();
         Map<UUID, List<Cruce>> crucesPorFase = new HashMap<>();
         for (Cruce cruce : cruces.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO")) {
+            crucePorId.put(cruce.getId(), cruce);
             crucesPorFase.computeIfAbsent(cruce.getIdFase(), id -> new ArrayList<>()).add(cruce);
         }
 
-        Map<UUID, String> avanzado = new HashMap<>();
+        Map<UUID, Casillero> avanzado = new HashMap<>();
         for (Fase fase : serie.subList(1, serie.size())) {
             for (Cruce cruce : crucesPorFase.getOrDefault(fase.getId(), List.of())) {
                 Casillero local = resolver(cruce, true, puestos, grupoPorId, avanzado);
@@ -91,13 +93,13 @@ public class ClasificacionService {
                 if (marcador.decidido) {
                     Casillero ganador = marcador.localGana ? local : visita;
                     if (ganador.equipo && ganador.nombre != null) {
-                        avanzado.put(cruce.getId(), ganador.nombre);
+                        avanzado.put(cruce.getId(), ganador);
                     }
-                } else if (paseDirecto(cruce)) {
+                } else if (paseDirecto(cruce, crucePorId)) {
                     // El cruce tiene un solo participante, que pasa directamente a la siguiente ronda.
-                    Casillero pasa = tieneLado(cruce, true) ? local : visita;
+                    Casillero pasa = tieneLado(cruce, true, crucePorId) ? local : visita;
                     if (pasa.equipo && pasa.nombre != null) {
-                        avanzado.put(cruce.getId(), pasa.nombre);
+                        avanzado.put(cruce.getId(), pasa);
                     }
                 }
             }
@@ -140,17 +142,30 @@ public class ClasificacionService {
         return equipos;
     }
 
-    private boolean paseDirecto(Cruce cruce) {
-        return tieneLado(cruce, true) != tieneLado(cruce, false);
+    private boolean paseDirecto(Cruce cruce, Map<UUID, Cruce> porId) {
+        return tieneLado(cruce, true, porId) != tieneLado(cruce, false, porId);
     }
 
-    private boolean tieneLado(Cruce cruce, boolean local) {
-        if (local) {
-            return cruce.getIdCruceOrigenLocal() != null
-                    || (cruce.getIdGrupoLocal() != null && cruce.getPosicionLocal() != null);
+    private boolean tieneLado(Cruce cruce, boolean local, Map<UUID, Cruce> porId) {
+        return tieneLado(cruce, local, porId, 0);
+    }
+
+    private boolean tieneLado(Cruce cruce, boolean local, Map<UUID, Cruce> porId, int profundidad) {
+        if (cruce == null || profundidad > 20) {
+            return false;
         }
-        return cruce.getIdCruceOrigenVisita() != null
-                || (cruce.getIdGrupoVisita() != null && cruce.getPosicionVisita() != null);
+        UUID grupoId = local ? cruce.getIdGrupoLocal() : cruce.getIdGrupoVisita();
+        Integer posicion = local ? cruce.getPosicionLocal() : cruce.getPosicionVisita();
+        if (grupoId != null && posicion != null) {
+            return true;
+        }
+        UUID origenId = local ? cruce.getIdCruceOrigenLocal() : cruce.getIdCruceOrigenVisita();
+        if (origenId == null) {
+            return false;
+        }
+        Cruce origen = porId.get(origenId);
+        return origen != null && (tieneLado(origen, true, porId, profundidad + 1)
+                || tieneLado(origen, false, porId, profundidad + 1));
     }
 
     private boolean ultimaFechaGruposCerrada(UUID categoryId) {
@@ -199,8 +214,10 @@ public class ClasificacionService {
             return new ClasificacionViews.CuadroView(corte, List.of());
         }
         List<Fase> eliminacion = serie.subList(1, serie.size());
+        Map<UUID, Cruce> crucePorId = new HashMap<>();
         Map<UUID, List<Cruce>> crucesPorFase = new HashMap<>();
         for (Cruce cruce : cruces.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO")) {
+            crucePorId.put(cruce.getId(), cruce);
             crucesPorFase.computeIfAbsent(cruce.getIdFase(), id -> new ArrayList<>()).add(cruce);
         }
         boolean hayCruces = false;
@@ -230,7 +247,7 @@ public class ClasificacionService {
         }
         List<Partido> partidosCategoria = partidos.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO");
 
-        Map<UUID, String> avanzado = new HashMap<>();
+        Map<UUID, Casillero> avanzado = new HashMap<>();
         Map<UUID, Marcador> marcadores = new HashMap<>();
         Map<UUID, Casillero> localDe = new HashMap<>();
         Map<UUID, Casillero> visitaDe = new HashMap<>();
@@ -245,7 +262,12 @@ public class ClasificacionService {
                 if (marcador.decidido) {
                     Casillero ganador = marcador.localGana ? local : visita;
                     if (ganador.equipo && ganador.nombre != null) {
-                        avanzado.put(cruce.getId(), ganador.nombre);
+                        avanzado.put(cruce.getId(), ganador);
+                    }
+                } else if (paseDirecto(cruce, crucePorId)) {
+                    Casillero pasa = tieneLado(cruce, true, crucePorId) ? local : visita;
+                    if (pasa.nombre != null) {
+                        avanzado.put(cruce.getId(), pasa);
                     }
                 }
             }
@@ -302,7 +324,7 @@ public class ClasificacionService {
                 continue;
             }
             if (deFase.size() == 1) {
-                rondas.add(ronda(fase, "CENTRO", deFase, localDe, visitaDe, marcadores));
+                rondas.add(ronda(fase, "CENTRO", deFase, crucePorId, localDe, visitaDe, marcadores));
                 continue;
             }
             List<Cruce> ladoIzquierdo = new ArrayList<>();
@@ -315,16 +337,17 @@ public class ClasificacionService {
                 }
             }
             if (!ladoIzquierdo.isEmpty()) {
-                rondas.add(ronda(fase, "IZQUIERDA", ladoIzquierdo, localDe, visitaDe, marcadores));
+                rondas.add(ronda(fase, "IZQUIERDA", ladoIzquierdo, crucePorId, localDe, visitaDe, marcadores));
             }
             if (!ladoDerecho.isEmpty()) {
-                rondas.add(ronda(fase, "DERECHA", ladoDerecho, localDe, visitaDe, marcadores));
+                rondas.add(ronda(fase, "DERECHA", ladoDerecho, crucePorId, localDe, visitaDe, marcadores));
             }
         }
         return new ClasificacionViews.CuadroView(corte, rondas);
     }
 
     private ClasificacionViews.RondaView ronda(Fase fase, String lado, List<Cruce> serie,
+                                               Map<UUID, Cruce> crucePorId,
                                                Map<UUID, Casillero> localDe, Map<UUID, Casillero> visitaDe,
                                                Map<UUID, Marcador> marcadores) {
         List<ClasificacionViews.LlaveView> llaves = new ArrayList<>();
@@ -340,18 +363,18 @@ public class ClasificacionService {
                     visita.equipo,
                     marcador.completo ? marcador.golesLocal : null,
                     marcador.completo ? marcador.golesVisita : null,
-                    tieneLado(cruce, true),
-                    tieneLado(cruce, false)));
+                    tieneLado(cruce, true, crucePorId),
+                    tieneLado(cruce, false, crucePorId)));
         }
         return new ClasificacionViews.RondaView(fase.getNombre(), fase.getOrden(), lado, llaves);
     }
 
     private Casillero resolver(Cruce cruce, boolean local, Map<String, String> puestos,
-                               Map<UUID, Grupo> grupoPorId, Map<UUID, String> avanzado) {
+                               Map<UUID, Grupo> grupoPorId, Map<UUID, Casillero> avanzado) {
         UUID origen = local ? cruce.getIdCruceOrigenLocal() : cruce.getIdCruceOrigenVisita();
         if (origen != null) {
-            String nombre = avanzado.get(origen);
-            return nombre == null ? Casillero.vacio() : new Casillero(nombre, true);
+            Casillero siguiente = avanzado.get(origen);
+            return siguiente == null ? Casillero.vacio() : siguiente;
         }
         UUID grupoId = local ? cruce.getIdGrupoLocal() : cruce.getIdGrupoVisita();
         Integer posicion = local ? cruce.getPosicionLocal() : cruce.getPosicionVisita();

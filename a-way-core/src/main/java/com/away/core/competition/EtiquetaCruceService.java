@@ -83,23 +83,25 @@ public class EtiquetaCruceService {
             return null;
         }
         UUID origenId = ladoCruce ? destino.getIdCruceOrigenLocal() : destino.getIdCruceOrigenVisita();
-        return etiquetaDesdeOrigen(origenId, destino, ladoCruce, 0);
+        Map<UUID, Cruce> crucePorId = crucesActivos(destino.getIdCategoria());
+        return etiquetaDesdeOrigen(origenId, destino, ladoCruce, crucePorId, 0);
     }
 
-    private String etiquetaDesdeOrigen(UUID origenId, Cruce destino, boolean ladoLocalDestino, int profundidad) {
+    private String etiquetaDesdeOrigen(UUID origenId, Cruce destino, boolean ladoLocalDestino,
+                                       Map<UUID, Cruce> crucePorId, int profundidad) {
         if (origenId == null || profundidad > 20) {
             return null;
         }
-        Cruce origen = cruces.findById(origenId).orElse(null);
+        Cruce origen = crucePorId.get(origenId);
         if (origen == null || !"ACTIVO".equals(origen.getEstado())) {
             return null;
         }
-        if (tieneDosParticipantes(origen)) {
+        if (tieneDosParticipantes(origen, crucePorId)) {
             return etiquetaGanador(origen, destino, ladoLocalDestino);
         }
         // Un pase directo transmite el participante de su único lado.
-        boolean local = tieneLado(origen, true);
-        if (!local && !tieneLado(origen, false)) {
+        boolean local = tieneLado(origen, true, crucePorId);
+        if (!local && !tieneLado(origen, false, crucePorId)) {
             return null;
         }
         Integer posicion = local ? origen.getPosicionLocal() : origen.getPosicionVisita();
@@ -108,30 +110,52 @@ public class EtiquetaCruceService {
             return null;
         }
         UUID anterior = local ? origen.getIdCruceOrigenLocal() : origen.getIdCruceOrigenVisita();
-        return etiquetaDesdeOrigen(anterior, destino, ladoLocalDestino, profundidad + 1);
+        return etiquetaDesdeOrigen(anterior, destino, ladoLocalDestino, crucePorId, profundidad + 1);
     }
 
     private boolean esFinal(String nombre) {
         return nombre != null && "FINAL".equals(nombre.trim().toUpperCase(Locale.ROOT));
     }
 
-    private boolean tieneDosParticipantes(Cruce cruce) {
-        return tieneLado(cruce, true) && tieneLado(cruce, false);
+    private Map<UUID, Cruce> crucesActivos(UUID categoryId) {
+        Map<UUID, Cruce> porId = new HashMap<>();
+        for (Cruce cruce : cruces.findByIdCategoriaAndEstadoOrderByOrdenAsc(categoryId, "ACTIVO")) {
+            porId.put(cruce.getId(), cruce);
+        }
+        return porId;
     }
 
-    private boolean tieneLado(Cruce cruce, boolean local) {
-        if (local) {
-            return cruce.getIdCruceOrigenLocal() != null
-                    || (cruce.getIdGrupoLocal() != null && cruce.getPosicionLocal() != null);
+    private boolean tieneDosParticipantes(Cruce cruce, Map<UUID, Cruce> porId) {
+        return tieneLado(cruce, true, porId) && tieneLado(cruce, false, porId);
+    }
+
+    private boolean tieneLado(Cruce cruce, boolean local, Map<UUID, Cruce> porId) {
+        return tieneLado(cruce, local, porId, 0);
+    }
+
+    private boolean tieneLado(Cruce cruce, boolean local, Map<UUID, Cruce> porId, int profundidad) {
+        if (cruce == null || profundidad > 20) {
+            return false;
         }
-        return cruce.getIdCruceOrigenVisita() != null
-                || (cruce.getIdGrupoVisita() != null && cruce.getPosicionVisita() != null);
+        UUID grupoId = local ? cruce.getIdGrupoLocal() : cruce.getIdGrupoVisita();
+        Integer posicion = local ? cruce.getPosicionLocal() : cruce.getPosicionVisita();
+        if (grupoId != null && posicion != null) {
+            return true;
+        }
+        UUID origenId = local ? cruce.getIdCruceOrigenLocal() : cruce.getIdCruceOrigenVisita();
+        if (origenId == null) {
+            return false;
+        }
+        Cruce origen = porId.get(origenId);
+        return origen != null && (tieneLado(origen, true, porId, profundidad + 1)
+                || tieneLado(origen, false, porId, profundidad + 1));
     }
 
     private int numeroPartido(Cruce origen) {
+        Map<UUID, Cruce> crucePorId = crucesActivos(origen.getIdCategoria());
         List<Cruce> jugados = new ArrayList<>();
         for (Cruce cruce : cruces.findByIdFaseAndEstadoOrderByOrdenAsc(origen.getIdFase(), "ACTIVO")) {
-            if (tieneDosParticipantes(cruce)) {
+            if (tieneDosParticipantes(cruce, crucePorId)) {
                 jugados.add(cruce);
             }
         }
