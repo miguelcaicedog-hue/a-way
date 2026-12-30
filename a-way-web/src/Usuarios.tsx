@@ -15,6 +15,7 @@ type Usuario = {
   estado: string
   role: string | null
   hasFoto: boolean
+  segundoFactorActivo: boolean
 }
 
 type LigaAsignada = {
@@ -33,6 +34,10 @@ function etiqueta(estado: string) {
   if (estado === 'INACTIVO') return 'Inactivo'
   if (estado === 'BLOQUEADO') return 'Bloqueado'
   return 'Activo'
+}
+
+function etiquetaSegundoFactor(activo: boolean) {
+  return activo ? 'Activo' : 'Inactivo'
 }
 
 function etiquetaRol(rol: string | null) {
@@ -68,6 +73,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
   const [asignacion, setAsignacion] = useState<LigasUsuario | null>(null)
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [guardandoLigas, setGuardandoLigas] = useState(false)
+  const [desactivandoId, setDesactivandoId] = useState<string | null>(null)
 
   function url(estadoFiltro: string) {
     const params = new URLSearchParams({ leagueId })
@@ -136,6 +142,22 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
     event.preventDefault()
     setError(null)
     cargar(filtroEstado).catch((reason: Error) => setError(reason.message))
+  }
+
+  async function desactivarSegundoFactor(row: Usuario) {
+    if (!window.confirm(`¿Desactivar el segundo factor de ${row.displayName}?`)) {
+      return
+    }
+    setDesactivandoId(row.id)
+    setError(null)
+    try {
+      await api(`/api/usuarios/${row.id}/segundo-factor/desactivar`, { method: 'POST' })
+      await cargar(filtroEstado)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo desactivar el segundo factor')
+    } finally {
+      setDesactivandoId(null)
+    }
   }
 
   function reset() {
@@ -246,6 +268,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
             <th>Nombre</th>
             <th>Rol</th>
             <th>Estado</th>
+            <th>Segundo factor</th>
             <th></th>
           </tr>
         </thead>
@@ -258,15 +281,26 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
               <td>{row.displayName}</td>
               <td>{row.master ? 'Master' : etiquetaRol(row.role)}</td>
               <td>{etiqueta(row.estado)}</td>
+              <td className={row.segundoFactorActivo ? 'ok' : undefined}>{etiquetaSegundoFactor(row.segundoFactorActivo)}</td>
               <td className="actions">
                 <button type="button" onClick={() => editar(row)}>Editar</button>
                 {!row.master && (
                   <button type="button" className="ghost" onClick={() => abrirLigas(row)}>Asignación de ligas</button>
                 )}
+                {row.segundoFactorActivo && (
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={desactivandoId === row.id}
+                    onClick={() => void desactivarSegundoFactor(row)}
+                  >
+                    Desactivar segundo factor
+                  </button>
+                )}
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={7}>No hay usuarios.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={8}>No hay usuarios.</td></tr>}
         </tbody>
       </table>
       {leagueId && (
