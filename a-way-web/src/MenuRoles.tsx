@@ -111,7 +111,7 @@ const ARBOL: Rama[] = [
       },
     ],
   },
-  { codigo: 'menu:seguridad', label: 'Seguridad', hijos: [{ id: 'cambio-clave', label: 'Cambio de clave' }] },
+  { codigo: 'menu:seguridad', label: 'Seguridad', hijos: [{ id: 'segundo-factor', label: 'Segundo factor' }, { id: 'cambio-clave', label: 'Cambio de clave' }] },
 ]
 
 const PADRES: Record<string, string | undefined> = {}

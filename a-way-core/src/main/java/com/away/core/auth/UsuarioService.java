@@ -25,15 +25,18 @@ public class UsuarioService {
     private final LeagueMembershipRepository memberships;
     private final UsuarioLeagueRepository leagues;
     private final PasswordEncoder passwords;
+    private final SegundoFactorService segundoFactor;
 
     public UsuarioService(AppUserRepository users,
                           LeagueMembershipRepository memberships,
                           UsuarioLeagueRepository leagues,
-                          PasswordEncoder passwords) {
+                          PasswordEncoder passwords,
+                          SegundoFactorService segundoFactor) {
         this.users = users;
         this.memberships = memberships;
         this.leagues = leagues;
         this.passwords = passwords;
+        this.segundoFactor = segundoFactor;
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +81,8 @@ public class UsuarioService {
         String role = rol(request.getRole());
         asignarRol(user, league, role);
         return new UsuarioViews.UsuarioView(user.getId(), user.getUsername(), user.getEmail(), user.getDisplayName(),
-                user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0);
+                user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0,
+                segundoFactor.estaActivo(user));
     }
 
     @Transactional
@@ -114,7 +118,14 @@ public class UsuarioService {
             }
         }
         return new UsuarioViews.UsuarioView(user.getId(), user.getUsername(), user.getEmail(), user.getDisplayName(),
-                user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0);
+                user.isMaster(), user.getEstado(), role, user.getFoto() != null && user.getFoto().length > 0,
+                segundoFactor.estaActivo(user));
+    }
+
+    @Transactional
+    public void desactivarSegundoFactor(UUID id) {
+        String actor = exigirMaster();
+        segundoFactor.desactivarPorMaster(id, actor);
     }
 
     @Transactional
@@ -236,7 +247,8 @@ public class UsuarioService {
                 user.isMaster(),
                 user.getEstado(),
                 role,
-                user.getFoto() != null && user.getFoto().length > 0);
+                user.getFoto() != null && user.getFoto().length > 0,
+                segundoFactor.estaActivo(user));
     }
 
     private void aplicarFoto(AppUser user, UsuarioViews.UsuarioRequest request) {

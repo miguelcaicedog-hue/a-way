@@ -119,6 +119,10 @@ export const FUNCIONALIDADES: Funcionalidad[] = [
   item('tiktok-videos:reanudar', 'tiktok-videos', 'Proceso', 'Reanudar'),
   item('tiktok-videos:cancelar-envio', 'tiktok-videos', 'Proceso', 'Cancelar envío'),
   item('tiktok-videos:eliminar-video', 'tiktok-videos', 'Mantenimiento', 'Eliminar video'),
+  item('segundo-factor:activar', 'segundo-factor', 'Mantenimiento', 'Activar'),
+  item('segundo-factor:confirmar', 'segundo-factor', 'Mantenimiento', 'Confirmar'),
+  item('segundo-factor:desactivar', 'segundo-factor', 'Mantenimiento', 'Desactivar'),
+  item('segundo-factor:regenerar-codigos', 'segundo-factor', 'Mantenimiento', 'Regenerar códigos'),
   item('cambio-clave:guardar', 'cambio-clave', 'Mantenimiento', 'Guardar'),
   item('inicio:cambiar-foto', 'inicio', 'Cabecera', 'Cambiar foto'),
 ]

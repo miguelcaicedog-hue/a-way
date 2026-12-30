@@ -119,6 +119,10 @@ public final class FuncionalidadCatalog {
         items.add(item("tiktok-videos:reanudar", "tiktok-videos", "Proceso", "Reanudar"));
         items.add(item("tiktok-videos:cancelar-envio", "tiktok-videos", "Proceso", "Cancelar envío"));
         items.add(item("tiktok-videos:eliminar-video", "tiktok-videos", "Mantenimiento", "Eliminar video"));
+        items.add(item("segundo-factor:activar", "segundo-factor", "Mantenimiento", "Activar"));
+        items.add(item("segundo-factor:confirmar", "segundo-factor", "Mantenimiento", "Confirmar"));
+        items.add(item("segundo-factor:desactivar", "segundo-factor", "Mantenimiento", "Desactivar"));
+        items.add(item("segundo-factor:regenerar-codigos", "segundo-factor", "Mantenimiento", "Regenerar códigos"));
         items.add(item("cambio-clave:guardar", "cambio-clave", "Mantenimiento", "Guardar"));
         items.add(item("inicio:cambiar-foto", "inicio", "Cabecera", "Cambiar foto"));
         ITEMS = Collections.unmodifiableList(items);
@@ -160,6 +164,18 @@ public final class FuncionalidadCatalog {
         }
         if ("POST".equalsIgnoreCase(method) && path.equals("/api/auth/cambiar-clave")) {
             return uno("cambio-clave:guardar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.equals("/api/auth/segundo-factor/iniciar")) {
+            return uno("segundo-factor:activar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.equals("/api/auth/segundo-factor/confirmar")) {
+            return uno("segundo-factor:confirmar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.equals("/api/auth/segundo-factor/desactivar")) {
+            return uno("segundo-factor:desactivar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.equals("/api/auth/segundo-factor/codigos-respaldo")) {
+            return uno("segundo-factor:regenerar-codigos");
         }
         if (path.equals("/api/tiktok/oauth/url")) {
             return Arrays.asList("ligas:tiktok-conectar", "tiktok-videos:iniciar-sesion", "tiktok-videos:cambiar-cuenta");
