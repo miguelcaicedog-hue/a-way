@@ -740,12 +740,14 @@ function App() {
   if (checkingSession) {
     return (
       <div className="login-screen">
-        <main>
-          <div className="login-logo">
-            <img src={logoSistema} alt="A-WAY" />
-          </div>
-          <p>Comprobando la sesión…</p>
-        </main>
+        <div className="login-cuerpo">
+          <main>
+            <div className="login-logo">
+              <img src={logoSistema} alt="A-WAY" />
+            </div>
+            <p>Comprobando la sesión…</p>
+          </main>
+        </div>
         <AppFooter className="login-pie" />
       </div>
     )
@@ -754,11 +756,12 @@ function App() {
   if (!profile) {
     return (
       <div className={suscripcion ? 'login-screen suscripcion' : 'login-screen'}>
-        <main>
-          <div className="login-logo">
-            <img src={logoSistema} alt="A-WAY" />
-          </div>
-          {!suscripcion && <p>Ingreso a la administración</p>}
+        <div className="login-cuerpo">
+          <main>
+            <div className="login-logo">
+              <img src={logoSistema} alt="A-WAY" />
+            </div>
+            {!suscripcion && <p>Ingreso a la administración</p>}
           {pendienteSegundoFactor ? (
             <form onSubmit={onSegundoFactor}>
               <p>
@@ -879,7 +882,8 @@ function App() {
               </button>
             </form>
           )}
-        </main>
+          </main>
+        </div>
         <AppFooter className="login-pie" />
       </div>
     )
@@ -888,13 +892,15 @@ function App() {
   if (profile.claveTemporal) {
     return (
       <div className="login-screen">
-        <main>
-          <div className="login-logo">
-            <img src={logoSistema} alt="A-WAY" />
-          </div>
-          <CambioClaveScreen obligatorio onCambiada={onClaveCambiada} />
-          <button type="button" className="ghost" onClick={onLogout}>Salir</button>
-        </main>
+        <div className="login-cuerpo">
+          <main>
+            <div className="login-logo">
+              <img src={logoSistema} alt="A-WAY" />
+            </div>
+            <CambioClaveScreen obligatorio onCambiada={onClaveCambiada} />
+            <button type="button" className="ghost" onClick={onLogout}>Salir</button>
+          </main>
+        </div>
         <AppFooter className="login-pie" />
       </div>
     )
@@ -903,12 +909,14 @@ function App() {
   if (!profile.master && profile.tieneLigaVigente === false) {
     return (
       <div className="login-screen">
-        <main>
-          <div className="login-logo">
-            <img src={logoSistema} alt="A-WAY" />
-          </div>
-          <p>No tienes una liga asignada o vigente. Debes comunicarte con el administrador.</p>
-        </main>
+        <div className="login-cuerpo">
+          <main>
+            <div className="login-logo">
+              <img src={logoSistema} alt="A-WAY" />
+            </div>
+            <p>No tienes una liga asignada o vigente. Debes comunicarte con el administrador.</p>
+          </main>
+        </div>
         <AppFooter className="login-pie" />
       </div>
     )

@@ -7,15 +7,28 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   background-image: url("/plantillas/fondo_principal.jpeg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 
+.login-cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+}
+
 .login-pie {
   align-self: stretch;
+  flex-shrink: 0;
   box-sizing: border-box;
   margin-top: 0;
   padding: 0.85rem 1.25rem;
@@ -46,21 +59,13 @@ main {
 .login-screen main {
   margin-top: auto;
   margin-bottom: auto;
-}
-
-.login-screen.suscripcion {
-  overflow-y: auto;
+  flex-shrink: 0;
 }
 
 .login-screen.suscripcion main {
   width: min(28rem, calc(100% - 2rem));
   margin-top: 1.5rem;
-  margin-bottom: auto;
-}
-
-.login-screen.suscripcion .login-pie {
-  margin-top: auto;
-  flex-shrink: 0;
+  margin-bottom: 1.5rem;
 }
 
 .login-logo {
