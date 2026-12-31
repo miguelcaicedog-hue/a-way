@@ -1,9 +1,7 @@
 package com.away.core.auth;
 
-import javax.persistence.Basic;
 import javax.persistence.Column;
 import javax.persistence.Entity;
-import javax.persistence.FetchType;
 import javax.persistence.Id;
 import javax.persistence.Table;
 import java.math.BigDecimal;
@@ -48,36 +46,11 @@ public class Suscripcion {
     @Column(name = "periodo_vigencia", nullable = false, length = 20)
     private String periodoVigencia;
 
-    @Basic(fetch = FetchType.LAZY)
-    @Column(nullable = false)
-    private byte[] recibo;
-
-    @Column(name = "recibo_tipo", nullable = false, length = 80)
-    private String reciboTipo;
-
-    @Column(name = "recibo_nombre", nullable = false, length = 255)
-    private String reciboNombre;
-
     @Column(name = "id_usuario", nullable = false)
     private UUID idUsuario;
 
     @Column(name = "id_liga", nullable = false)
     private UUID idLiga;
-
-    @Column(name = "recibo_validado", nullable = false)
-    private boolean reciboValidado;
-
-    @Column(name = "fecha_validacion")
-    private OffsetDateTime fechaValidacion;
-
-    @Column(name = "usuario_validacion", length = 80)
-    private String usuarioValidacion;
-
-    @Column(name = "vigencia_ampliada", nullable = false)
-    private boolean vigenciaAmpliada;
-
-    @Column(name = "fecha_ampliacion")
-    private OffsetDateTime fechaAmpliacion;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
@@ -182,30 +155,6 @@ public class Suscripcion {
         this.periodoVigencia = periodoVigencia;
     }
 
-    public byte[] getRecibo() {
-        return recibo;
-    }
-
-    public void setRecibo(byte[] recibo) {
-        this.recibo = recibo;
-    }
-
-    public String getReciboTipo() {
-        return reciboTipo;
-    }
-
-    public void setReciboTipo(String reciboTipo) {
-        this.reciboTipo = reciboTipo;
-    }
-
-    public String getReciboNombre() {
-        return reciboNombre;
-    }
-
-    public void setReciboNombre(String reciboNombre) {
-        this.reciboNombre = reciboNombre;
-    }
-
     public UUID getIdUsuario() {
         return idUsuario;
     }
@@ -220,46 +169,6 @@ public class Suscripcion {
 
     public void setIdLiga(UUID idLiga) {
         this.idLiga = idLiga;
-    }
-
-    public boolean isReciboValidado() {
-        return reciboValidado;
-    }
-
-    public void setReciboValidado(boolean reciboValidado) {
-        this.reciboValidado = reciboValidado;
-    }
-
-    public OffsetDateTime getFechaValidacion() {
-        return fechaValidacion;
-    }
-
-    public void setFechaValidacion(OffsetDateTime fechaValidacion) {
-        this.fechaValidacion = fechaValidacion;
-    }
-
-    public String getUsuarioValidacion() {
-        return usuarioValidacion;
-    }
-
-    public void setUsuarioValidacion(String usuarioValidacion) {
-        this.usuarioValidacion = usuarioValidacion;
-    }
-
-    public boolean isVigenciaAmpliada() {
-        return vigenciaAmpliada;
-    }
-
-    public void setVigenciaAmpliada(boolean vigenciaAmpliada) {
-        this.vigenciaAmpliada = vigenciaAmpliada;
-    }
-
-    public OffsetDateTime getFechaAmpliacion() {
-        return fechaAmpliacion;
-    }
-
-    public void setFechaAmpliacion(OffsetDateTime fechaAmpliacion) {
-        this.fechaAmpliacion = fechaAmpliacion;
     }
 
     public OffsetDateTime getFechaCreacion() {

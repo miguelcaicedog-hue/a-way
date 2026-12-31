@@ -13,6 +13,23 @@ type Plan = {
   nombre: string
 }
 
+type Pago = {
+  id: string
+  idPlanSuscripcion: string
+  metodoPago: string
+  precio: number
+  periodoVigencia: string
+  reciboTipo: string
+  reciboNombre: string
+  reciboValidado: boolean
+  fechaValidacion: string
+  usuarioValidacion: string
+  vigenciaAmpliada: boolean
+  fechaAmpliacion: string
+  fechaCreacion: string
+  estado: string
+}
+
 type Suscripcion = {
   id: string
   idPlanSuscripcion: string
@@ -38,6 +55,7 @@ type Suscripcion = {
   usuarioCreacion: string
   usuarioModificacion: string
   estado: string
+  pagos: Pago[]
 }
 
 type ReciboVista = {
@@ -87,7 +105,29 @@ function fechaTexto(valor: string) {
   return fecha.toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })
 }
 
+function normalizarPago(row: Record<string, unknown>): Pago {
+  return {
+    id: texto(row.id),
+    idPlanSuscripcion: texto(row.idPlanSuscripcion),
+    metodoPago: texto(row.metodoPago) || 'TRANSFERENCIA',
+    precio: Number(row.precio ?? 0),
+    periodoVigencia: texto(row.periodoVigencia),
+    reciboTipo: texto(row.reciboTipo),
+    reciboNombre: texto(row.reciboNombre),
+    reciboValidado: bandera(row.reciboValidado),
+    fechaValidacion: texto(row.fechaValidacion),
+    usuarioValidacion: texto(row.usuarioValidacion),
+    vigenciaAmpliada: bandera(row.vigenciaAmpliada),
+    fechaAmpliacion: texto(row.fechaAmpliacion),
+    fechaCreacion: texto(row.fechaCreacion),
+    estado: texto(row.estado) || 'ACTIVO',
+  }
+}
+
 function normalizar(row: Record<string, unknown>): Suscripcion {
+  const pagos = Array.isArray(row.pagos)
+    ? row.pagos.map((item) => normalizarPago((item ?? {}) as Record<string, unknown>))
+    : []
   return {
     id: texto(row.id),
     nombres: texto(row.nombres ?? row.displayName),
@@ -113,6 +153,7 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
     usuarioCreacion: texto(row.usuarioCreacion),
     usuarioModificacion: texto(row.usuarioModificacion),
     estado: texto(row.estado) || 'PENDIENTE',
+    pagos,
   }
 }
 
@@ -184,10 +225,10 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     })
   }
 
-  async function verRecibo(row: Suscripcion) {
+  async function abrirRecibo(ruta: string, tipo: string, nombre: string) {
     setError(null)
     try {
-      const response = await fetch(`${apiBase}/api/suscripciones/${row.id}/recibo`, { credentials: 'include' })
+      const response = await fetch(`${apiBase}${ruta}`, { credentials: 'include' })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo abrir el recibo' }))
         throw new Error(typeof body.error === 'string' ? body.error : 'No se pudo abrir el recibo')
@@ -196,11 +237,19 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
       const url = URL.createObjectURL(blob)
       setRecibo((actual) => {
         if (actual) URL.revokeObjectURL(actual.url)
-        return { url, tipo: blob.type || row.reciboTipo, nombre: row.reciboNombre || 'Recibo' }
+        return { url, tipo: blob.type || tipo, nombre: nombre || 'Recibo' }
       })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo abrir el recibo')
     }
+  }
+
+  async function verRecibo(row: Suscripcion) {
+    await abrirRecibo(`/api/suscripciones/${row.id}/recibo`, row.reciboTipo, row.reciboNombre)
+  }
+
+  async function verReciboPago(row: Suscripcion, pago: Pago) {
+    await abrirRecibo(`/api/suscripciones/${row.id}/pagos/${pago.id}/recibo`, pago.reciboTipo, pago.reciboNombre)
   }
 
   async function verDetalle(row: Suscripcion) {
@@ -376,6 +425,44 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
               </dl>
             </section>
           </div>
+          <section className="pagos-suscripcion">
+            <h3>Pagos</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Plan</th>
+                  <th>Periodo</th>
+                  <th>Precio</th>
+                  <th>Recibo</th>
+                  <th>Validado</th>
+                  <th>Vigencia ampliada</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {detalle.pagos.map((pago) => (
+                  <tr key={pago.id}>
+                    <td>{fechaTexto(pago.fechaCreacion)}</td>
+                    <td>{planes[pago.idPlanSuscripcion] || pago.periodoVigencia}</td>
+                    <td>{etiquetaPeriodo(pago.periodoVigencia)}</td>
+                    <td>{precioTexto(pago.precio)}</td>
+                    <td>{pago.reciboNombre}</td>
+                    <td>{siNo(pago.reciboValidado)}</td>
+                    <td>{siNo(pago.vigenciaAmpliada)}</td>
+                    <td className="actions">
+                      {puedeFuncionalidad('validar-suscripciones:recibo') && (
+                        <button type="button" className="ghost" onClick={() => void verReciboPago(detalle, pago)}>
+                          Ver recibo
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {detalle.pagos.length === 0 && <tr><td colSpan={8}>No hay pagos.</td></tr>}
+              </tbody>
+            </table>
+          </section>
           <div className="actions">
             {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
               <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>

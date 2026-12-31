@@ -17,7 +17,15 @@ public interface SuscripcionRepository extends JpaRepository<Suscripcion, UUID> 
             + "and (:liga = '' or lower(s.nombreLiga) like :liga) "
             + "and (:cedula = '' or lower(s.cedula) like :cedula) "
             + "and (:correo = '' or lower(s.correo) like :correo) "
-            + "and (:filtrarValidado = false or s.reciboValidado = :validado) "
+            + "and (:filtrarValidado = false or ("
+            + ":validado = true and not exists ("
+            + "select 1 from PagoSuscripcion p where p.idSuscripcion = s.id and p.estado <> 'ELIMINADO' and p.reciboValidado = false) "
+            + "and exists ("
+            + "select 1 from PagoSuscripcion p2 where p2.idSuscripcion = s.id and p2.estado <> 'ELIMINADO')"
+            + ") or ("
+            + ":validado = false and exists ("
+            + "select 1 from PagoSuscripcion p3 where p3.idSuscripcion = s.id and p3.estado <> 'ELIMINADO' and p3.reciboValidado = false)"
+            + ")) "
             + "order by s.fechaCreacion desc")
     List<Suscripcion> buscar(@Param("liga") String liga,
                              @Param("cedula") String cedula,

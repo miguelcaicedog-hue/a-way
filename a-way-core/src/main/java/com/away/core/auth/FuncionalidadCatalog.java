@@ -343,7 +343,8 @@ public final class FuncionalidadCatalog {
         if (crud(method, path, "/api/planes-suscripcion")) {
             return crudCodigos("planes-suscripcion", method);
         }
-        if ("GET".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/recibo")) {
+        if ("GET".equalsIgnoreCase(method) && (path.matches("/api/suscripciones/[^/]+/recibo")
+                || path.matches("/api/suscripciones/[^/]+/pagos/[^/]+/recibo"))) {
             return uno("validar-suscripciones:recibo");
         }
         if ("GET".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+")
@@ -431,6 +432,7 @@ public final class FuncionalidadCatalog {
                 || path.matches("/api/resultados/partido/[^/]+/cobro")
                 || path.matches("/api/resultados/partido/[^/]+/penales")
                 || path.matches("/api/suscripciones/[^/]+/recibo")
+                || path.matches("/api/suscripciones/[^/]+/pagos/[^/]+/recibo")
                 || (path.matches("/api/suscripciones/[^/]+") && !path.equals("/api/suscripciones/planes"));
     }
 

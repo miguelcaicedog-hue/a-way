@@ -4,6 +4,8 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 public class SuscripcionViews {
@@ -150,6 +152,7 @@ public class SuscripcionViews {
         private final String usuarioCreacion;
         private final String usuarioModificacion;
         private final String estado;
+        private final List<PagoView> pagos;
 
         public SuscripcionView(UUID id, UUID idPlanSuscripcion, String nombres, String cedula, String correo,
                                String nombreLiga, String nombreUsuario, String metodoPago, BigDecimal precio,
@@ -157,7 +160,8 @@ public class SuscripcionViews {
                                UUID idLiga, boolean reciboValidado, OffsetDateTime fechaValidacion,
                                String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
                                OffsetDateTime fechaCreacion, OffsetDateTime fechaModificacion,
-                               String usuarioCreacion, String usuarioModificacion, String estado) {
+                               String usuarioCreacion, String usuarioModificacion, String estado,
+                               List<PagoView> pagos) {
             this.id = id;
             this.idPlanSuscripcion = idPlanSuscripcion;
             this.nombres = nombres;
@@ -182,6 +186,7 @@ public class SuscripcionViews {
             this.usuarioCreacion = usuarioCreacion;
             this.usuarioModificacion = usuarioModificacion;
             this.estado = estado;
+            this.pagos = pagos == null ? Collections.emptyList() : pagos;
         }
 
         public UUID getId() {
@@ -274,6 +279,103 @@ public class SuscripcionViews {
 
         public String getUsuarioModificacion() {
             return usuarioModificacion;
+        }
+
+        public String getEstado() {
+            return estado;
+        }
+
+        public List<PagoView> getPagos() {
+            return pagos;
+        }
+    }
+
+    public static class PagoView {
+        private final UUID id;
+        private final UUID idPlanSuscripcion;
+        private final String metodoPago;
+        private final BigDecimal precio;
+        private final String periodoVigencia;
+        private final String reciboTipo;
+        private final String reciboNombre;
+        private final boolean reciboValidado;
+        private final OffsetDateTime fechaValidacion;
+        private final String usuarioValidacion;
+        private final boolean vigenciaAmpliada;
+        private final OffsetDateTime fechaAmpliacion;
+        private final OffsetDateTime fechaCreacion;
+        private final String estado;
+
+        public PagoView(UUID id, UUID idPlanSuscripcion, String metodoPago, BigDecimal precio, String periodoVigencia,
+                        String reciboTipo, String reciboNombre, boolean reciboValidado, OffsetDateTime fechaValidacion,
+                        String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
+                        OffsetDateTime fechaCreacion, String estado) {
+            this.id = id;
+            this.idPlanSuscripcion = idPlanSuscripcion;
+            this.metodoPago = metodoPago;
+            this.precio = precio;
+            this.periodoVigencia = periodoVigencia;
+            this.reciboTipo = reciboTipo;
+            this.reciboNombre = reciboNombre;
+            this.reciboValidado = reciboValidado;
+            this.fechaValidacion = fechaValidacion;
+            this.usuarioValidacion = usuarioValidacion;
+            this.vigenciaAmpliada = vigenciaAmpliada;
+            this.fechaAmpliacion = fechaAmpliacion;
+            this.fechaCreacion = fechaCreacion;
+            this.estado = estado;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public UUID getIdPlanSuscripcion() {
+            return idPlanSuscripcion;
+        }
+
+        public String getMetodoPago() {
+            return metodoPago;
+        }
+
+        public BigDecimal getPrecio() {
+            return precio;
+        }
+
+        public String getPeriodoVigencia() {
+            return periodoVigencia;
+        }
+
+        public String getReciboTipo() {
+            return reciboTipo;
+        }
+
+        public String getReciboNombre() {
+            return reciboNombre;
+        }
+
+        public boolean isReciboValidado() {
+            return reciboValidado;
+        }
+
+        public OffsetDateTime getFechaValidacion() {
+            return fechaValidacion;
+        }
+
+        public String getUsuarioValidacion() {
+            return usuarioValidacion;
+        }
+
+        public boolean isVigenciaAmpliada() {
+            return vigenciaAmpliada;
+        }
+
+        public OffsetDateTime getFechaAmpliacion() {
+            return fechaAmpliacion;
+        }
+
+        public OffsetDateTime getFechaCreacion() {
+            return fechaCreacion;
         }
 
         public String getEstado() {
