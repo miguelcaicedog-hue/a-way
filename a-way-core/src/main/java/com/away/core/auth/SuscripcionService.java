@@ -293,6 +293,61 @@ public class SuscripcionService {
         return vista(suscripciones.save(suscripcion));
     }
 
+    @Transactional
+    public SuscripcionViews.SuscripcionView inactivar(UUID id) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        if (!"ACTIVO".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción ya no está activa");
+        }
+        League league = leagues.findById(suscripcion.getIdLiga())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
+        LocalDate ayer = LocalDate.now().minusDays(1);
+        if (league.getValidFrom() == null || league.getValidFrom().isAfter(ayer)) {
+            league.setValidFrom(ayer);
+        }
+        league.setValidUntil(ayer);
+        leagues.save(league);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        suscripcion.setEstado("INACTIVO");
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        return vista(suscripciones.save(suscripcion));
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView activar(UUID id) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        if (!"INACTIVO".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no está inactiva");
+        }
+        List<Suscripcion> deLiga = suscripciones.buscarPorLiga(suscripcion.getIdLiga());
+        Suscripcion ultima = deLiga.isEmpty() ? suscripcion : deLiga.get(0);
+        League league = leagues.findById(suscripcion.getIdLiga())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
+        restaurarVigencia(league, ultima);
+        leagues.save(league);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        suscripcion.setEstado("ACTIVO");
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        return vista(suscripciones.save(suscripcion));
+    }
+
+    private void restaurarVigencia(League league, Suscripcion ultima) {
+        if (ultima.getFechaCreacion() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La suscripción no tiene fecha de confirmación");
+        }
+        LocalDate inicio = ultima.getFechaCreacion().toLocalDate();
+        LocalDate pruebaHasta = inicio.plusDays(14);
+        LocalDate hasta = ultima.isVigenciaAmpliada()
+                ? sumarPeriodo(pruebaHasta, ultima.getPeriodoVigencia())
+                : pruebaHasta;
+        league.setValidFrom(inicio);
+        league.setValidUntil(hasta);
+    }
+
     private SuscripcionPendiente asegurarUnicidad(String correo, String cedula, String usuario, UUID pendienteActual) {
         if (users.existsByEmailIgnoreCase(correo) || suscripciones.buscarVigentePorCorreo(correo).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya está registrado");

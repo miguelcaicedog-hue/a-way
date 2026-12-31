@@ -33,4 +33,7 @@ public interface SuscripcionRepository extends JpaRepository<Suscripcion, UUID> 
 
     @Query("select s from Suscripcion s where s.estado <> 'ELIMINADO' and lower(s.nombreUsuario) = lower(:usuario)")
     Optional<Suscripcion> buscarVigentePorUsuario(@Param("usuario") String usuario);
+
+    @Query("select s from Suscripcion s where s.idLiga = :idLiga and s.estado <> 'ELIMINADO' order by s.fechaCreacion desc")
+    List<Suscripcion> buscarPorLiga(@Param("idLiga") UUID idLiga);
 }

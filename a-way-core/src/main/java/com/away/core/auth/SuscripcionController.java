@@ -89,4 +89,14 @@ public class SuscripcionController {
     public SuscripcionViews.SuscripcionView ampliar(@PathVariable UUID id) {
         return suscripciones.ampliar(id);
     }
+
+    @PostMapping("/{id}/inactivar")
+    public SuscripcionViews.SuscripcionView inactivar(@PathVariable UUID id) {
+        return suscripciones.inactivar(id);
+    }
+
+    @PostMapping("/{id}/activar")
+    public SuscripcionViews.SuscripcionView activar(@PathVariable UUID id) {
+        return suscripciones.activar(id);
+    }
 }

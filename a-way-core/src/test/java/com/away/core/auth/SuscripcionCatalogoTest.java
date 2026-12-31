@@ -53,9 +53,25 @@ class SuscripcionCatalogoTest {
                 MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/22222222-2222-2222-2222-222222222221/validar"));
         assertEquals("validar-suscripciones",
                 MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/22222222-2222-2222-2222-222222222221/ampliar"));
+        assertEquals(List.of("validar-suscripciones:inactivar"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("POST",
+                        "/api/suscripciones/22222222-2222-2222-2222-222222222221/inactivar", null));
+        assertEquals(List.of("validar-suscripciones:activar"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("POST",
+                        "/api/suscripciones/22222222-2222-2222-2222-222222222221/activar", null));
+        assertEquals("Mantenimiento", FuncionalidadCatalog.buscar("validar-suscripciones:inactivar").getCategoria());
+        assertEquals("Inactivar", FuncionalidadCatalog.buscar("validar-suscripciones:inactivar").getEtiqueta());
+        assertEquals("Mantenimiento", FuncionalidadCatalog.buscar("validar-suscripciones:activar").getCategoria());
+        assertEquals("Activar", FuncionalidadCatalog.buscar("validar-suscripciones:activar").getEtiqueta());
+        assertEquals("validar-suscripciones",
+                MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/22222222-2222-2222-2222-222222222221/inactivar"));
+        assertEquals("validar-suscripciones",
+                MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/22222222-2222-2222-2222-222222222221/activar"));
         assertTrue(FuncionalidadCatalog.codigos().containsAll(Arrays.asList(
                 "validar-suscripciones:validar",
-                "validar-suscripciones:ampliar")));
+                "validar-suscripciones:ampliar",
+                "validar-suscripciones:inactivar",
+                "validar-suscripciones:activar")));
     }
 
     @Test

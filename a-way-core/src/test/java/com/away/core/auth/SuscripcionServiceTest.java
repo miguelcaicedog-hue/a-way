@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -365,6 +366,79 @@ class SuscripcionServiceTest {
         service.listar("", "", "", "TODOS");
 
         verify(suscripciones).buscar("", "", "", false, false);
+    }
+
+    @Test
+    void inactivarExpiraLaLiga() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        LocalDate hoy = LocalDate.now();
+        liga.setValidFrom(hoy.minusDays(2));
+        liga.setValidUntil(hoy.plusDays(12));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.inactivar(SUSCRIPCION_ID);
+
+        LocalDate ayer = hoy.minusDays(1);
+        assertEquals("INACTIVO", vista.getEstado());
+        assertEquals(ayer, liga.getValidUntil());
+        assertFalse(liga.getValidUntil().isBefore(liga.getValidFrom()));
+        assertTrue(hoy.isAfter(liga.getValidUntil()));
+        verify(leagues).save(liga);
+    }
+
+    @Test
+    void activarRestauraPruebaDesdeLaConfirmacion() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setEstado("INACTIVO");
+        LocalDate confirmacion = LocalDate.now().minusDays(20);
+        suscripcion.setFechaCreacion(confirmacion.atStartOfDay().atOffset(ZoneOffset.UTC));
+        suscripcion.setVigenciaAmpliada(false);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(suscripciones.buscarPorLiga(LIGA_ID)).thenReturn(Collections.singletonList(suscripcion));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        liga.setValidFrom(LocalDate.now().minusDays(1));
+        liga.setValidUntil(LocalDate.now().minusDays(1));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.activar(SUSCRIPCION_ID);
+
+        assertEquals("ACTIVO", vista.getEstado());
+        assertEquals(confirmacion, liga.getValidFrom());
+        assertEquals(confirmacion.plusDays(14), liga.getValidUntil());
+        verify(leagues).save(liga);
+    }
+
+    @Test
+    void activarRestauraPeriodoSiYaFueAmpliada() {
+        autenticarMaster();
+        Suscripcion anterior = suscripcionConfirmada();
+        anterior.setId(UUID.fromString("44444444-4444-4444-4444-444444444440"));
+        anterior.setFechaCreacion(LocalDate.now().minusDays(40).atStartOfDay().atOffset(ZoneOffset.UTC));
+        anterior.setVigenciaAmpliada(false);
+        Suscripcion ultima = suscripcionConfirmada();
+        ultima.setEstado("INACTIVO");
+        LocalDate confirmacion = LocalDate.now().minusDays(10);
+        ultima.setFechaCreacion(confirmacion.atStartOfDay().atOffset(ZoneOffset.UTC));
+        ultima.setPeriodoVigencia("MENSUAL");
+        ultima.setVigenciaAmpliada(true);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(ultima));
+        when(suscripciones.buscarPorLiga(LIGA_ID)).thenReturn(Arrays.asList(ultima, anterior));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        liga.setValidFrom(LocalDate.now().minusDays(1));
+        liga.setValidUntil(LocalDate.now().minusDays(1));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        service.activar(SUSCRIPCION_ID);
+
+        assertEquals(confirmacion, liga.getValidFrom());
+        assertEquals(confirmacion.plusDays(14).plusMonths(1), liga.getValidUntil());
     }
 
     @Test

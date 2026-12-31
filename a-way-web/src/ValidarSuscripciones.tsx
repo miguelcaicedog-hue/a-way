@@ -169,6 +169,32 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     }
   }
 
+  async function inactivar(row: Suscripcion) {
+    setError(null)
+    setOcupadoId(row.id)
+    try {
+      await api(`/api/suscripciones/${row.id}/inactivar`, { method: 'POST' })
+      await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo inactivar la suscripción')
+    } finally {
+      setOcupadoId(null)
+    }
+  }
+
+  async function activar(row: Suscripcion) {
+    setError(null)
+    setOcupadoId(row.id)
+    try {
+      await api(`/api/suscripciones/${row.id}/activar`, { method: 'POST' })
+      await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo activar la suscripción')
+    } finally {
+      setOcupadoId(null)
+    }
+  }
+
   if (!profile.master) {
     return <p>Solo el master valida las suscripciones.</p>
   }
@@ -234,14 +260,24 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
               <td>{etiquetaEstado(row.estado)}</td>
               <td className="actions">
                 <button type="button" className="ghost" onClick={() => void verRecibo(row)}>Ver recibo</button>
-                {!row.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
+                {row.estado === 'ACTIVO' && !row.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
                   <button type="button" disabled={ocupadoId === row.id} onClick={() => void validar(row)}>
                     Validar recibo
                   </button>
                 )}
-                {row.reciboValidado && !row.vigenciaAmpliada && puedeFuncionalidad('validar-suscripciones:ampliar') && (
+                {row.estado === 'ACTIVO' && row.reciboValidado && !row.vigenciaAmpliada && puedeFuncionalidad('validar-suscripciones:ampliar') && (
                   <button type="button" disabled={ocupadoId === row.id} onClick={() => void ampliar(row)}>
                     Ampliar vigencia
+                  </button>
+                )}
+                {row.estado === 'ACTIVO' && puedeFuncionalidad('validar-suscripciones:inactivar') && (
+                  <button type="button" className="ghost" disabled={ocupadoId === row.id} onClick={() => void inactivar(row)}>
+                    Inactivar
+                  </button>
+                )}
+                {row.estado === 'INACTIVO' && puedeFuncionalidad('validar-suscripciones:activar') && (
+                  <button type="button" disabled={ocupadoId === row.id} onClick={() => void activar(row)}>
+                    Activar
                   </button>
                 )}
               </td>

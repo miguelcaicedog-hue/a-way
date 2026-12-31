@@ -44,6 +44,8 @@ public final class FuncionalidadCatalog {
         mantenimiento(items, "planes-suscripcion", "Guardar", "Editar", "Inactivar");
         items.add(item("validar-suscripciones:validar", "validar-suscripciones", "Proceso", "Validar recibo"));
         items.add(item("validar-suscripciones:ampliar", "validar-suscripciones", "Proceso", "Ampliar vigencia"));
+        items.add(item("validar-suscripciones:inactivar", "validar-suscripciones", "Mantenimiento", "Inactivar"));
+        items.add(item("validar-suscripciones:activar", "validar-suscripciones", "Mantenimiento", "Activar"));
         mantenimiento(items, "ligas", "Guardar", "Editar", "Inactivar");
         items.add(item("ligas:tiktok-conectar", "ligas", "TikTok", "Conectar/Cambiar cuenta"));
         items.add(item("ligas:tiktok-desconectar", "ligas", "TikTok", "Desconectar"));
@@ -344,6 +346,12 @@ public final class FuncionalidadCatalog {
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/ampliar")) {
             return uno("validar-suscripciones:ampliar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/inactivar")) {
+            return uno("validar-suscripciones:inactivar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/activar")) {
+            return uno("validar-suscripciones:activar");
         }
         if (crud(method, path, "/api/canchas")) {
             return crudCodigos("canchas", method);
