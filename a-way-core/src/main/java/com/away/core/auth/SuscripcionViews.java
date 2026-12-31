@@ -1,0 +1,282 @@
+package com.away.core.auth;
+
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public class SuscripcionViews {
+
+    private SuscripcionViews() {
+    }
+
+    public static class PlanPublicoView {
+        private final UUID id;
+        private final String nombre;
+        private final String periodoVigencia;
+        private final BigDecimal precio;
+        private final Integer orden;
+
+        public PlanPublicoView(UUID id, String nombre, String periodoVigencia, BigDecimal precio, Integer orden) {
+            this.id = id;
+            this.nombre = nombre;
+            this.periodoVigencia = periodoVigencia;
+            this.precio = precio;
+            this.orden = orden;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public String getNombre() {
+            return nombre;
+        }
+
+        public String getPeriodoVigencia() {
+            return periodoVigencia;
+        }
+
+        public BigDecimal getPrecio() {
+            return precio;
+        }
+
+        public Integer getOrden() {
+            return orden;
+        }
+    }
+
+    public static class IniciarView {
+        private final UUID idSuscripcionPendiente;
+
+        public IniciarView(UUID idSuscripcionPendiente) {
+            this.idSuscripcionPendiente = idSuscripcionPendiente;
+        }
+
+        public UUID getIdSuscripcionPendiente() {
+            return idSuscripcionPendiente;
+        }
+    }
+
+    public static class ConfirmarRequest {
+        @NotNull
+        private UUID idSuscripcionPendiente;
+        @NotBlank
+        private String token;
+
+        public UUID getIdSuscripcionPendiente() {
+            return idSuscripcionPendiente;
+        }
+
+        public void setIdSuscripcionPendiente(UUID idSuscripcionPendiente) {
+            this.idSuscripcionPendiente = idSuscripcionPendiente;
+        }
+
+        public String getToken() {
+            return token;
+        }
+
+        public void setToken(String token) {
+            this.token = token;
+        }
+    }
+
+    public static class ConfirmarView {
+        private final UUID idSuscripcion;
+        private final UUID idUsuario;
+        private final UUID idLiga;
+        private final String nombreUsuario;
+
+        public ConfirmarView(UUID idSuscripcion, UUID idUsuario, UUID idLiga, String nombreUsuario) {
+            this.idSuscripcion = idSuscripcion;
+            this.idUsuario = idUsuario;
+            this.idLiga = idLiga;
+            this.nombreUsuario = nombreUsuario;
+        }
+
+        public UUID getIdSuscripcion() {
+            return idSuscripcion;
+        }
+
+        public UUID getIdUsuario() {
+            return idUsuario;
+        }
+
+        public UUID getIdLiga() {
+            return idLiga;
+        }
+
+        public String getNombreUsuario() {
+            return nombreUsuario;
+        }
+    }
+
+    public static class ReenviarRequest {
+        @NotNull
+        private UUID idSuscripcionPendiente;
+
+        public UUID getIdSuscripcionPendiente() {
+            return idSuscripcionPendiente;
+        }
+
+        public void setIdSuscripcionPendiente(UUID idSuscripcionPendiente) {
+            this.idSuscripcionPendiente = idSuscripcionPendiente;
+        }
+    }
+
+    public static class SuscripcionView {
+        private final UUID id;
+        private final UUID idPlanSuscripcion;
+        private final String nombres;
+        private final String cedula;
+        private final String correo;
+        private final String nombreLiga;
+        private final String nombreUsuario;
+        private final String metodoPago;
+        private final BigDecimal precio;
+        private final String periodoVigencia;
+        private final String reciboTipo;
+        private final String reciboNombre;
+        private final UUID idUsuario;
+        private final UUID idLiga;
+        private final boolean reciboValidado;
+        private final OffsetDateTime fechaValidacion;
+        private final String usuarioValidacion;
+        private final boolean vigenciaAmpliada;
+        private final OffsetDateTime fechaAmpliacion;
+        private final String estado;
+
+        public SuscripcionView(UUID id, UUID idPlanSuscripcion, String nombres, String cedula, String correo,
+                               String nombreLiga, String nombreUsuario, String metodoPago, BigDecimal precio,
+                               String periodoVigencia, String reciboTipo, String reciboNombre, UUID idUsuario,
+                               UUID idLiga, boolean reciboValidado, OffsetDateTime fechaValidacion,
+                               String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
+                               String estado) {
+            this.id = id;
+            this.idPlanSuscripcion = idPlanSuscripcion;
+            this.nombres = nombres;
+            this.cedula = cedula;
+            this.correo = correo;
+            this.nombreLiga = nombreLiga;
+            this.nombreUsuario = nombreUsuario;
+            this.metodoPago = metodoPago;
+            this.precio = precio;
+            this.periodoVigencia = periodoVigencia;
+            this.reciboTipo = reciboTipo;
+            this.reciboNombre = reciboNombre;
+            this.idUsuario = idUsuario;
+            this.idLiga = idLiga;
+            this.reciboValidado = reciboValidado;
+            this.fechaValidacion = fechaValidacion;
+            this.usuarioValidacion = usuarioValidacion;
+            this.vigenciaAmpliada = vigenciaAmpliada;
+            this.fechaAmpliacion = fechaAmpliacion;
+            this.estado = estado;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public UUID getIdPlanSuscripcion() {
+            return idPlanSuscripcion;
+        }
+
+        public String getNombres() {
+            return nombres;
+        }
+
+        public String getCedula() {
+            return cedula;
+        }
+
+        public String getCorreo() {
+            return correo;
+        }
+
+        public String getNombreLiga() {
+            return nombreLiga;
+        }
+
+        public String getNombreUsuario() {
+            return nombreUsuario;
+        }
+
+        public String getMetodoPago() {
+            return metodoPago;
+        }
+
+        public BigDecimal getPrecio() {
+            return precio;
+        }
+
+        public String getPeriodoVigencia() {
+            return periodoVigencia;
+        }
+
+        public String getReciboTipo() {
+            return reciboTipo;
+        }
+
+        public String getReciboNombre() {
+            return reciboNombre;
+        }
+
+        public UUID getIdUsuario() {
+            return idUsuario;
+        }
+
+        public UUID getIdLiga() {
+            return idLiga;
+        }
+
+        public boolean isReciboValidado() {
+            return reciboValidado;
+        }
+
+        public OffsetDateTime getFechaValidacion() {
+            return fechaValidacion;
+        }
+
+        public String getUsuarioValidacion() {
+            return usuarioValidacion;
+        }
+
+        public boolean isVigenciaAmpliada() {
+            return vigenciaAmpliada;
+        }
+
+        public OffsetDateTime getFechaAmpliacion() {
+            return fechaAmpliacion;
+        }
+
+        public String getEstado() {
+            return estado;
+        }
+    }
+
+    public static class ReciboView {
+        private final byte[] contenido;
+        private final String tipo;
+        private final String nombre;
+
+        public ReciboView(byte[] contenido, String tipo, String nombre) {
+            this.contenido = contenido;
+            this.tipo = tipo;
+            this.nombre = nombre;
+        }
+
+        public byte[] getContenido() {
+            return contenido;
+        }
+
+        public String getTipo() {
+            return tipo;
+        }
+
+        public String getNombre() {
+            return nombre;
+        }
+    }
+}

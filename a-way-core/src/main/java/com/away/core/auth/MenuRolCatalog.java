@@ -120,15 +120,23 @@ public final class MenuRolCatalog {
                 || path.equals("/api/version")
                 || path.equals("/api/auth/login")
                 || path.equals("/api/auth/olvide-clave")
+                || path.equals("/api/auth/politica-clave")
                 || path.equals("/api/auth/logout")
                 || path.equals("/api/auth/me")
                 || path.equals("/api/auth/foto")
                 || path.startsWith("/api/menu-roles")
                 || path.startsWith("/api/funcionalidades-roles")
-                || path.equals("/api/tiktok/oauth/callback")) {
+                || path.equals("/api/tiktok/oauth/callback")
+                || path.equals("/api/suscripciones/planes")
+                || path.equals("/api/suscripciones/iniciar")
+                || path.equals("/api/suscripciones/confirmar")
+                || path.equals("/api/suscripciones/reenviar")) {
             return null;
         }
-        if (path.equals("/api/auth/politica-clave") || path.equals("/api/auth/cambiar-clave")) {
+        if (path.equals("/api/suscripciones") || path.startsWith("/api/suscripciones/")) {
+            return "validar-suscripciones";
+        }
+        if (path.equals("/api/auth/cambiar-clave")) {
             return "cambio-clave";
         }
         if ("POST".equalsIgnoreCase(method) && (path.equals("/api/auth/segundo-factor/iniciar")
@@ -183,6 +191,9 @@ public final class MenuRolCatalog {
         }
         if (path.startsWith("/api/arbitros")) {
             return "arbitros";
+        }
+        if (path.startsWith("/api/planes-suscripcion")) {
+            return "planes-suscripcion";
         }
         if (path.startsWith("/api/canchas")) {
             return "canchas";

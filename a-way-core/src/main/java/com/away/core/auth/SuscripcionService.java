@@ -1,0 +1,610 @@
+package com.away.core.auth;
+
+import com.away.core.competition.CompetitionService;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class SuscripcionService {
+
+    private static final int MAX_RECIBO = 10_000_000;
+
+    private final PlanSuscripcionRepository planes;
+    private final SuscripcionPendienteRepository pendientes;
+    private final SuscripcionRepository suscripciones;
+    private final AppUserRepository users;
+    private final LeagueMembershipRepository memberships;
+    private final UsuarioLeagueRepository leagues;
+    private final CompetitionService competition;
+    private final ClaveService claves;
+    private final CorreoService correo;
+    private final PasswordEncoder passwords;
+    private final SecureRandom random = new SecureRandom();
+
+    public SuscripcionService(PlanSuscripcionRepository planes,
+                              SuscripcionPendienteRepository pendientes,
+                              SuscripcionRepository suscripciones,
+                              AppUserRepository users,
+                              LeagueMembershipRepository memberships,
+                              UsuarioLeagueRepository leagues,
+                              CompetitionService competition,
+                              ClaveService claves,
+                              CorreoService correo,
+                              PasswordEncoder passwords) {
+        this.planes = planes;
+        this.pendientes = pendientes;
+        this.suscripciones = suscripciones;
+        this.users = users;
+        this.memberships = memberships;
+        this.leagues = leagues;
+        this.competition = competition;
+        this.claves = claves;
+        this.correo = correo;
+        this.passwords = passwords;
+    }
+
+    @Transactional(readOnly = true)
+    public List<SuscripcionViews.PlanPublicoView> planesActivos() {
+        return planes.findByEstadoOrderByOrdenAscNombreAsc("ACTIVO").stream()
+                .sorted(Comparator.comparing(PlanSuscripcion::getOrden, Comparator.nullsLast(Integer::compareTo))
+                        .thenComparing(PlanSuscripcion::getNombre, String.CASE_INSENSITIVE_ORDER))
+                .map(plan -> new SuscripcionViews.PlanPublicoView(
+                        plan.getId(), plan.getNombre(), plan.getPeriodoVigencia(), plan.getPrecio(), plan.getOrden()))
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public SuscripcionViews.IniciarView iniciar(UUID idPlanSuscripcion,
+                                               String nombres,
+                                               String cedula,
+                                               String correoTexto,
+                                               String nombreLiga,
+                                               String nombreUsuario,
+                                               String password,
+                                               String metodoPago,
+                                               MultipartFile recibo) {
+        PlanSuscripcion plan = planActivo(idPlanSuscripcion);
+        String nombresOk = textoObligatorio(nombres, 160, "Los nombres son obligatorios");
+        String cedulaOk = cedula(cedula);
+        String correoOk = correo(correoTexto);
+        String ligaOk = textoObligatorio(nombreLiga, 160, "El nombre de la liga es obligatorio")
+                .toUpperCase(Locale.ROOT);
+        String usuarioOk = usuario(nombreUsuario);
+        String clave = password == null ? "" : password;
+        claves.validarNueva(clave);
+        String metodo = metodo(metodoPago);
+        ReciboLeido archivo = leerRecibo(recibo);
+
+        SuscripcionPendiente reutilizar = asegurarUnicidad(correoOk, cedulaOk, usuarioOk, null);
+        String token = generarToken();
+        OffsetDateTime ahora = OffsetDateTime.now();
+        SuscripcionPendiente pendiente = reutilizar == null ? new SuscripcionPendiente() : reutilizar;
+        if (pendiente.getId() == null) {
+            pendiente.setId(UUID.randomUUID());
+            pendiente.setFechaCreacion(ahora);
+            pendiente.setUsuarioCreacion(usuarioOk);
+        }
+        pendiente.setIdPlanSuscripcion(plan.getId());
+        pendiente.setNombres(nombresOk);
+        pendiente.setCedula(cedulaOk);
+        pendiente.setCorreo(correoOk);
+        pendiente.setNombreLiga(ligaOk);
+        pendiente.setNombreUsuario(usuarioOk);
+        pendiente.setHashClave(passwords.encode(clave));
+        pendiente.setMetodoPago(metodo);
+        pendiente.setPrecio(plan.getPrecio());
+        pendiente.setPeriodoVigencia(plan.getPeriodoVigencia());
+        pendiente.setRecibo(archivo.contenido);
+        pendiente.setReciboTipo(archivo.tipo);
+        pendiente.setReciboNombre(archivo.nombre);
+        pendiente.setHashToken(passwords.encode(token));
+        pendiente.setFechaVenceToken(ahora.plusMinutes(30));
+        pendiente.setFechaModificacion(ahora);
+        pendiente.setUsuarioModificacion(usuarioOk);
+        pendiente.setEstado("ACTIVO");
+        pendientes.save(pendiente);
+        if (!correo.enviarTokenSuscripcion(correoOk, nombresOk, token)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo enviar el correo de confirmación");
+        }
+        return new SuscripcionViews.IniciarView(pendiente.getId());
+    }
+
+    @Transactional
+    public SuscripcionViews.ConfirmarView confirmar(UUID idSuscripcionPendiente, String token) {
+        if (idSuscripcionPendiente == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción pendiente es obligatoria");
+        }
+        SuscripcionPendiente pendiente = pendientes.findById(idSuscripcionPendiente)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción pendiente no existe"));
+        if (!"ACTIVO".equals(pendiente.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción pendiente ya no está disponible");
+        }
+        String codigo = token == null ? "" : token.trim();
+        if (!codigo.matches("\\d{4}")
+                || pendiente.getHashToken() == null
+                || !passwords.matches(codigo, pendiente.getHashToken())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El token no es válido");
+        }
+        if (pendiente.getFechaVenceToken() == null
+                || !pendiente.getFechaVenceToken().isAfter(OffsetDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El token venció");
+        }
+        asegurarUnicidad(pendiente.getCorreo(), pendiente.getCedula(), pendiente.getNombreUsuario(), pendiente.getId());
+
+        String actor = pendiente.getNombreUsuario();
+        OffsetDateTime ahora = OffsetDateTime.now();
+        AppUser user = new AppUser();
+        user.setId(UUID.randomUUID());
+        user.setUsername(actor);
+        user.setEmail(pendiente.getCorreo());
+        user.setPasswordHash(pendiente.getHashClave());
+        user.setDisplayName(pendiente.getNombres());
+        user.setMaster(false);
+        user.setEstado("ACTIVO");
+        user.setClaveTemporal(false);
+        user.setFechaCreacion(ahora);
+        user.setFechaModificacion(ahora);
+        user.setUsuarioCreacion(actor);
+        user.setUsuarioModificacion(actor);
+        users.save(user);
+
+        LocalDate hoy = LocalDate.now();
+        League league = competition.crearLigaParaSuscripcion(
+                pendiente.getNombreLiga(), hoy, hoy.plusDays(14), actor);
+
+        LeagueMembership membership = new LeagueMembership();
+        membership.setId(UUID.randomUUID());
+        membership.setUser(user);
+        membership.setLeague(league);
+        membership.setRole("ADMINISTRATIVO");
+        memberships.save(membership);
+
+        Suscripcion suscripcion = new Suscripcion();
+        suscripcion.setId(UUID.randomUUID());
+        suscripcion.setIdPlanSuscripcion(pendiente.getIdPlanSuscripcion());
+        suscripcion.setNombres(pendiente.getNombres());
+        suscripcion.setCedula(pendiente.getCedula());
+        suscripcion.setCorreo(pendiente.getCorreo());
+        suscripcion.setNombreLiga(pendiente.getNombreLiga());
+        suscripcion.setNombreUsuario(pendiente.getNombreUsuario());
+        suscripcion.setHashClave(pendiente.getHashClave());
+        suscripcion.setMetodoPago(pendiente.getMetodoPago());
+        suscripcion.setPrecio(pendiente.getPrecio());
+        suscripcion.setPeriodoVigencia(pendiente.getPeriodoVigencia());
+        suscripcion.setRecibo(pendiente.getRecibo());
+        suscripcion.setReciboTipo(pendiente.getReciboTipo());
+        suscripcion.setReciboNombre(pendiente.getReciboNombre());
+        suscripcion.setIdUsuario(user.getId());
+        suscripcion.setIdLiga(league.getId());
+        suscripcion.setReciboValidado(false);
+        suscripcion.setVigenciaAmpliada(false);
+        suscripcion.setFechaCreacion(ahora);
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioCreacion(actor);
+        suscripcion.setUsuarioModificacion(actor);
+        suscripcion.setEstado("ACTIVO");
+        suscripciones.save(suscripcion);
+
+        pendiente.setEstado("ELIMINADO");
+        pendiente.setFechaModificacion(ahora);
+        pendiente.setUsuarioModificacion(actor);
+        pendientes.save(pendiente);
+
+        return new SuscripcionViews.ConfirmarView(suscripcion.getId(), user.getId(), league.getId(), actor);
+    }
+
+    @Transactional
+    public SuscripcionViews.IniciarView reenviar(UUID idSuscripcionPendiente) {
+        if (idSuscripcionPendiente == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción pendiente es obligatoria");
+        }
+        SuscripcionPendiente pendiente = pendientes.findById(idSuscripcionPendiente)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción pendiente no existe"));
+        if (!"ACTIVO".equals(pendiente.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción pendiente ya no está disponible");
+        }
+        String token = generarToken();
+        OffsetDateTime ahora = OffsetDateTime.now();
+        pendiente.setHashToken(passwords.encode(token));
+        pendiente.setFechaVenceToken(ahora.plusMinutes(30));
+        pendiente.setFechaModificacion(ahora);
+        pendiente.setUsuarioModificacion(pendiente.getNombreUsuario());
+        pendientes.save(pendiente);
+        if (!correo.enviarTokenSuscripcion(pendiente.getCorreo(), pendiente.getNombres(), token)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo enviar el correo de confirmación");
+        }
+        return new SuscripcionViews.IniciarView(pendiente.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SuscripcionViews.SuscripcionView> listar(String nombreLiga, String cedula, String correo, String estado) {
+        exigirMaster();
+        String liga = like(nombreLiga);
+        String cedulaFiltro = like(cedula);
+        String correoFiltro = like(correo);
+        Boolean validado = validadoDe(estado);
+        boolean filtrarValidado = validado != null;
+        boolean valorValidado = Boolean.TRUE.equals(validado);
+        return suscripciones.buscar(liga, cedulaFiltro, correoFiltro, filtrarValidado, valorValidado).stream()
+                .map(this::vista)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public SuscripcionViews.ReciboView recibo(UUID id) {
+        exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        return new SuscripcionViews.ReciboView(suscripcion.getRecibo(), suscripcion.getReciboTipo(),
+                suscripcion.getReciboNombre());
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView validar(UUID id) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        if (suscripcion.isReciboValidado()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El recibo ya está validado");
+        }
+        OffsetDateTime ahora = OffsetDateTime.now();
+        suscripcion.setReciboValidado(true);
+        suscripcion.setFechaValidacion(ahora);
+        suscripcion.setUsuarioValidacion(actor);
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        return vista(suscripciones.save(suscripcion));
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView ampliar(UUID id) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        if (!suscripcion.isReciboValidado()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Primero valida el recibo");
+        }
+        if (suscripcion.isVigenciaAmpliada()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La vigencia ya fue ampliada");
+        }
+        League league = leagues.findById(suscripcion.getIdLiga())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
+        league.setValidUntil(sumarPeriodo(league.getValidUntil(), suscripcion.getPeriodoVigencia()));
+        leagues.save(league);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        suscripcion.setVigenciaAmpliada(true);
+        suscripcion.setFechaAmpliacion(ahora);
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        return vista(suscripciones.save(suscripcion));
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView inactivar(UUID id) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        if (!"ACTIVO".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción ya no está activa");
+        }
+        League league = leagues.findById(suscripcion.getIdLiga())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
+        LocalDate ayer = LocalDate.now().minusDays(1);
+        if (league.getValidFrom() == null || league.getValidFrom().isAfter(ayer)) {
+            league.setValidFrom(ayer);
+        }
+        league.setValidUntil(ayer);
+        leagues.save(league);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        suscripcion.setEstado("INACTIVO");
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        return vista(suscripciones.save(suscripcion));
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView activar(UUID id) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        if (!"INACTIVO".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no está inactiva");
+        }
+        List<Suscripcion> deLiga = suscripciones.buscarPorLiga(suscripcion.getIdLiga());
+        Suscripcion ultima = deLiga.isEmpty() ? suscripcion : deLiga.get(0);
+        League league = leagues.findById(suscripcion.getIdLiga())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
+        restaurarVigencia(league, ultima);
+        leagues.save(league);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        suscripcion.setEstado("ACTIVO");
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        return vista(suscripciones.save(suscripcion));
+    }
+
+    private void restaurarVigencia(League league, Suscripcion ultima) {
+        if (ultima.getFechaCreacion() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La suscripción no tiene fecha de confirmación");
+        }
+        LocalDate inicio = ultima.getFechaCreacion().toLocalDate();
+        LocalDate pruebaHasta = inicio.plusDays(14);
+        LocalDate hasta = ultima.isVigenciaAmpliada()
+                ? sumarPeriodo(pruebaHasta, ultima.getPeriodoVigencia())
+                : pruebaHasta;
+        league.setValidFrom(inicio);
+        league.setValidUntil(hasta);
+    }
+
+    private SuscripcionPendiente asegurarUnicidad(String correo, String cedula, String usuario, UUID pendienteActual) {
+        if (users.existsByEmailIgnoreCase(correo) || suscripciones.buscarVigentePorCorreo(correo).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya está registrado");
+        }
+        if (suscripciones.buscarVigentePorCedula(cedula).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esa cédula ya está registrada");
+        }
+        if (users.existsByUsernameIgnoreCase(usuario) || suscripciones.buscarVigentePorUsuario(usuario).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese usuario ya existe");
+        }
+
+        Optional<SuscripcionPendiente> porCorreo = pendientes.buscarVigentePorCorreo(correo);
+        Optional<SuscripcionPendiente> porCedula = pendientes.buscarVigentePorCedula(cedula);
+        Optional<SuscripcionPendiente> porUsuario = pendientes.buscarVigentePorUsuario(usuario);
+
+        if (porCorreo.isPresent() && porCedula.isPresent()
+                && porCorreo.get().getId().equals(porCedula.get().getId())
+                && (pendienteActual == null || pendienteActual.equals(porCorreo.get().getId()))) {
+            SuscripcionPendiente propio = porCorreo.get();
+            if (porUsuario.isPresent() && !propio.getId().equals(porUsuario.get().getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese usuario ya existe");
+            }
+            return propio;
+        }
+        if (pendienteActual != null) {
+            if (porCorreo.isPresent() && !pendienteActual.equals(porCorreo.get().getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya está registrado");
+            }
+            if (porCedula.isPresent() && !pendienteActual.equals(porCedula.get().getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Esa cédula ya está registrada");
+            }
+            if (porUsuario.isPresent() && !pendienteActual.equals(porUsuario.get().getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese usuario ya existe");
+            }
+            return null;
+        }
+        if (porCorreo.isPresent() || porCedula.isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El correo o la cédula ya pertenecen a otra suscripción pendiente");
+        }
+        if (porUsuario.isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese usuario ya existe");
+        }
+        return null;
+    }
+
+    private PlanSuscripcion planActivo(UUID id) {
+        if (id == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un plan");
+        }
+        PlanSuscripcion plan = planes.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un plan"));
+        if (!"ACTIVO".equals(plan.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un plan activo");
+        }
+        return plan;
+    }
+
+    private String metodo(String valor) {
+        String texto = valor == null ? "" : valor.trim().toUpperCase(Locale.ROOT);
+        if (!"TRANSFERENCIA".equals(texto)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El método de pago debe ser transferencia");
+        }
+        return texto;
+    }
+
+    private ReciboLeido leerRecibo(MultipartFile recibo) {
+        if (recibo == null || recibo.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Adjunta el recibo de transferencia");
+        }
+        byte[] contenido;
+        try {
+            contenido = recibo.getBytes();
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El recibo no se pudo leer");
+        }
+        if (contenido.length == 0 || contenido.length > MAX_RECIBO) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El recibo debe pesar menos de 10 MB");
+        }
+        String tipo = tipoRecibo(recibo.getContentType(), recibo.getOriginalFilename(), contenido);
+        String nombre = recibo.getOriginalFilename() == null || recibo.getOriginalFilename().trim().isEmpty()
+                ? "recibo"
+                : recibo.getOriginalFilename().trim();
+        if (nombre.length() > 255) {
+            nombre = nombre.substring(0, 255);
+        }
+        return new ReciboLeido(contenido, tipo, nombre);
+    }
+
+    private String tipoRecibo(String declarado, String nombre, byte[] contenido) {
+        String tipo = declarado == null ? "" : declarado.trim().toLowerCase(Locale.ROOT);
+        if ("image/jpg".equals(tipo) || "image/pjpeg".equals(tipo)) {
+            tipo = "image/jpeg";
+        }
+        String archivo = nombre == null ? "" : nombre.trim().toLowerCase(Locale.ROOT);
+        boolean pdf = empieza(contenido, new byte[] {0x25, 0x50, 0x44, 0x46});
+        boolean jpeg = contenido.length >= 3
+                && (contenido[0] & 0xFF) == 0xFF
+                && (contenido[1] & 0xFF) == 0xD8
+                && (contenido[2] & 0xFF) == 0xFF;
+        boolean png = empieza(contenido, new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47});
+        if (pdf && (tipo.isEmpty() || "application/pdf".equals(tipo) || archivo.endsWith(".pdf"))) {
+            return "application/pdf";
+        }
+        if (jpeg && (tipo.isEmpty() || "image/jpeg".equals(tipo) || archivo.endsWith(".jpg") || archivo.endsWith(".jpeg"))) {
+            return "image/jpeg";
+        }
+        if (png && (tipo.isEmpty() || "image/png".equals(tipo) || archivo.endsWith(".png"))) {
+            return "image/png";
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El recibo debe ser PDF, JPG o PNG");
+    }
+
+    private boolean empieza(byte[] contenido, byte[] firma) {
+        if (contenido.length < firma.length) {
+            return false;
+        }
+        for (int i = 0; i < firma.length; i++) {
+            if (contenido[i] != firma[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private String generarToken() {
+        return String.format("%04d", random.nextInt(10000));
+    }
+
+    private LocalDate sumarPeriodo(LocalDate actual, String periodo) {
+        if (actual == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La liga no tiene vigencia");
+        }
+        if ("MENSUAL".equals(periodo)) {
+            return actual.plusMonths(1);
+        }
+        if ("TRIMESTRAL".equals(periodo)) {
+            return actual.plusMonths(3);
+        }
+        if ("SEMESTRAL".equals(periodo)) {
+            return actual.plusMonths(6);
+        }
+        if ("ANUAL".equals(periodo)) {
+            return actual.plusYears(1);
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El periodo de vigencia del plan no es válido");
+    }
+
+    private Suscripcion suscripcion(UUID id) {
+        Suscripcion suscripcion = suscripciones.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La suscripción no existe"));
+        if ("ELIMINADO".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La suscripción no existe");
+        }
+        return suscripcion;
+    }
+
+    private SuscripcionViews.SuscripcionView vista(Suscripcion suscripcion) {
+        return new SuscripcionViews.SuscripcionView(
+                suscripcion.getId(),
+                suscripcion.getIdPlanSuscripcion(),
+                suscripcion.getNombres(),
+                suscripcion.getCedula(),
+                suscripcion.getCorreo(),
+                suscripcion.getNombreLiga(),
+                suscripcion.getNombreUsuario(),
+                suscripcion.getMetodoPago(),
+                suscripcion.getPrecio(),
+                suscripcion.getPeriodoVigencia(),
+                suscripcion.getReciboTipo(),
+                suscripcion.getReciboNombre(),
+                suscripcion.getIdUsuario(),
+                suscripcion.getIdLiga(),
+                suscripcion.isReciboValidado(),
+                suscripcion.getFechaValidacion(),
+                suscripcion.getUsuarioValidacion(),
+                suscripcion.isVigenciaAmpliada(),
+                suscripcion.getFechaAmpliacion(),
+                suscripcion.getEstado());
+    }
+
+    private String like(String valor) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return "";
+        }
+        return "%" + valor.trim().toLowerCase(Locale.ROOT) + "%";
+    }
+
+    private Boolean validadoDe(String estado) {
+        if (estado == null || estado.trim().isEmpty()) {
+            return Boolean.FALSE;
+        }
+        String texto = estado.trim().toUpperCase(Locale.ROOT);
+        if ("PENDIENTE".equals(texto) || "FALSE".equals(texto)) {
+            return Boolean.FALSE;
+        }
+        if ("VALIDADO".equals(texto) || "TRUE".equals(texto)) {
+            return Boolean.TRUE;
+        }
+        if ("TODOS".equals(texto)) {
+            return null;
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El estado debe ser pendiente, validado o todos");
+    }
+
+    private String exigirMaster() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        AppUser actor = users.findWithMembershipsByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (!actor.isMaster()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el master valida las suscripciones");
+        }
+        return actor.getUsername();
+    }
+
+    private String textoObligatorio(String valor, int maximo, String mensaje) {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty() || texto.length() > maximo) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
+        }
+        return texto;
+    }
+
+    private String cedula(String valor) {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty() || texto.length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La cédula es obligatoria");
+        }
+        return texto;
+    }
+
+    private String correo(String valor) {
+        String texto = valor == null ? "" : valor.trim().toLowerCase(Locale.ROOT);
+        if (texto.isEmpty() || texto.length() > 255 || !texto.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo es obligatorio");
+        }
+        return texto;
+    }
+
+    private String usuario(String valor) {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty() || texto.length() > 80) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El usuario es obligatorio");
+        }
+        return texto.toLowerCase(Locale.ROOT);
+    }
+
+    private static final class ReciboLeido {
+        private final byte[] contenido;
+        private final String tipo;
+        private final String nombre;
+
+        private ReciboLeido(byte[] contenido, String tipo, String nombre) {
+            this.contenido = contenido;
+            this.tipo = tipo;
+            this.nombre = nombre;
+        }
+    }
+}

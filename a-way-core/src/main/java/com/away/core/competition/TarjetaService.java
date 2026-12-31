@@ -39,8 +39,13 @@ public class TarjetaService {
 
     @Transactional
     public void sembrar(UUID leagueId) {
-        crearInicial(leagueId, "AMARILLA", "#FFFF00", new BigDecimal("1.00"), 0, 1);
-        crearInicial(leagueId, "ROJA", "#FF0000", new BigDecimal("3.00"), 1, 3);
+        sembrar(leagueId, usuario());
+    }
+
+    @Transactional
+    public void sembrar(UUID leagueId, String actor) {
+        crearInicial(leagueId, "AMARILLA", "#FFFF00", new BigDecimal("1.00"), 0, 1, actor);
+        crearInicial(leagueId, "ROJA", "#FF0000", new BigDecimal("3.00"), 1, 3, actor);
     }
 
     @Transactional
@@ -75,7 +80,8 @@ public class TarjetaService {
         auditar(tarjeta, usuario(), false);
     }
 
-    private void crearInicial(UUID leagueId, String descripcion, String color, BigDecimal costo, int jornadas, int peso) {
+    private void crearInicial(UUID leagueId, String descripcion, String color, BigDecimal costo, int jornadas, int peso,
+                              String actor) {
         Tarjeta tarjeta = new Tarjeta();
         tarjeta.setId(UUID.randomUUID());
         tarjeta.setIdLiga(leagueId);
@@ -85,7 +91,7 @@ public class TarjetaService {
         tarjeta.setCantidadJornadas(jornadas);
         tarjeta.setPesoFairPlay(peso);
         tarjeta.setEstado("ACTIVO");
-        auditar(tarjeta, usuario(), true);
+        auditar(tarjeta, actor, true);
         tarjetas.save(tarjeta);
     }
 
