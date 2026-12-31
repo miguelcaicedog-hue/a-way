@@ -329,6 +329,53 @@ class SuscripcionServiceTest {
         assertFalse(vista.getId() == null);
     }
 
+    @Test
+    void listarPorDefectoDevuelvePendientes() {
+        autenticarMaster();
+        Suscripcion pendiente = suscripcionConfirmada();
+        pendiente.setNombreLiga("Liga Norte");
+        pendiente.setCedula("1710000001");
+        pendiente.setCorreo("ana@correo.com");
+        pendiente.setReciboValidado(false);
+        when(suscripciones.buscar("", "", "", true, false)).thenReturn(Collections.singletonList(pendiente));
+
+        List<SuscripcionViews.SuscripcionView> lista = service.listar(null, null, null, null);
+
+        assertEquals(1, lista.size());
+        assertFalse(lista.get(0).isReciboValidado());
+        verify(suscripciones).buscar("", "", "", true, false);
+    }
+
+    @Test
+    void listarFiltraLigaCedulaCorreoYValidados() {
+        autenticarMaster();
+        when(suscripciones.buscar("%liga norte%", "%1710%", "%ana@%", true, true))
+                .thenReturn(Collections.emptyList());
+
+        service.listar("Liga Norte", "1710", "ana@", "VALIDADO");
+
+        verify(suscripciones).buscar("%liga norte%", "%1710%", "%ana@%", true, true);
+    }
+
+    @Test
+    void listarTodosNoFiltraValidacion() {
+        autenticarMaster();
+        when(suscripciones.buscar("", "", "", false, false)).thenReturn(Collections.emptyList());
+
+        service.listar("", "", "", "TODOS");
+
+        verify(suscripciones).buscar("", "", "", false, false);
+    }
+
+    @Test
+    void noMasterNoListaSuscripciones() {
+        master.setMaster(false);
+        autenticarMaster();
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.listar(null, null, null, null));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+    }
+
     private SuscripcionViews.IniciarView iniciar(UUID idPlan) {
         MockMultipartFile recibo = new MockMultipartFile(
                 "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());

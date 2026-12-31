@@ -81,12 +81,25 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
 export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
   const [rows, setRows] = useState<Suscripcion[]>([])
   const [planes, setPlanes] = useState<Record<string, string>>({})
+  const [filtroLiga, setFiltroLiga] = useState('')
+  const [filtroCedula, setFiltroCedula] = useState('')
+  const [filtroCorreo, setFiltroCorreo] = useState('')
+  const [filtroEstado, setFiltroEstado] = useState('PENDIENTE')
   const [error, setError] = useState<string | null>(null)
   const [ocupadoId, setOcupadoId] = useState<string | null>(null)
 
-  function cargar() {
+  function url(liga: string, cedula: string, correo: string, estado: string) {
+    const params = new URLSearchParams()
+    if (liga.trim()) params.set('nombreLiga', liga.trim())
+    if (cedula.trim()) params.set('cedula', cedula.trim())
+    if (correo.trim()) params.set('correo', correo.trim())
+    params.set('estado', estado || 'PENDIENTE')
+    return `/api/suscripciones?${params.toString()}`
+  }
+
+  function cargar(liga = filtroLiga, cedula = filtroCedula, correo = filtroCorreo, estado = filtroEstado) {
     return Promise.all([
-      api<unknown>('/api/suscripciones'),
+      api<unknown>(url(liga, cedula, correo, estado)),
       api<Plan[]>('/api/planes-suscripcion').catch(() => [] as Plan[]),
     ]).then(([body, catalogo]) => {
       const lista = Array.isArray(body) ? body : []
@@ -104,13 +117,13 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
       setRows([])
       return
     }
-    cargar().catch((reason: Error) => setError(reason.message))
+    cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado).catch((reason: Error) => setError(reason.message))
   }, [profile.master])
 
   function consultar(event: FormEvent) {
     event.preventDefault()
     setError(null)
-    cargar().catch((reason: Error) => setError(reason.message))
+    cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado).catch((reason: Error) => setError(reason.message))
   }
 
   async function verRecibo(row: Suscripcion) {
@@ -135,7 +148,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     setOcupadoId(row.id)
     try {
       await api(`/api/suscripciones/${row.id}/validar`, { method: 'POST' })
-      await cargar()
+      await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo validar el recibo')
     } finally {
@@ -148,7 +161,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     setOcupadoId(row.id)
     try {
       await api(`/api/suscripciones/${row.id}/ampliar`, { method: 'POST' })
-      await cargar()
+      await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo ampliar la vigencia')
     } finally {
@@ -163,6 +176,26 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
   return (
     <section className="catalog">
       <form className="filtros" onSubmit={consultar}>
+        <label>
+          Liga
+          <input value={filtroLiga} onChange={(event) => setFiltroLiga(event.target.value)} />
+        </label>
+        <label>
+          Cédula
+          <input value={filtroCedula} onChange={(event) => setFiltroCedula(event.target.value)} />
+        </label>
+        <label>
+          Correo
+          <input value={filtroCorreo} onChange={(event) => setFiltroCorreo(event.target.value)} />
+        </label>
+        <label>
+          Estado
+          <select value={filtroEstado} onChange={(event) => setFiltroEstado(event.target.value)}>
+            <option value="PENDIENTE">Pendiente</option>
+            <option value="VALIDADO">Validado</option>
+            <option value="TODOS">Todos</option>
+          </select>
+        </label>
         <button type="submit">Consultar</button>
       </form>
       {error && <p className="down">{error}</p>}

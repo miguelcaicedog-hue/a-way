@@ -234,9 +234,17 @@ public class SuscripcionService {
     }
 
     @Transactional(readOnly = true)
-    public List<SuscripcionViews.SuscripcionView> listar() {
+    public List<SuscripcionViews.SuscripcionView> listar(String nombreLiga, String cedula, String correo, String estado) {
         exigirMaster();
-        return suscripciones.listarVigentes().stream().map(this::vista).collect(Collectors.toList());
+        String liga = like(nombreLiga);
+        String cedulaFiltro = like(cedula);
+        String correoFiltro = like(correo);
+        Boolean validado = validadoDe(estado);
+        boolean filtrarValidado = validado != null;
+        boolean valorValidado = Boolean.TRUE.equals(validado);
+        return suscripciones.buscar(liga, cedulaFiltro, correoFiltro, filtrarValidado, valorValidado).stream()
+                .map(this::vista)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -464,6 +472,30 @@ public class SuscripcionService {
                 suscripcion.isVigenciaAmpliada(),
                 suscripcion.getFechaAmpliacion(),
                 suscripcion.getEstado());
+    }
+
+    private String like(String valor) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return "";
+        }
+        return "%" + valor.trim().toLowerCase(Locale.ROOT) + "%";
+    }
+
+    private Boolean validadoDe(String estado) {
+        if (estado == null || estado.trim().isEmpty()) {
+            return Boolean.FALSE;
+        }
+        String texto = estado.trim().toUpperCase(Locale.ROOT);
+        if ("PENDIENTE".equals(texto) || "FALSE".equals(texto)) {
+            return Boolean.FALSE;
+        }
+        if ("VALIDADO".equals(texto) || "TRUE".equals(texto)) {
+            return Boolean.TRUE;
+        }
+        if ("TODOS".equals(texto)) {
+            return null;
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El estado debe ser pendiente, validado o todos");
     }
 
     private String exigirMaster() {

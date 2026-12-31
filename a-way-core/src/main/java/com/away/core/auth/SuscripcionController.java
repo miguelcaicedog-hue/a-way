@@ -60,8 +60,11 @@ public class SuscripcionController {
     }
 
     @GetMapping
-    public List<SuscripcionViews.SuscripcionView> listar() {
-        return suscripciones.listar();
+    public List<SuscripcionViews.SuscripcionView> listar(@RequestParam(required = false) String nombreLiga,
+                                                         @RequestParam(required = false) String cedula,
+                                                         @RequestParam(required = false) String correo,
+                                                         @RequestParam(required = false) String estado) {
+        return suscripciones.listar(nombreLiga, cedula, correo, estado);
     }
 
     @GetMapping("/{id}/recibo")

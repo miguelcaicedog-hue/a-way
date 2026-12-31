@@ -13,6 +13,18 @@ public interface SuscripcionRepository extends JpaRepository<Suscripcion, UUID> 
     @Query("select s from Suscripcion s where s.estado <> 'ELIMINADO' order by s.fechaCreacion desc")
     List<Suscripcion> listarVigentes();
 
+    @Query("select s from Suscripcion s where s.estado <> 'ELIMINADO' "
+            + "and (:liga = '' or lower(s.nombreLiga) like :liga) "
+            + "and (:cedula = '' or lower(s.cedula) like :cedula) "
+            + "and (:correo = '' or lower(s.correo) like :correo) "
+            + "and (:filtrarValidado = false or s.reciboValidado = :validado) "
+            + "order by s.fechaCreacion desc")
+    List<Suscripcion> buscar(@Param("liga") String liga,
+                             @Param("cedula") String cedula,
+                             @Param("correo") String correo,
+                             @Param("filtrarValidado") boolean filtrarValidado,
+                             @Param("validado") boolean validado);
+
     @Query("select s from Suscripcion s where s.estado <> 'ELIMINADO' and lower(s.correo) = lower(:correo)")
     Optional<Suscripcion> buscarVigentePorCorreo(@Param("correo") String correo);
 
