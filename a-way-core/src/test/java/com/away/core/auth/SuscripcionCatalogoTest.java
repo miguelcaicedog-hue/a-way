@@ -14,6 +14,7 @@ class SuscripcionCatalogoTest {
 
     @Test
     void rutasPublicasNoTienenFuncionalidadNiOpcion() {
+        assertNull(MenuRolCatalog.opcionDeRuta("GET", "/api/auth/politica-clave"));
         assertNull(MenuRolCatalog.opcionDeRuta("GET", "/api/suscripciones/planes"));
         assertNull(MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/iniciar"));
         assertNull(MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/confirmar"));

@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .antMatchers(HttpMethod.POST, "/api/auth/segundo-factor").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/auth/cancelar-segundo-factor").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/auth/olvide-clave").permitAll()
+                .antMatchers(HttpMethod.GET, "/api/auth/politica-clave").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/suscripciones/planes").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/suscripciones/iniciar").permitAll()
                 .antMatchers(HttpMethod.POST, "/api/suscripciones/confirmar").permitAll()

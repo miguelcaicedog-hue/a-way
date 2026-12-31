@@ -61,10 +61,10 @@ public class CorreoService {
             SimpleMailMessage mensaje = new SimpleMailMessage();
             mensaje.setFrom(remitente);
             mensaje.setTo(destino);
-            mensaje.setSubject("A-WAY: token de suscripción");
-            mensaje.setText("Recibiste un token para confirmar tu suscripción en A-WAY.\n\n"
+            mensaje.setSubject("A-WAY: código de suscripción");
+            mensaje.setText("Recibiste un código de 4 dígitos para confirmar tu suscripción en A-WAY.\n\n"
                     + "Nombre: " + nombres + "\n"
-                    + "Token: " + token + "\n"
+                    + "Código: " + token + "\n"
                     + "Vence en 30 minutos.\n\n"
                     + "Entra a https://away y confirma la suscripción.");
             mailSender.send(mensaje);

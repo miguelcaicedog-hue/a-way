@@ -9,6 +9,13 @@ type PlanPublico = {
   precio: number
 }
 
+type Politica = {
+  longitudMinima: number
+  requiereLetra: boolean
+  requiereNumero: boolean
+  requiereEspecial: boolean
+}
+
 type Paso = 'plan' | 'datos' | 'liga' | 'cuenta' | 'pago' | 'token' | 'exito'
 
 const PERIODOS = [
@@ -57,6 +64,26 @@ function esDuplicado(mensaje: string) {
   return /correo|cédula|cedula/i.test(mensaje) && /registrad|pertenecen/i.test(mensaje)
 }
 
+function faltantes(clave: string, politica: Politica | null) {
+  if (!politica) {
+    return ['No se pudo cargar la política de clave.']
+  }
+  const pendientes: string[] = []
+  if (clave.length < politica.longitudMinima) {
+    pendientes.push(`Debe tener al menos ${politica.longitudMinima} caracteres.`)
+  }
+  if (politica.requiereLetra && !/\p{L}/u.test(clave)) {
+    pendientes.push('Debe incluir al menos una letra.')
+  }
+  if (politica.requiereNumero && !/\p{N}/u.test(clave)) {
+    pendientes.push('Debe incluir al menos un número.')
+  }
+  if (politica.requiereEspecial && ![...clave].some((caracter) => !/\p{L}/u.test(caracter) && !/\p{N}/u.test(caracter))) {
+    pendientes.push('Debe incluir al menos un caracter especial.')
+  }
+  return pendientes
+}
+
 function tipoReciboValido(file: File) {
   const tipo = (file.type || '').toLowerCase()
   if (TIPOS_RECIBO.includes(tipo) || tipo === 'image/jpg') {
@@ -86,6 +113,35 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
   const [aviso, setAviso] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [cargandoPlanes, setCargandoPlanes] = useState(true)
+  const [politica, setPolitica] = useState<Politica | null>(null)
+  const pendientesClave = faltantes(password, politica)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch(`${apiBase}/api/auth/politica-clave`, { credentials: 'include' })
+      .then(async (response) => {
+        const body = await leerJson(response)
+        if (!response.ok) {
+          throw new Error(mensajeApi(response.status, body, 'No se pudo cargar la política de clave'))
+        }
+        if (!cancelled) {
+          setPolitica({
+            longitudMinima: Number(body.longitudMinima ?? 0),
+            requiereLetra: body.requiereLetra === true,
+            requiereNumero: body.requiereNumero === true,
+            requiereEspecial: body.requiereEspecial === true,
+          })
+        }
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setError(reason instanceof Error ? reason.message : 'No se pudo cargar la política de clave')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -155,6 +211,10 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
       setError('Usuario y contraseña son obligatorios')
       return
     }
+    if (pendientesClave.length > 0) {
+      setError(pendientesClave.join(' '))
+      return
+    }
     setPaso('pago')
   }
 
@@ -162,6 +222,11 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
     event.preventDefault()
     setError(null)
     setAviso(null)
+    if (pendientesClave.length > 0) {
+      setError(pendientesClave.join(' '))
+      setPaso('cuenta')
+      return
+    }
     if (!recibo) {
       setError('Adjunta el recibo de la transferencia')
       return
@@ -222,8 +287,8 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
     event.preventDefault()
     setError(null)
     setAviso(null)
-    if (!token.trim()) {
-      setError('Ingresa el código enviado al correo')
+    if (!/^\d{4}$/.test(token.trim())) {
+      setError('Ingresa el código de 4 dígitos enviado al correo')
       return
     }
     setEnviando(true)
@@ -369,8 +434,13 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
+          {password.length > 0 && pendientesClave.length > 0 && (
+            <ul className="clave-requisitos">
+              {pendientesClave.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          )}
           {error && <p className="down">{error}</p>}
-          <button type="submit">Continuar</button>
+          <button type="submit" disabled={!politica || pendientesClave.length > 0}>Continuar</button>
           <button type="button" className="ghost" onClick={() => { setError(null); setPaso('liga') }}>
             Atrás
           </button>
@@ -413,19 +483,21 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
       )}
       {paso === 'token' && (
         <form onSubmit={confirmar}>
-          <p>Revisa el correo e ingresa el código de confirmación.</p>
+          <p>Revisa el correo e ingresa el código de 4 dígitos.</p>
           <label>
             Código
             <input
               value={token}
+              inputMode="numeric"
               autoComplete="one-time-code"
+              maxLength={4}
               required
-              onChange={(event) => setToken(event.target.value)}
+              onChange={(event) => setToken(event.target.value.replace(/\D/g, '').slice(0, 4))}
             />
           </label>
           {aviso && <p className="ok">{aviso}</p>}
           {error && <p className="down">{error}</p>}
-          <button type="submit" disabled={enviando || token.trim() === ''}>
+          <button type="submit" disabled={enviando || !/^\d{4}$/.test(token.trim())}>
             Confirmar
           </button>
           <button type="button" className="ghost" disabled={enviando || !idSuscripcionPendiente} onClick={() => { void reenviar() }}>

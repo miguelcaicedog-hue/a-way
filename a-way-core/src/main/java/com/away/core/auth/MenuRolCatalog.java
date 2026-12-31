@@ -120,6 +120,7 @@ public final class MenuRolCatalog {
                 || path.equals("/api/version")
                 || path.equals("/api/auth/login")
                 || path.equals("/api/auth/olvide-clave")
+                || path.equals("/api/auth/politica-clave")
                 || path.equals("/api/auth/logout")
                 || path.equals("/api/auth/me")
                 || path.equals("/api/auth/foto")
@@ -135,7 +136,7 @@ public final class MenuRolCatalog {
         if (path.equals("/api/suscripciones") || path.startsWith("/api/suscripciones/")) {
             return "validar-suscripciones";
         }
-        if (path.equals("/api/auth/politica-clave") || path.equals("/api/auth/cambiar-clave")) {
+        if (path.equals("/api/auth/cambiar-clave")) {
             return "cambio-clave";
         }
         if ("POST".equalsIgnoreCase(method) && (path.equals("/api/auth/segundo-factor/iniciar")

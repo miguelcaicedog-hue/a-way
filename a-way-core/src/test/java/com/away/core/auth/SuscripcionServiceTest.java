@@ -4,6 +4,7 @@ import com.away.core.competition.CompetitionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -169,29 +170,49 @@ class SuscripcionServiceTest {
         when(pendientes.buscarVigentePorUsuario("nuevo")).thenReturn(Optional.of(propio));
         SuscripcionViews.IniciarView vista = iniciar(PLAN_ID);
         assertEquals(PENDIENTE_ID, vista.getIdSuscripcionPendiente());
-        verify(correo).enviarTokenSuscripcion(eq("ana@correo.com"), eq("Ana Pérez"), anyString());
+        ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
+        verify(correo).enviarTokenSuscripcion(eq("ana@correo.com"), eq("Ana Pérez"), token.capture());
+        assertTrue(token.getValue().matches("\\d{4}"));
     }
 
     @Test
     void confirmarRechazaTokenInvalido() {
         SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
-        pendiente.setHashToken("hash:ABCD1234");
+        pendiente.setHashToken("hash:0123");
         pendiente.setFechaVenceToken(OffsetDateTime.now().plusMinutes(10));
         when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.confirmar(PENDIENTE_ID, "ZZZZ9999"));
+                () -> service.confirmar(PENDIENTE_ID, "9999"));
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        verify(users, never()).save(any(AppUser.class));
+    }
+
+    @Test
+    void confirmarRechazaTokenQueNoTieneCuatroDigitos() {
+        SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
+        pendiente.setHashToken("hash:0123");
+        pendiente.setFechaVenceToken(OffsetDateTime.now().plusMinutes(10));
+        when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
+        ResponseStatusException corto = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "123"));
+        assertEquals(HttpStatus.BAD_REQUEST, corto.getStatus());
+        ResponseStatusException letras = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "ABCD"));
+        assertEquals(HttpStatus.BAD_REQUEST, letras.getStatus());
+        ResponseStatusException largo = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "01234"));
+        assertEquals(HttpStatus.BAD_REQUEST, largo.getStatus());
         verify(users, never()).save(any(AppUser.class));
     }
 
     @Test
     void confirmarRechazaTokenVencido() {
         SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
-        pendiente.setHashToken("hash:ABCD1234");
+        pendiente.setHashToken("hash:0123");
         pendiente.setFechaVenceToken(OffsetDateTime.now().minusMinutes(1));
         when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.confirmar(PENDIENTE_ID, "ABCD1234"));
+                () -> service.confirmar(PENDIENTE_ID, "0123"));
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
         assertEquals("El token venció", error.getReason());
     }
@@ -199,7 +220,7 @@ class SuscripcionServiceTest {
     @Test
     void confirmarCreaUsuarioYLigaConCatorceDias() {
         SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
-        pendiente.setHashToken("hash:ABCD1234");
+        pendiente.setHashToken("hash:0123");
         pendiente.setFechaVenceToken(OffsetDateTime.now().plusMinutes(10));
         pendiente.setHashClave("hash:Clave1!");
         pendiente.setNombres("Ana Pérez");
@@ -224,7 +245,7 @@ class SuscripcionServiceTest {
         when(competition.crearLigaParaSuscripcion(eq("Liga Norte"), eq(hoy), eq(hoy.plusDays(14)), eq("nuevo")))
                 .thenReturn(liga);
 
-        SuscripcionViews.ConfirmarView vista = service.confirmar(PENDIENTE_ID, "ABCD1234");
+        SuscripcionViews.ConfirmarView vista = service.confirmar(PENDIENTE_ID, "0123");
 
         assertEquals("nuevo", vista.getNombreUsuario());
         assertEquals(LIGA_ID, vista.getIdLiga());

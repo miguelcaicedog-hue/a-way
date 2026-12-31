@@ -22,8 +22,6 @@ import java.util.stream.Collectors;
 @Service
 public class SuscripcionService {
 
-    private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-    private static final String NUMEROS = "23456789";
     private static final int MAX_RECIBO = 10_000_000;
 
     private final PlanSuscripcionRepository planes;
@@ -135,7 +133,7 @@ public class SuscripcionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción pendiente ya no está disponible");
         }
         String codigo = token == null ? "" : token.trim();
-        if (codigo.isEmpty()
+        if (!codigo.matches("\\d{4}")
                 || pendiente.getHashToken() == null
                 || !passwords.matches(codigo, pendiente.getHashToken())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El token no es válido");
@@ -410,12 +408,7 @@ public class SuscripcionService {
     }
 
     private String generarToken() {
-        String alfabeto = LETRAS + NUMEROS;
-        StringBuilder texto = new StringBuilder();
-        for (int i = 0; i < 8; i++) {
-            texto.append(alfabeto.charAt(random.nextInt(alfabeto.length())));
-        }
-        return texto.toString();
+        return String.format("%04d", random.nextInt(10000));
     }
 
     private LocalDate sumarPeriodo(LocalDate actual, String periodo) {
