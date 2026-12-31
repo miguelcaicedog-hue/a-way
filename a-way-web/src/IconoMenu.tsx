@@ -109,6 +109,9 @@
     case 'Cambio de clave':
       dibujo = <><circle {...trazo} cx="8" cy="15" r="3" /><path {...trazo} d="M10.5 15H20v2.5M17 15v2.5" /></>
       break
+    case 'Segundo factor':
+      dibujo = <><rect {...trazo} x="7" y="3" width="10" height="18" rx="2" /><path {...trazo} d="M10 18h4M9 8h6M9 11h6M9 14h3" /></>
+      break
     case 'General':
       dibujo = <path {...trazo} d="M4 8h10M18 8h2M4 16h2M10 16h10M14 6v4M8 14v4" />
       break

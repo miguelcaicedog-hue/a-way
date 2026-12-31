@@ -183,13 +183,29 @@ public class SegundoFactorService {
         }
         SegundoFactor factor = factores.findByIdUsuario(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "El segundo factor no está activo"));
+        apagar(factor, username);
+    }
+
+    @Transactional
+    public void desactivarPorMaster(UUID idUsuario, String actor) {
+        AppUser user = users.findById(idUsuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El usuario no existe"));
+        if (!estaActivo(user)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El segundo factor no está activo");
+        }
+        SegundoFactor factor = factores.findByIdUsuario(user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "El segundo factor no está activo"));
+        apagar(factor, actor);
+    }
+
+    private void apagar(SegundoFactor factor, String actor) {
         factor.setActivo(false);
         factor.setSecretoCifrado(null);
         factor.setSecretoPendiente(null);
         factor.setUltimoPasoUsado(null);
-        marcar(factor, username);
+        marcar(factor, actor);
         factores.save(factor);
-        inactivarCodigos(factor, username);
+        inactivarCodigos(factor, actor);
     }
 
     @Transactional

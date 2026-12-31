@@ -17,9 +17,10 @@ public final class UsuarioViews {
         private final String estado;
         private final String role;
         private final boolean hasFoto;
+        private final boolean segundoFactorActivo;
 
         public UsuarioView(UUID id, String username, String email, String displayName, boolean master,
-                           String estado, String role, boolean hasFoto) {
+                           String estado, String role, boolean hasFoto, boolean segundoFactorActivo) {
             this.id = id;
             this.username = username;
             this.email = email;
@@ -28,6 +29,7 @@ public final class UsuarioViews {
             this.estado = estado;
             this.role = role;
             this.hasFoto = hasFoto;
+            this.segundoFactorActivo = segundoFactorActivo;
         }
 
         public UUID getId() { return id; }
@@ -38,6 +40,7 @@ public final class UsuarioViews {
         public String getEstado() { return estado; }
         public String getRole() { return role; }
         public boolean isHasFoto() { return hasFoto; }
+        public boolean isSegundoFactorActivo() { return segundoFactorActivo; }
     }
 
     public static class UsuarioRequest {

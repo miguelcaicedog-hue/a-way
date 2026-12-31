@@ -71,6 +71,7 @@ public final class MenuRolCatalog {
             nodo("opcion:publicaciones", "OPCION", "menu:publicaciones"),
             nodo("opcion:tiktok-videos", "OPCION", "menu:publicaciones"),
             nodo("menu:seguridad", "MENU", null),
+            nodo("opcion:segundo-factor", "OPCION", "menu:seguridad"),
             nodo("opcion:cambio-clave", "OPCION", "menu:seguridad")
     ));
 
@@ -129,6 +130,12 @@ public final class MenuRolCatalog {
         }
         if (path.equals("/api/auth/politica-clave") || path.equals("/api/auth/cambiar-clave")) {
             return "cambio-clave";
+        }
+        if ("POST".equalsIgnoreCase(method) && (path.equals("/api/auth/segundo-factor/iniciar")
+                || path.equals("/api/auth/segundo-factor/confirmar")
+                || path.equals("/api/auth/segundo-factor/desactivar")
+                || path.equals("/api/auth/segundo-factor/codigos-respaldo"))) {
+            return "segundo-factor";
         }
         if (path.startsWith("/api/reportes/horarios")) {
             return "horarios";
