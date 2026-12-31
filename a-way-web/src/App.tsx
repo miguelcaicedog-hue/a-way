@@ -33,6 +33,7 @@ import { MenuRolesScreen } from './MenuRoles'
 import { UsuariosScreen } from './Usuarios'
 import { PlanesSuscripcionScreen } from './PlanesSuscripcion'
 import { ValidarSuscripcionesScreen } from './ValidarSuscripciones'
+import { AlertaPagos } from './AlertaPagos'
 import { PagoSuscripcionScreen } from './PagoSuscripcion'
 import { SuscripcionPublica } from './SuscripcionPublica'
 import { AppFooter } from './AppFooter'
@@ -350,6 +351,8 @@ function App() {
   const [ahora, setAhora] = useState(() => new Date())
   const [ligaOpciones, setLigaOpciones] = useState('')
   const [pagoVencido, setPagoVencido] = useState(false)
+  const [suscripcionAlerta, setSuscripcionAlerta] = useState('')
+  const [alertaVersion, setAlertaVersion] = useState(0)
 
   function abrirSeccion(id: SectionId, equipo?: { categoryId: string; teamId: string }) {
     if (id === 'jugadores') {
@@ -1112,6 +1115,15 @@ function App() {
             </span>
           </label>
           <span className="reloj">{reloj(ahora)}</span>
+          {profile.master && (
+            <AlertaPagos
+              recarga={alertaVersion}
+              onAbrir={(idSuscripcion) => {
+                setSuscripcionAlerta(idSuscripcion)
+                abrirSeccion('validar-suscripciones')
+              }}
+            />
+          )}
           <span className="session-usuario">
             <FotoSesion
               hasFoto={profile.hasFoto}
@@ -1218,7 +1230,14 @@ function App() {
         )}
         {section === 'usuarios' && <UsuariosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
         {section === 'planes-suscripcion' && <PlanesSuscripcionScreen profile={profile} />}
-        {section === 'validar-suscripciones' && <ValidarSuscripcionesScreen profile={profile} />}
+        {section === 'validar-suscripciones' && (
+          <ValidarSuscripcionesScreen
+            key={suscripcionAlerta || 'validar'}
+            profile={profile}
+            idSuscripcionInicial={suscripcionAlerta}
+            onPendientesCambio={() => setAlertaVersion((actual) => actual + 1)}
+          />
+        )}
         {section === 'pago-suscripcion' && <PagoSuscripcionScreen />}
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'funcionalidades-roles' && <FuncionalidadesRolesScreen profile={profile} leagueId={leagueId} />}
