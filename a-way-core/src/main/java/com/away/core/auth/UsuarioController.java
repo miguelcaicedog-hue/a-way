@@ -54,6 +54,11 @@ public class UsuarioController {
         return usuarios.guardarLigas(id, request.getLeagueIds());
     }
 
+    @PostMapping("/{id}/segundo-factor/desactivar")
+    public void desactivarSegundoFactor(@PathVariable UUID id) {
+        usuarios.desactivarSegundoFactor(id);
+    }
+
     @GetMapping("/{id}/foto")
     public ResponseEntity<byte[]> foto(@PathVariable UUID id) {
         AppUser user = usuarios.foto(id);

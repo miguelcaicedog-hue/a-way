@@ -50,6 +50,7 @@ class SegundoFactorServiceTest {
         user.setDisplayName("Master");
 
         when(users.findWithMembershipsByUsername("master")).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         when(factores.findByIdUsuario(user.getId())).thenAnswer(invocation -> filas.stream().findFirst());
         when(factores.save(any(SegundoFactor.class))).thenAnswer(invocation -> {
             SegundoFactor factor = invocation.getArgument(0);
@@ -155,6 +156,24 @@ class SegundoFactorServiceTest {
                 () -> service.completarPendiente(request, "000000"));
         assertEquals("Demasiados intentos. Vuelve a ingresar usuario y clave", bloqueo.getReason());
         assertNull(service.desafioVigente(request));
+    }
+
+    @Test
+    void masterDesactivaSinClaveNiCodigo() {
+        altaActiva();
+        service.desactivarPorMaster(user.getId(), "master");
+        assertFalse(service.estaActivo(user));
+        assertFalse(filas.get(0).isActivo());
+        assertNull(filas.get(0).getSecretoCifrado());
+        assertTrue(codigos.stream().allMatch(codigo -> "INACTIVO".equals(codigo.getEstado())));
+    }
+
+    @Test
+    void masterNoDesactivaSiNoEstaActivo() {
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.desactivarPorMaster(user.getId(), "master"));
+        assertEquals(400, error.getStatus().value());
+        assertEquals("El segundo factor no está activo", error.getReason());
     }
 
     @Test
