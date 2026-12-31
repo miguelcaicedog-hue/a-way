@@ -41,6 +41,7 @@ class SuscripcionServiceTest {
     private static final UUID SUSCRIPCION_ID = UUID.fromString("44444444-4444-4444-4444-444444444441");
     private static final UUID LIGA_ID = UUID.fromString("55555555-5555-5555-5555-555555555551");
     private static final UUID PAGO_ID = UUID.fromString("66666666-6666-6666-6666-666666666661");
+    private static final UUID USUARIO_ID = UUID.fromString("77777777-7777-7777-7777-777777777771");
 
     private PlanSuscripcionRepository planes;
     private SuscripcionPendienteRepository pendientes;
@@ -434,15 +435,19 @@ class SuscripcionServiceTest {
         liga.setValidFrom(hoy.minusDays(2));
         liga.setValidUntil(hoy.plusDays(12));
         when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+        AppUser usuario = usuarioLiga("ACTIVO");
+        when(users.findById(USUARIO_ID)).thenReturn(Optional.of(usuario));
 
         SuscripcionViews.SuscripcionView vista = service.inactivar(SUSCRIPCION_ID);
 
         LocalDate ayer = hoy.minusDays(1);
         assertEquals("INACTIVO", vista.getEstado());
+        assertEquals("INACTIVO", usuario.getEstado());
         assertEquals(ayer, liga.getValidUntil());
         assertFalse(liga.getValidUntil().isBefore(liga.getValidFrom()));
         assertTrue(hoy.isAfter(liga.getValidUntil()));
         verify(leagues).save(liga);
+        verify(users).save(usuario);
     }
 
     @Test
@@ -460,13 +465,17 @@ class SuscripcionServiceTest {
         liga.setValidFrom(LocalDate.now().minusDays(1));
         liga.setValidUntil(LocalDate.now().minusDays(1));
         when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+        AppUser usuario = usuarioLiga("INACTIVO");
+        when(users.findById(USUARIO_ID)).thenReturn(Optional.of(usuario));
 
         SuscripcionViews.SuscripcionView vista = service.activar(SUSCRIPCION_ID);
 
         assertEquals("PENDIENTE", vista.getEstado());
+        assertEquals("ACTIVO", usuario.getEstado());
         assertEquals(confirmacion, liga.getValidFrom());
         assertEquals(confirmacion.plusDays(14), liga.getValidUntil());
         verify(leagues).save(liga);
+        verify(users).save(usuario);
     }
 
     @Test
@@ -491,11 +500,14 @@ class SuscripcionServiceTest {
         liga.setValidFrom(LocalDate.now().minusDays(1));
         liga.setValidUntil(LocalDate.now().minusDays(1));
         when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+        AppUser usuario = usuarioLiga("INACTIVO");
+        when(users.findById(USUARIO_ID)).thenReturn(Optional.of(usuario));
 
         service.activar(SUSCRIPCION_ID);
 
         assertEquals(confirmacion, liga.getValidFrom());
         assertEquals(confirmacion.plusDays(14).plusMonths(1), liga.getValidUntil());
+        assertEquals("ACTIVO", usuario.getEstado());
     }
 
     @Test
@@ -552,9 +564,19 @@ class SuscripcionServiceTest {
         Suscripcion suscripcion = new Suscripcion();
         suscripcion.setId(SUSCRIPCION_ID);
         suscripcion.setIdLiga(LIGA_ID);
+        suscripcion.setIdUsuario(USUARIO_ID);
         suscripcion.setPeriodoVigencia("MENSUAL");
         suscripcion.setEstado("PENDIENTE");
         return suscripcion;
+    }
+
+    private AppUser usuarioLiga(String estado) {
+        AppUser usuario = new AppUser();
+        usuario.setId(USUARIO_ID);
+        usuario.setUsername("nuevo");
+        usuario.setMaster(false);
+        usuario.setEstado(estado);
+        return usuario;
     }
 
     private PagoSuscripcion pagoPendiente() {

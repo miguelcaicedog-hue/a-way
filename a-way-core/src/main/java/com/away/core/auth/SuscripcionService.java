@@ -358,6 +358,7 @@ public class SuscripcionService {
         league.setValidUntil(ayer);
         leagues.save(league);
         OffsetDateTime ahora = OffsetDateTime.now();
+        cambiarEstadoUsuario(suscripcion.getIdUsuario(), "INACTIVO", actor, ahora);
         suscripcion.setEstado("INACTIVO");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
@@ -378,10 +379,26 @@ public class SuscripcionService {
         restaurarVigencia(league, ultima);
         leagues.save(league);
         OffsetDateTime ahora = OffsetDateTime.now();
+        cambiarEstadoUsuario(suscripcion.getIdUsuario(), "ACTIVO", actor, ahora);
         suscripcion.setEstado(pagoPendiente(suscripcion.getId()) == null ? "ACTIVO" : "PENDIENTE");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
         return vista(suscripciones.save(suscripcion));
+    }
+
+    private void cambiarEstadoUsuario(UUID idUsuario, String estado, String actor, OffsetDateTime ahora) {
+        if (idUsuario == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El usuario no existe");
+        }
+        AppUser user = users.findById(idUsuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El usuario no existe"));
+        if (user.isMaster()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario master debe permanecer activo");
+        }
+        user.setEstado(estado);
+        user.setFechaModificacion(ahora);
+        user.setUsuarioModificacion(actor);
+        users.save(user);
     }
 
     private void restaurarVigencia(League league, Suscripcion ultima) {

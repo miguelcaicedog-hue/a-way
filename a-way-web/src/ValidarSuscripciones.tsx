@@ -409,8 +409,6 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
             <section>
               <h3>Recibo y vigencia</h3>
               <dl>
-                <div><dt>Recibo</dt><dd>{detalle.reciboNombre}</dd></div>
-                <div><dt>Tipo de recibo</dt><dd>{detalle.reciboTipo}</dd></div>
                 <div><dt>Fecha de validación</dt><dd>{fechaTexto(detalle.fechaValidacion)}</dd></div>
                 <div><dt>Usuario de validación</dt><dd>{detalle.usuarioValidacion}</dd></div>
                 <div><dt>Fecha de ampliación</dt><dd>{fechaTexto(detalle.fechaAmpliacion)}</dd></div>
