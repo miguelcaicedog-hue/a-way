@@ -18,7 +18,8 @@ public interface PagoSuscripcionRepository extends JpaRepository<PagoSuscripcion
     Optional<PagoSuscripcion> buscarDeSuscripcion(@Param("idSuscripcion") UUID idSuscripcion, @Param("id") UUID id);
 
     @Query("select p from PagoSuscripcion p, Suscripcion s where p.idSuscripcion = s.id "
-            + "and p.estado <> 'ELIMINADO' and p.reciboValidado = false and s.estado <> 'ELIMINADO' "
+            + "and p.estado <> 'ELIMINADO' and p.reciboValidado = false and p.reciboRechazado = false "
+            + "and s.estado <> 'ELIMINADO' "
             + "order by p.fechaCreacion asc")
     List<PagoSuscripcion> buscarPendientes();
 }

@@ -127,6 +127,18 @@ public class SuscripcionViews {
         }
     }
 
+    public static class RechazarRequest {
+        private String motivo;
+
+        public String getMotivo() {
+            return motivo;
+        }
+
+        public void setMotivo(String motivo) {
+            this.motivo = motivo;
+        }
+    }
+
     public static class SuscripcionView {
         private final UUID id;
         private final UUID idPlanSuscripcion;
@@ -147,6 +159,10 @@ public class SuscripcionViews {
         private final String usuarioValidacion;
         private final boolean vigenciaAmpliada;
         private final OffsetDateTime fechaAmpliacion;
+        private final boolean reciboRechazado;
+        private final String motivoRechazo;
+        private final OffsetDateTime fechaRechazo;
+        private final String usuarioRechazo;
         private final OffsetDateTime fechaCreacion;
         private final OffsetDateTime fechaModificacion;
         private final String usuarioCreacion;
@@ -159,7 +175,8 @@ public class SuscripcionViews {
                                String periodoVigencia, String reciboTipo, String reciboNombre, UUID idUsuario,
                                UUID idLiga, boolean reciboValidado, OffsetDateTime fechaValidacion,
                                String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
-                               OffsetDateTime fechaCreacion, OffsetDateTime fechaModificacion,
+                               boolean reciboRechazado, String motivoRechazo, OffsetDateTime fechaRechazo,
+                               String usuarioRechazo, OffsetDateTime fechaCreacion, OffsetDateTime fechaModificacion,
                                String usuarioCreacion, String usuarioModificacion, String estado,
                                List<PagoView> pagos) {
             this.id = id;
@@ -181,6 +198,10 @@ public class SuscripcionViews {
             this.usuarioValidacion = usuarioValidacion;
             this.vigenciaAmpliada = vigenciaAmpliada;
             this.fechaAmpliacion = fechaAmpliacion;
+            this.reciboRechazado = reciboRechazado;
+            this.motivoRechazo = motivoRechazo;
+            this.fechaRechazo = fechaRechazo;
+            this.usuarioRechazo = usuarioRechazo;
             this.fechaCreacion = fechaCreacion;
             this.fechaModificacion = fechaModificacion;
             this.usuarioCreacion = usuarioCreacion;
@@ -265,6 +286,22 @@ public class SuscripcionViews {
             return fechaAmpliacion;
         }
 
+        public boolean isReciboRechazado() {
+            return reciboRechazado;
+        }
+
+        public String getMotivoRechazo() {
+            return motivoRechazo;
+        }
+
+        public OffsetDateTime getFechaRechazo() {
+            return fechaRechazo;
+        }
+
+        public String getUsuarioRechazo() {
+            return usuarioRechazo;
+        }
+
         public OffsetDateTime getFechaCreacion() {
             return fechaCreacion;
         }
@@ -303,12 +340,17 @@ public class SuscripcionViews {
         private final String usuarioValidacion;
         private final boolean vigenciaAmpliada;
         private final OffsetDateTime fechaAmpliacion;
+        private final boolean reciboRechazado;
+        private final String motivoRechazo;
+        private final OffsetDateTime fechaRechazo;
+        private final String usuarioRechazo;
         private final OffsetDateTime fechaCreacion;
         private final String estado;
 
         public PagoView(UUID id, UUID idPlanSuscripcion, String metodoPago, BigDecimal precio, String periodoVigencia,
                         String reciboTipo, String reciboNombre, boolean reciboValidado, OffsetDateTime fechaValidacion,
                         String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
+                        boolean reciboRechazado, String motivoRechazo, OffsetDateTime fechaRechazo, String usuarioRechazo,
                         OffsetDateTime fechaCreacion, String estado) {
             this.id = id;
             this.idPlanSuscripcion = idPlanSuscripcion;
@@ -322,6 +364,10 @@ public class SuscripcionViews {
             this.usuarioValidacion = usuarioValidacion;
             this.vigenciaAmpliada = vigenciaAmpliada;
             this.fechaAmpliacion = fechaAmpliacion;
+            this.reciboRechazado = reciboRechazado;
+            this.motivoRechazo = motivoRechazo;
+            this.fechaRechazo = fechaRechazo;
+            this.usuarioRechazo = usuarioRechazo;
             this.fechaCreacion = fechaCreacion;
             this.estado = estado;
         }
@@ -374,6 +420,22 @@ public class SuscripcionViews {
             return fechaAmpliacion;
         }
 
+        public boolean isReciboRechazado() {
+            return reciboRechazado;
+        }
+
+        public String getMotivoRechazo() {
+            return motivoRechazo;
+        }
+
+        public OffsetDateTime getFechaRechazo() {
+            return fechaRechazo;
+        }
+
+        public String getUsuarioRechazo() {
+            return usuarioRechazo;
+        }
+
         public OffsetDateTime getFechaCreacion() {
             return fechaCreacion;
         }
@@ -394,11 +456,12 @@ public class SuscripcionViews {
         private final java.time.LocalDate validUntil;
         private final boolean ligaVencida;
         private final boolean pagoPendiente;
+        private final String motivoRechazo;
         private final String estado;
 
         public MiaView(UUID id, String nombreLiga, UUID idPlanSuscripcion, String nombrePlan, String periodoVigencia,
                        BigDecimal precio, java.time.LocalDate validFrom, java.time.LocalDate validUntil,
-                       boolean ligaVencida, boolean pagoPendiente, String estado) {
+                       boolean ligaVencida, boolean pagoPendiente, String motivoRechazo, String estado) {
             this.id = id;
             this.nombreLiga = nombreLiga;
             this.idPlanSuscripcion = idPlanSuscripcion;
@@ -409,6 +472,7 @@ public class SuscripcionViews {
             this.validUntil = validUntil;
             this.ligaVencida = ligaVencida;
             this.pagoPendiente = pagoPendiente;
+            this.motivoRechazo = motivoRechazo;
             this.estado = estado;
         }
 
@@ -450,6 +514,10 @@ public class SuscripcionViews {
 
         public boolean isPagoPendiente() {
             return pagoPendiente;
+        }
+
+        public String getMotivoRechazo() {
+            return motivoRechazo;
         }
 
         public String getEstado() {

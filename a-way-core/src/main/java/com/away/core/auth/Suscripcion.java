@@ -5,6 +5,7 @@ import javax.persistence.Entity;
 import javax.persistence.Id;
 import javax.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -51,6 +52,12 @@ public class Suscripcion {
 
     @Column(name = "id_liga", nullable = false)
     private UUID idLiga;
+
+    @Column(name = "fecha_hasta_aviso_previo")
+    private LocalDate fechaHastaAvisoPrevio;
+
+    @Column(name = "fecha_hasta_aviso_vencimiento")
+    private LocalDate fechaHastaAvisoVencimiento;
 
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
@@ -169,6 +176,22 @@ public class Suscripcion {
 
     public void setIdLiga(UUID idLiga) {
         this.idLiga = idLiga;
+    }
+
+    public LocalDate getFechaHastaAvisoPrevio() {
+        return fechaHastaAvisoPrevio;
+    }
+
+    public void setFechaHastaAvisoPrevio(LocalDate fechaHastaAvisoPrevio) {
+        this.fechaHastaAvisoPrevio = fechaHastaAvisoPrevio;
+    }
+
+    public LocalDate getFechaHastaAvisoVencimiento() {
+        return fechaHastaAvisoVencimiento;
+    }
+
+    public void setFechaHastaAvisoVencimiento(LocalDate fechaHastaAvisoVencimiento) {
+        this.fechaHastaAvisoVencimiento = fechaHastaAvisoVencimiento;
     }
 
     public OffsetDateTime getFechaCreacion() {

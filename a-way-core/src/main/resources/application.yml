@@ -51,6 +51,8 @@ app:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:https://away,https://localhost,http://away,http://localhost}
   mail:
     from: ${APP_MAIL_FROM:${SPRING_MAIL_USERNAME:}}
+  suscripcion:
+    aviso-dias-previos: ${APP_SUSCRIPCION_AVISO_DIAS_PREVIOS:7}
   tiktok:
     client-key: ${TIKTOK_CLIENT_KEY:}
     client-secret: ${TIKTOK_CLIENT_SECRET:}

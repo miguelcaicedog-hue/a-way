@@ -136,6 +136,7 @@ public class FuncionalidadRolService {
         }
         if ("ASISTENTE".equals(rol)) {
             marcas.put("pago-suscripcion:pagar", Boolean.FALSE);
+            marcas.put("pago-suscripcion:reemplazar", Boolean.FALSE);
         }
         for (RolFuncionalidad fila : funcionalidades.findByIdLigaAndRolAndEstado(leagueId, rol, "ACTIVO")) {
             if (FuncionalidadCatalog.buscar(fila.getCodigo()) != null) {

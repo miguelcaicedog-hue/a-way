@@ -45,10 +45,12 @@ public final class FuncionalidadCatalog {
         items.add(item("validar-suscripciones:recibo", "validar-suscripciones", "Modal", "Ver recibo"));
         items.add(item("validar-suscripciones:detalle", "validar-suscripciones", "Modal", "Ver detalle"));
         items.add(item("validar-suscripciones:validar", "validar-suscripciones", "Proceso", "Validar recibo"));
+        items.add(item("validar-suscripciones:rechazar", "validar-suscripciones", "Proceso", "Rechazar recibo"));
         items.add(item("validar-suscripciones:ampliar", "validar-suscripciones", "Proceso", "Ampliar vigencia"));
         items.add(item("validar-suscripciones:inactivar", "validar-suscripciones", "Mantenimiento", "Inactivar"));
         items.add(item("validar-suscripciones:activar", "validar-suscripciones", "Mantenimiento", "Activar"));
         items.add(item("pago-suscripcion:pagar", "pago-suscripcion", "Proceso", "Pagar"));
+        items.add(item("pago-suscripcion:reemplazar", "pago-suscripcion", "Proceso", "Reemplazar recibo"));
         mantenimiento(items, "ligas", "Guardar", "Editar", "Inactivar");
         items.add(item("ligas:tiktok-conectar", "ligas", "TikTok", "Conectar/Cambiar cuenta"));
         items.add(item("ligas:tiktok-desconectar", "ligas", "TikTok", "Desconectar"));
@@ -347,6 +349,9 @@ public final class FuncionalidadCatalog {
         if ("POST".equalsIgnoreCase(method) && path.equals("/api/suscripciones/mia/pagos")) {
             return uno("pago-suscripcion:pagar");
         }
+        if ("PUT".equalsIgnoreCase(method) && path.equals("/api/suscripciones/mia/pagos/recibo")) {
+            return uno("pago-suscripcion:reemplazar");
+        }
         if ("GET".equalsIgnoreCase(method) && (path.matches("/api/suscripciones/[^/]+/recibo")
                 || path.matches("/api/suscripciones/[^/]+/pagos/[^/]+/recibo"))) {
             return uno("validar-suscripciones:recibo");
@@ -359,6 +364,9 @@ public final class FuncionalidadCatalog {
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/validar")) {
             return uno("validar-suscripciones:validar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/rechazar")) {
+            return uno("validar-suscripciones:rechazar");
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/ampliar")) {
             return uno("validar-suscripciones:ampliar");

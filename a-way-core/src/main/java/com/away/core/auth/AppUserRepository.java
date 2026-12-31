@@ -24,4 +24,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     @Query("select u from AppUser u where lower(u.username) = lower(:identificador) or (u.email is not null and lower(u.email) = lower(:identificador))")
     Optional<AppUser> buscarPorUsuarioOCorreo(@Param("identificador") String identificador);
+
+    @Query("select u from AppUser u where u.master = true and u.estado = 'ACTIVO'")
+    List<AppUser> buscarMastersActivos();
 }
