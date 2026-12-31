@@ -21,6 +21,8 @@ type Pago = {
   periodoVigencia: string
   reciboTipo: string
   reciboNombre: string
+  numeroComprobante: string
+  montoDeclarado: number
   reciboValidado: boolean
   fechaValidacion: string
   usuarioValidacion: string
@@ -47,6 +49,8 @@ type Suscripcion = {
   metodoPago: string
   reciboTipo: string
   reciboNombre: string
+  numeroComprobante: string
+  montoDeclarado: number
   idUsuario: string
   idLiga: string
   reciboValidado: boolean
@@ -122,6 +126,8 @@ function normalizarPago(row: Record<string, unknown>): Pago {
     periodoVigencia: texto(row.periodoVigencia),
     reciboTipo: texto(row.reciboTipo),
     reciboNombre: texto(row.reciboNombre),
+    numeroComprobante: texto(row.numeroComprobante),
+    montoDeclarado: Number(row.montoDeclarado ?? 0),
     reciboValidado: bandera(row.reciboValidado),
     fechaValidacion: texto(row.fechaValidacion),
     usuarioValidacion: texto(row.usuarioValidacion),
@@ -153,6 +159,8 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
     metodoPago: texto(row.metodoPago) || 'TRANSFERENCIA',
     reciboTipo: texto(row.reciboTipo),
     reciboNombre: texto(row.reciboNombre),
+    numeroComprobante: texto(row.numeroComprobante),
+    montoDeclarado: Number(row.montoDeclarado ?? 0),
     idUsuario: texto(row.idUsuario),
     idLiga: texto(row.idLiga),
     reciboValidado: bandera(row.reciboValidado),
@@ -461,6 +469,8 @@ export function ValidarSuscripcionesScreen({
                 <div><dt>Plan</dt><dd>{nombrePlan(detalle)}</dd></div>
                 <div><dt>Periodo</dt><dd>{etiquetaPeriodo(detalle.periodoVigencia)}</dd></div>
                 <div><dt>Precio</dt><dd>{precioTexto(detalle.precio)}</dd></div>
+                <div><dt>Número de comprobante</dt><dd>{detalle.numeroComprobante}</dd></div>
+                <div><dt>Monto declarado</dt><dd>{precioTexto(detalle.montoDeclarado)}</dd></div>
                 <div><dt>Método de pago</dt><dd>{detalle.metodoPago}</dd></div>
                 <div><dt>Fecha de suscripción</dt><dd>{fechaTexto(detalle.fechaCreacion)}</dd></div>
               </dl>
@@ -486,6 +496,9 @@ export function ValidarSuscripcionesScreen({
               </dl>
             </section>
           </div>
+          {detalle.montoDeclarado !== detalle.precio && (
+            <p className="down">El monto declarado no coincide con el precio del plan. Revisa el recibo antes de validar.</p>
+          )}
           <section className="pagos-suscripcion">
             <h3>Pagos</h3>
             <table>
@@ -495,6 +508,8 @@ export function ValidarSuscripcionesScreen({
                   <th>Plan</th>
                   <th>Periodo</th>
                   <th>Precio</th>
+                  <th>Comprobante</th>
+                  <th>Monto</th>
                   <th>Recibo</th>
                   <th>Validado</th>
                   <th>Rechazado</th>
@@ -510,6 +525,8 @@ export function ValidarSuscripcionesScreen({
                     <td>{planes[pago.idPlanSuscripcion] || pago.periodoVigencia}</td>
                     <td>{etiquetaPeriodo(pago.periodoVigencia)}</td>
                     <td>{precioTexto(pago.precio)}</td>
+                    <td>{pago.numeroComprobante}</td>
+                    <td>{precioTexto(pago.montoDeclarado)}</td>
                     <td>{pago.reciboNombre}</td>
                     <td>{siNo(pago.reciboValidado)}</td>
                     <td>{siNo(pago.reciboRechazado)}</td>
@@ -524,7 +541,7 @@ export function ValidarSuscripcionesScreen({
                     </td>
                   </tr>
                 ))}
-                {detalle.pagos.length === 0 && <tr><td colSpan={10}>No hay pagos.</td></tr>}
+                {detalle.pagos.length === 0 && <tr><td colSpan={12}>No hay pagos.</td></tr>}
               </tbody>
             </table>
           </section>

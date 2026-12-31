@@ -12,11 +12,15 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -91,6 +95,8 @@ public class SuscripcionService {
                                                String nombreUsuario,
                                                String password,
                                                String metodoPago,
+                                               String numeroComprobante,
+                                               String montoDeclarado,
                                                MultipartFile recibo) {
         PlanSuscripcion plan = planActivo(idPlanSuscripcion);
         String nombresOk = textoObligatorio(nombres, 160, "Los nombres son obligatorios");
@@ -102,6 +108,8 @@ public class SuscripcionService {
         String clave = password == null ? "" : password;
         claves.validarNueva(clave);
         String metodo = metodo(metodoPago);
+        String comprobanteOk = numeroComprobante(numeroComprobante);
+        BigDecimal montoOk = montoDeclarado(montoDeclarado);
         ReciboLeido archivo = leerRecibo(recibo);
 
         SuscripcionPendiente reutilizar = asegurarUnicidad(correoOk, cedulaOk, usuarioOk, null);
@@ -123,6 +131,8 @@ public class SuscripcionService {
         pendiente.setMetodoPago(metodo);
         pendiente.setPrecio(plan.getPrecio());
         pendiente.setPeriodoVigencia(plan.getPeriodoVigencia());
+        pendiente.setNumeroComprobante(comprobanteOk);
+        pendiente.setMontoDeclarado(montoOk);
         pendiente.setRecibo(archivo.contenido);
         pendiente.setReciboTipo(archivo.tipo);
         pendiente.setReciboNombre(archivo.nombre);
@@ -217,6 +227,8 @@ public class SuscripcionService {
         pago.setMetodoPago(pendiente.getMetodoPago());
         pago.setPrecio(pendiente.getPrecio());
         pago.setPeriodoVigencia(pendiente.getPeriodoVigencia());
+        pago.setNumeroComprobante(pendiente.getNumeroComprobante() == null ? "" : pendiente.getNumeroComprobante());
+        pago.setMontoDeclarado(pendiente.getMontoDeclarado() == null ? pendiente.getPrecio() : pendiente.getMontoDeclarado());
         pago.setRecibo(pendiente.getRecibo());
         pago.setReciboTipo(pendiente.getReciboTipo());
         pago.setReciboNombre(pendiente.getReciboNombre());
@@ -383,8 +395,86 @@ public class SuscripcionService {
         return vistaMia(suscripcionMia(exigirAdministrativo()));
     }
 
+    @Transactional(readOnly = true)
+    public List<SuscripcionViews.HistorialPagoView> historialPagos() {
+        Suscripcion suscripcion = suscripcionMia(exigirAdministrativo());
+        List<SuscripcionViews.HistorialPagoView> vista = new ArrayList<SuscripcionViews.HistorialPagoView>();
+        for (PagoSuscripcion pago : pagos.buscarPorSuscripcion(suscripcion.getId())) {
+            vista.add(new SuscripcionViews.HistorialPagoView(
+                    pago.getId(),
+                    pago.getFechaCreacion(),
+                    nombrePlan(pago.getIdPlanSuscripcion(), pago.getPeriodoVigencia()),
+                    pago.getPeriodoVigencia(),
+                    pago.getPrecio(),
+                    pago.getNumeroComprobante(),
+                    pago.getMontoDeclarado(),
+                    estadoPago(pago),
+                    pago.getMotivoRechazo()));
+        }
+        return vista;
+    }
+
+    @Transactional(readOnly = true)
+    public SuscripcionViews.ReportePagosView reportePagos(String desde, String hasta, String nombreLiga,
+                                                          String estado, String periodo) {
+        exigirMaster();
+        LocalDate desdeFecha = fechaFiltro(desde, "La fecha desde no es válida");
+        LocalDate hastaFecha = fechaFiltro(hasta, "La fecha hasta no es válida");
+        if (desdeFecha != null && hastaFecha != null && desdeFecha.isAfter(hastaFecha)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha desde no puede ser posterior a la fecha hasta");
+        }
+        String liga = like(nombreLiga);
+        String estadoPago = estadoPagoFiltro(estado);
+        String periodoOk = periodoFiltro(periodo);
+        List<SuscripcionViews.ReportePagoFilaView> filas = new ArrayList<SuscripcionViews.ReportePagoFilaView>();
+        BigDecimal totalValidado = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        for (PagoSuscripcion pago : pagos.buscarTodos()) {
+            Suscripcion suscripcion = suscripciones.findById(pago.getIdSuscripcion()).orElse(null);
+            if (suscripcion == null || "ELIMINADO".equals(suscripcion.getEstado())) {
+                continue;
+            }
+            if (!liga.isEmpty() && (suscripcion.getNombreLiga() == null
+                    || !suscripcion.getNombreLiga().toLowerCase(Locale.ROOT).contains(liga.substring(1, liga.length() - 1)))) {
+                continue;
+            }
+            String estadoActual = estadoPago(pago);
+            if (estadoPago != null && !estadoPago.equals(estadoActual)) {
+                continue;
+            }
+            if (periodoOk != null && !periodoOk.equals(pago.getPeriodoVigencia())) {
+                continue;
+            }
+            LocalDate fechaPago = pago.getFechaCreacion() == null
+                    ? null
+                    : pago.getFechaCreacion().atZoneSameInstant(GUAYAQUIL).toLocalDate();
+            if (desdeFecha != null && (fechaPago == null || fechaPago.isBefore(desdeFecha))) {
+                continue;
+            }
+            if (hastaFecha != null && (fechaPago == null || fechaPago.isAfter(hastaFecha))) {
+                continue;
+            }
+            filas.add(new SuscripcionViews.ReportePagoFilaView(
+                    pago.getId(),
+                    suscripcion.getId(),
+                    pago.getFechaCreacion(),
+                    suscripcion.getNombreLiga(),
+                    nombrePlan(pago.getIdPlanSuscripcion(), pago.getPeriodoVigencia()),
+                    pago.getPeriodoVigencia(),
+                    pago.getPrecio(),
+                    pago.getMontoDeclarado(),
+                    pago.getNumeroComprobante(),
+                    estadoActual,
+                    pago.getMotivoRechazo()));
+            if ("VALIDADO".equals(estadoActual) && pago.getMontoDeclarado() != null) {
+                totalValidado = totalValidado.add(pago.getMontoDeclarado());
+            }
+        }
+        return new SuscripcionViews.ReportePagosView(filas, filas.size(), totalValidado);
+    }
+
     @Transactional
-    public SuscripcionViews.MiaView registrarPago(UUID idPlanSuscripcion, MultipartFile recibo) {
+    public SuscripcionViews.MiaView registrarPago(UUID idPlanSuscripcion, String numeroComprobante,
+                                                 String montoDeclarado, MultipartFile recibo) {
         AppUser actor = exigirAdministrativo();
         Suscripcion suscripcion = suscripcionMia(actor);
         if (!"ACTIVO".equals(suscripcion.getEstado()) && !"PENDIENTE".equals(suscripcion.getEstado())) {
@@ -394,6 +484,8 @@ public class SuscripcionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya hay un pago pendiente de validación");
         }
         PlanSuscripcion plan = planActivo(idPlanSuscripcion);
+        String comprobanteOk = numeroComprobante(numeroComprobante);
+        BigDecimal montoOk = montoDeclarado(montoDeclarado);
         ReciboLeido archivo = leerRecibo(recibo);
         OffsetDateTime ahora = OffsetDateTime.now();
         PagoSuscripcion pago = new PagoSuscripcion();
@@ -403,6 +495,8 @@ public class SuscripcionService {
         pago.setMetodoPago("TRANSFERENCIA");
         pago.setPrecio(plan.getPrecio());
         pago.setPeriodoVigencia(plan.getPeriodoVigencia());
+        pago.setNumeroComprobante(comprobanteOk);
+        pago.setMontoDeclarado(montoOk);
         pago.setRecibo(archivo.contenido);
         pago.setReciboTipo(archivo.tipo);
         pago.setReciboNombre(archivo.nombre);
@@ -423,15 +517,20 @@ public class SuscripcionService {
     }
 
     @Transactional
-    public SuscripcionViews.MiaView reemplazarRecibo(MultipartFile recibo) {
+    public SuscripcionViews.MiaView reemplazarRecibo(String numeroComprobante, String montoDeclarado,
+                                                    MultipartFile recibo) {
         AppUser actor = exigirAdministrativo();
         Suscripcion suscripcion = suscripcionMia(actor);
         PagoSuscripcion pago = pagoPendiente(suscripcion.getId());
         if (pago == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay un pago pendiente para reemplazar el recibo");
         }
+        String comprobanteOk = numeroComprobante(numeroComprobante);
+        BigDecimal montoOk = montoDeclarado(montoDeclarado);
         ReciboLeido archivo = leerRecibo(recibo);
         OffsetDateTime ahora = OffsetDateTime.now();
+        pago.setNumeroComprobante(comprobanteOk);
+        pago.setMontoDeclarado(montoOk);
         pago.setRecibo(archivo.contenido);
         pago.setReciboTipo(archivo.tipo);
         pago.setReciboNombre(archivo.nombre);
@@ -696,6 +795,77 @@ public class SuscripcionService {
         return texto;
     }
 
+    private String numeroComprobante(String valor) {
+        return textoObligatorio(valor, 80, "El número de comprobante es obligatorio");
+    }
+
+    private BigDecimal montoDeclarado(String valor) {
+        String texto = valor == null ? "" : valor.trim().replace(',', '.');
+        if (texto.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El monto declarado es obligatorio");
+        }
+        try {
+            BigDecimal monto = new BigDecimal(texto).setScale(2, RoundingMode.HALF_UP);
+            if (monto.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El monto declarado no es válido");
+            }
+            return monto;
+        } catch (NumberFormatException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El monto declarado no es válido");
+        }
+    }
+
+    private String nombrePlan(UUID idPlan, String periodo) {
+        if (idPlan == null) {
+            return periodo;
+        }
+        return planes.findById(idPlan).map(PlanSuscripcion::getNombre).orElse(periodo);
+    }
+
+    private String estadoPago(PagoSuscripcion pago) {
+        if (pago.isReciboRechazado()) {
+            return "RECHAZADO";
+        }
+        if (pago.isReciboValidado()) {
+            return "VALIDADO";
+        }
+        return "PENDIENTE";
+    }
+
+    private String estadoPagoFiltro(String estado) {
+        if (estado == null || estado.trim().isEmpty() || "TODOS".equalsIgnoreCase(estado.trim())) {
+            return null;
+        }
+        String texto = estado.trim().toUpperCase(Locale.ROOT);
+        if ("PENDIENTE".equals(texto) || "VALIDADO".equals(texto) || "RECHAZADO".equals(texto)) {
+            return texto;
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "El estado debe ser pendiente, validado, rechazado o todos");
+    }
+
+    private String periodoFiltro(String periodo) {
+        if (periodo == null || periodo.trim().isEmpty() || "TODOS".equalsIgnoreCase(periodo.trim())) {
+            return null;
+        }
+        String texto = periodo.trim().toUpperCase(Locale.ROOT);
+        if ("MENSUAL".equals(texto) || "TRIMESTRAL".equals(texto) || "SEMESTRAL".equals(texto) || "ANUAL".equals(texto)) {
+            return texto;
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El periodo de vigencia del plan no es válido");
+    }
+
+    private LocalDate fechaFiltro(String valor, String mensaje) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(valor.trim());
+        } catch (DateTimeParseException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
+        }
+    }
+
     private ReciboLeido leerRecibo(MultipartFile recibo) {
         if (recibo == null || recibo.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Adjunta el recibo de transferencia");
@@ -870,6 +1040,8 @@ public class SuscripcionService {
                 pago.getPeriodoVigencia(),
                 pago.getReciboTipo(),
                 pago.getReciboNombre(),
+                pago.getNumeroComprobante(),
+                pago.getMontoDeclarado(),
                 pago.isReciboValidado(),
                 pago.getFechaValidacion(),
                 pago.getUsuarioValidacion(),
@@ -911,6 +1083,8 @@ public class SuscripcionService {
                 actual == null ? suscripcion.getPeriodoVigencia() : actual.getPeriodoVigencia(),
                 actual == null ? null : actual.getReciboTipo(),
                 actual == null ? null : actual.getReciboNombre(),
+                actual == null ? null : actual.getNumeroComprobante(),
+                actual == null ? null : actual.getMontoDeclarado(),
                 suscripcion.getIdUsuario(),
                 suscripcion.getIdLiga(),
                 actual != null && actual.isReciboValidado(),

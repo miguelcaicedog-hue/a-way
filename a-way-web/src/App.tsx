@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+﻿import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import logoSistema from './assets/logo-sistema.png'
 import './App.css'
 import { api, fijarLigaSeleccionada } from './api'
@@ -35,7 +35,9 @@ import { PlanesSuscripcionScreen } from './PlanesSuscripcion'
 import { ValidarSuscripcionesScreen } from './ValidarSuscripciones'
 import { AlertaPagos } from './AlertaPagos'
 import { PagoSuscripcionScreen } from './PagoSuscripcion'
-import { SuscripcionPublica } from './SuscripcionPublica'
+import { ReportePagosScreen } from './ReportePagos'
+import { LoginScreen } from './Login'
+import { accesosUsados, menuGroups, opcionMaster, sections, sumarUso, type SectionId } from './menuApp'
 import { AppFooter } from './AppFooter'
 
 type Membership = {
@@ -58,173 +60,6 @@ type Profile = {
 }
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
-
-function mensajeLogin(status: number, body: Record<string, unknown>): string {
-  const error = typeof body.error === 'string' ? body.error.trim() : ''
-  const message = typeof body.message === 'string' ? body.message.trim() : ''
-  const genericoSpring = /^(Bad Request|Unauthorized|Forbidden|Not Found|Internal Server Error|Bad Gateway|Service Unavailable)$/i
-  if (error && !genericoSpring.test(error)) {
-    return error
-  }
-  if (message && !genericoSpring.test(message)) {
-    return message
-  }
-  if (status === 400) {
-    return 'Usuario y clave son obligatorios'
-  }
-  if (status === 401) {
-    return 'Usuario o clave incorrectos'
-  }
-  if (status === 403) {
-    return 'No tiene permiso para ingresar'
-  }
-  if (status === 404) {
-    return 'El servicio de ingreso no está disponible'
-  }
-  if (status === 502 || status === 503 || status === 504) {
-    return 'La API no está disponible'
-  }
-  if (status >= 500) {
-    return 'Error interno de la API'
-  }
-  return `No se pudo iniciar sesión (${status})`
-}
-
-function mensajeSegundoFactor(status: number, body: Record<string, unknown>): string {
-  const error = typeof body.error === 'string' ? body.error.trim() : ''
-  const message = typeof body.message === 'string' ? body.message.trim() : ''
-  const genericoSpring = /^(Bad Request|Unauthorized|Forbidden|Not Found|Internal Server Error|Bad Gateway|Service Unavailable)$/i
-  if (error && !genericoSpring.test(error)) {
-    return error
-  }
-  if (message && !genericoSpring.test(message)) {
-    return message
-  }
-  if (status === 401) {
-    return 'Código incorrecto'
-  }
-  if (status === 502 || status === 503 || status === 504) {
-    return 'La API no está disponible'
-  }
-  if (status >= 500) {
-    return 'Error interno de la API'
-  }
-  return `No se pudo validar el segundo factor (${status})`
-}
-
-function pideSegundoFactor(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && (body as { requiereSegundoFactor?: unknown }).requiereSegundoFactor === true
-}
-
-function desafioSegundoFactorVencido(mensaje: string) {
-  return /venció|Demasiados intentos/i.test(mensaje)
-}
-
-const sections = [
-  { id: 'inicio', label: 'Inicio', summary: 'Estado de la plataforma y la sesión activa.' },
-  { id: 'ligas', label: 'Ligas', summary: 'Alta de ligas, vigencia y acceso. Solo el master crea ligas.' },
-  { id: 'ediciones', label: 'Ediciones', summary: 'Temporadas de cada liga.' },
-  { id: 'categorias', label: 'Categorías', summary: 'Categorías de una edición, tope de jugadores y criterios de desempate.' },
-  { id: 'equipos', label: 'Equipos', summary: 'Clubes de la liga e inscripción a una categoría.' },
-  { id: 'jugadores', label: 'Jugadores', summary: 'Ficha del plantel: cédula, nombre, alias, número de camisa, foto y rotación.' },
-  { id: 'inscripciones', label: 'Inscripción equipo', summary: 'Carga del archivo de inscripciones y alta de equipos y jugadores por categoría.' },
-  { id: 'refuerzos', label: 'Inscripción refuerzo', summary: 'Carga de refuerzos para añadir o reemplazar jugadores en equipos ya inscritos.' },
-  { id: 'grupos', label: 'Grupos', summary: 'Grupos de cada categoría y asignación de equipos, a mano o automática.' },
-  { id: 'fases', label: 'Fases', summary: 'Fase de grupos, ida y vuelta, y cruces de octavos a final por posición.' },
-  { id: 'clasificacion', label: 'Clasificación', summary: 'Cuadro de los equipos clasificados según grupos, tabla y fases.' },
-  { id: 'calendario', label: 'Calendario', summary: 'Jornadas, fechas, horarios, cancha y árbitro de cada partido.' },
-  { id: 'horarios', label: 'Horarios', summary: 'Cancha y hora de los partidos. Filtra por categoría y fecha, y asigna turnos desde la hora y el intervalo que elijas.' },
-  { id: 'resultados', label: 'Resultados', summary: 'Marcador de los partidos de una jornada.' },
-  { id: 'goles', label: 'Goleadores', summary: 'Goleadores de una categoría al cierre de la fecha elegida, con el detalle por jornada.' },
-  { id: 'tabla', label: 'Tabla', summary: 'Posiciones de una categoría al cierre de la fecha elegida: puntos, diferencia y goles.' },
-  { id: 'arbitros', label: 'Árbitros', summary: 'Árbitros de la liga: cédula, nombre, teléfono, foto y contacto por WhatsApp.' },
-  { id: 'canchas', label: 'Canchas', summary: 'Canchas de la liga, con búsqueda por descripción y estado.' },
-  { id: 'catalogo-tarjetas', label: 'Tarjetas', summary: 'Tipos de tarjeta de la liga: color, costo y jornadas de suspensión.' },
-  { id: 'sanciones-jugador', label: 'Multas económicas', summary: 'Sanciones de jugador de la liga: descripción, costo y estado.' },
-  { id: 'suspensiones', label: 'Suspensiones', summary: 'Jornadas de suspensión por tarjeta roja, acumulación de amarillas o rojas, y falta grave.' },
-  { id: 'suspensiones-jugador', label: 'Suspender jugador', summary: 'Suspensiones pendientes de cada jugador y altas o bajas manuales.' },
-  { id: 'sanciones-equipo', label: 'Sanciones a equipos', summary: 'Sanciones de puntos y goles de un equipo, con el motivo y la fecha en que se impusieron.' },
-  { id: 'desempate-goleadores', label: 'Desempate goleadores', summary: 'Orden de los criterios de desempate de la tabla de goleadores de la edición.' },
-  { id: 'desempate-equipos', label: 'Desempate equipos', summary: 'Orden de los criterios de desempate de la tabla de posiciones de cada grupo.' },
-  { id: 'publicaciones', label: 'Gráficos', summary: 'Estilo del gráfico de la liga y descarga de goleadores, resultados, horarios y tabla de posiciones.' },
-  { id: 'tiktok-videos', label: 'Videos TikTok', summary: 'Escanea una carpeta, estampa el logo y envía videos a borradores de TikTok.' },
-  { id: 'usuarios', label: 'Usuario', summary: 'Usuarios del sistema: estado, rol de la liga y foto.' },
-  { id: 'planes-suscripcion', label: 'Planes', summary: 'Catálogo de planes de suscripción: nombre, periodo de vigencia y precio. Solo el master.' },
-  { id: 'validar-suscripciones', label: 'Validar suscripciones', summary: 'Suscripciones confirmadas: ver el recibo, validarlo y ampliar la vigencia de la liga. Solo el master.' },
-  { id: 'pago-suscripcion', label: 'Nuevo pago', summary: 'Registra un nuevo pago de la suscripción de tu liga. El recibo queda pendiente de validación.' },
-  { id: 'menu-roles', label: 'Menú Roles', summary: 'Opciones del menú habilitadas para cada rol.' },
-  { id: 'funcionalidades-roles', label: 'Funcionalidades por rol', summary: 'Acciones de cada opción de menú habilitadas para cada rol.' },
-  { id: 'cambio-clave', label: 'Cambio de clave', summary: 'Cambia la clave de la sesión comprobando la actual y la complejidad exigida.' },
-  { id: 'segundo-factor', label: 'Segundo factor', summary: 'Activa o desactiva Google Authenticator y administra los códigos de respaldo.' },
-] as const
-
-type SectionId = (typeof sections)[number]['id']
-
-type MenuNodo = SectionId | { label: string; ids: readonly SectionId[] }
-
-const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
-  { label: 'Inicio', ids: ['inicio'] },
-  { label: 'Competencia', ids: ['ligas', 'ediciones', 'categorias'] },
-  { label: 'Inscripción', ids: ['inscripciones', 'refuerzos'] },
-  { label: 'Club', ids: ['equipos', 'jugadores'] },
-  { label: 'Fixture', ids: ['grupos', 'fases', 'clasificacion', 'calendario', 'horarios'] },
-  { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador', 'sanciones-equipo'] },
-  { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
-  { label: 'Suscripción', ids: ['planes-suscripcion', 'validar-suscripciones', 'pago-suscripcion'] },
-  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
-]
-
-const ACCESOS_INICIALES: SectionId[] = ['resultados', 'horarios', 'tabla', 'goles', 'calendario']
-
-function claveUso(usuario: string) {
-  return `away-menu-uso:${usuario}`
-}
-
-function leerUso(usuario: string) {
-  try {
-    const texto = localStorage.getItem(claveUso(usuario))
-    if (!texto) return {}
-    const valor = JSON.parse(texto) as Record<string, unknown>
-    const uso: Partial<Record<SectionId, number>> = {}
-    for (const seccion of sections) {
-      const cantidad = valor[seccion.id]
-      if (typeof cantidad === 'number' && cantidad > 0) {
-        uso[seccion.id] = cantidad
-      }
-    }
-    return uso
-  } catch {
-    return {}
-  }
-}
-
-function sumarUso(usuario: string, id: SectionId) {
-  const uso = leerUso(usuario)
-  uso[id] = (uso[id] ?? 0) + 1
-  localStorage.setItem(claveUso(usuario), JSON.stringify(uso))
-}
-
-function accesosUsados(usuario: string, permitida: (id: SectionId) => boolean) {
-  const uso = leerUso(usuario)
-  const visibles = sections.filter((item) => item.id !== 'inicio' && permitida(item.id))
-  const ordenMenu = new Map(visibles.map((item, indice) => [item.id, indice]))
-  const visitadas = visibles
-    .filter((item) => (uso[item.id] ?? 0) > 0)
-    .sort((izquierda, derecha) => {
-      const diferencia = (uso[derecha.id] ?? 0) - (uso[izquierda.id] ?? 0)
-      if (diferencia !== 0) return diferencia
-      return (ordenMenu.get(izquierda.id) ?? 0) - (ordenMenu.get(derecha.id) ?? 0)
-    })
-  const elegidas = [...visitadas]
-  for (const id of ACCESOS_INICIALES) {
-    if (elegidas.length >= 5) break
-    const item = visibles.find((seccion) => seccion.id === id)
-    if (item && !elegidas.some((seccion) => seccion.id === item.id)) {
-      elegidas.push(item)
-    }
-  }
-  return elegidas.slice(0, 5)
-}
 
 function FotoSesion({ hasFoto, onActualizada }: { hasFoto?: boolean; onActualizada: (profile: Profile) => void }) {
   const [falla, setFalla] = useState(false)
@@ -326,19 +161,6 @@ function reloj(ahora: Date) {
 function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [checkingSession, setCheckingSession] = useState(true)
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [loginError, setLoginError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-  const [olvide, setOlvide] = useState(false)
-  const [suscripcion, setSuscripcion] = useState(false)
-  const [identificador, setIdentificador] = useState('')
-  const [olvideMensaje, setOlvideMensaje] = useState<string | null>(null)
-  const [claveTemporalLista, setClaveTemporalLista] = useState(false)
-  const [claveTemporalIngreso, setClaveTemporalIngreso] = useState('')
-  const [pendienteSegundoFactor, setPendienteSegundoFactor] = useState(false)
-  const [codigoSegundoFactor, setCodigoSegundoFactor] = useState('')
-  const [respaldoSegundoFactor, setRespaldoSegundoFactor] = useState(false)
   const [section, setSection] = useState<SectionId>('inicio')
   const [equipoJugadores, setEquipoJugadores] = useState<{ categoryId: string; teamId: string } | null>(null)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
@@ -353,7 +175,6 @@ function App() {
   const [pagoVencido, setPagoVencido] = useState(false)
   const [suscripcionAlerta, setSuscripcionAlerta] = useState('')
   const [alertaVersion, setAlertaVersion] = useState(0)
-
   function abrirSeccion(id: SectionId, equipo?: { categoryId: string; teamId: string }) {
     if (id === 'jugadores') {
       setEquipoJugadores(equipo ?? null)
@@ -499,7 +320,7 @@ function App() {
     if (!profile || profile.master || !leagueId || ligaOpciones !== leagueId || section === 'inicio') {
       return
     }
-    if (section === 'usuarios' || section === 'planes-suscripcion' || section === 'validar-suscripciones' || section === 'menu-roles' || section === 'funcionalidades-roles') {
+    if (opcionMaster(section)) {
       return
     }
     if (!(profile.opciones ?? []).includes(section)) {
@@ -507,103 +328,13 @@ function App() {
     }
   }, [profile, leagueId, ligaOpciones, section])
 
-  async function onLogin(event: FormEvent) {
-    event.preventDefault()
-    setSubmitting(true)
-    setLoginError(null)
-    try {
-      const response = await fetch(`${apiBase}/api/auth/login`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      })
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
-        setLoginError(mensajeLogin(response.status, body))
-        return
-      }
-      const body = await response.json() as Profile | { requiereSegundoFactor?: boolean }
-      if (pideSegundoFactor(body)) {
-        setPendienteSegundoFactor(true)
-        setCodigoSegundoFactor('')
-        setRespaldoSegundoFactor(false)
-        setPassword('')
-        return
-      }
-      setProfile(body as Profile)
-      setPassword('')
-      setOlvide(false)
-      setSuscripcion(false)
-      setOlvideMensaje(null)
-      setClaveTemporalLista(false)
-      setClaveTemporalIngreso('')
-    } catch {
-      setLoginError('No se pudo contactar la API')
-    } finally {
-      setSubmitting(false)
+  async function onClaveCambiada() {
+    const response = await fetch(`${apiBase}/api/auth/me`, { credentials: 'include' })
+    if (!response.ok) {
+      setProfile(null)
+      return
     }
-  }
-
-  function aplicarPerfilIngreso(siguiente: Profile) {
-    setProfile(siguiente)
-    setPassword('')
-    setOlvide(false)
-    setSuscripcion(false)
-    setOlvideMensaje(null)
-    setClaveTemporalLista(false)
-    setClaveTemporalIngreso('')
-    setPendienteSegundoFactor(false)
-    setCodigoSegundoFactor('')
-    setRespaldoSegundoFactor(false)
-  }
-
-  async function onSegundoFactor(event: FormEvent) {
-    event.preventDefault()
-    setSubmitting(true)
-    setLoginError(null)
-    try {
-      const response = await fetch(`${apiBase}/api/auth/segundo-factor`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ codigo: codigoSegundoFactor }),
-      })
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
-      if (!response.ok) {
-        const mensaje = mensajeSegundoFactor(response.status, body)
-        setLoginError(mensaje)
-        if (desafioSegundoFactorVencido(mensaje)) {
-          setPendienteSegundoFactor(false)
-          setCodigoSegundoFactor('')
-          setRespaldoSegundoFactor(false)
-        }
-        return
-      }
-      aplicarPerfilIngreso(body as unknown as Profile)
-    } catch {
-      setLoginError('No se pudo contactar la API')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  async function volverDesdeSegundoFactor() {
-    setSubmitting(true)
-    try {
-      await fetch(`${apiBase}/api/auth/cancelar-segundo-factor`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-    } catch {
-      setCodigoSegundoFactor('')
-    } finally {
-      setPendienteSegundoFactor(false)
-      setCodigoSegundoFactor('')
-      setRespaldoSegundoFactor(false)
-      setLoginError(null)
-      setSubmitting(false)
-    }
+    setProfile((await response.json()) as Profile)
   }
 
   useEffect(() => {
@@ -641,95 +372,8 @@ function App() {
   async function onLogout() {
     await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
     fijarFuncionalidades(false, [])
-    setPendienteSegundoFactor(false)
-    setCodigoSegundoFactor('')
-    setRespaldoSegundoFactor(false)
     setPagoVencido(false)
     setProfile(null)
-  }
-
-  async function enviarClaveTemporal() {
-    setSubmitting(true)
-    setOlvideMensaje(null)
-    setLoginError(null)
-    try {
-      const response = await fetch(`${apiBase}/api/auth/olvide-clave`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identificador: identificador.trim() }),
-      })
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
-      const mensaje = typeof body.mensaje === 'string'
-        ? body.mensaje
-        : 'Si la cuenta existe, enviamos una clave temporal al correo registrado.'
-      setOlvideMensaje(mensaje)
-      if (response.ok) {
-        setClaveTemporalLista(true)
-      }
-    } catch {
-      setOlvideMensaje('No se pudo contactar la API')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  async function onOlvide(event: FormEvent) {
-    event.preventDefault()
-    await enviarClaveTemporal()
-  }
-
-  async function onIngresoTemporal(event: FormEvent) {
-    event.preventDefault()
-    setSubmitting(true)
-    setLoginError(null)
-    try {
-      const response = await fetch(`${apiBase}/api/auth/login`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: identificador.trim(), password: claveTemporalIngreso }),
-      })
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
-        setLoginError(mensajeLogin(response.status, body))
-        return
-      }
-      const body = await response.json() as Profile | { requiereSegundoFactor?: boolean }
-      if (pideSegundoFactor(body)) {
-        setPendienteSegundoFactor(true)
-        setCodigoSegundoFactor('')
-        setRespaldoSegundoFactor(false)
-        setClaveTemporalIngreso('')
-        return
-      }
-      aplicarPerfilIngreso(body as Profile)
-    } catch {
-      setLoginError('No se pudo contactar la API')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  function volverAlIngreso() {
-    setOlvide(false)
-    setSuscripcion(false)
-    setOlvideMensaje(null)
-    setClaveTemporalLista(false)
-    setClaveTemporalIngreso('')
-    setPendienteSegundoFactor(false)
-    setCodigoSegundoFactor('')
-    setRespaldoSegundoFactor(false)
-    setLoginError(null)
-  }
-
-  async function onClaveCambiada() {
-    const response = await fetch(`${apiBase}/api/auth/me`, { credentials: 'include' })
-    if (!response.ok) {
-      setProfile(null)
-      return
-    }
-    setProfile((await response.json()) as Profile)
   }
 
   useEffect(() => {
@@ -759,137 +403,7 @@ function App() {
   }
 
   if (!profile) {
-    return (
-      <div className={suscripcion ? 'login-screen suscripcion' : 'login-screen'}>
-        <main>
-          <div className="login-logo">
-            <img src={logoSistema} alt="A-WAY" />
-          </div>
-          {!suscripcion && <p>Ingreso a la administración</p>}
-          {pendienteSegundoFactor ? (
-            <form onSubmit={onSegundoFactor}>
-              <p>
-                {respaldoSegundoFactor
-                  ? 'Ingresa un código de respaldo.'
-                  : 'Ingresa el código de 6 dígitos de Google Authenticator.'}
-              </p>
-              <label>
-                {respaldoSegundoFactor ? 'Código de respaldo' : 'Código'}
-                <input
-                  name="codigoSegundoFactor"
-                  inputMode={respaldoSegundoFactor ? 'text' : 'numeric'}
-                  autoComplete={respaldoSegundoFactor ? 'off' : 'one-time-code'}
-                  value={codigoSegundoFactor}
-                  onChange={(event) => setCodigoSegundoFactor(event.target.value)}
-                />
-              </label>
-              {loginError && <p className="down">{loginError}</p>}
-              <button type="submit" disabled={submitting || codigoSegundoFactor.trim() === ''}>
-                Continuar
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setRespaldoSegundoFactor((valor) => !valor)
-                  setCodigoSegundoFactor('')
-                  setLoginError(null)
-                }}
-              >
-                {respaldoSegundoFactor ? 'Usar código de Google Authenticator' : 'Usar un código de respaldo'}
-              </button>
-              <button type="button" className="ghost" disabled={submitting} onClick={() => { void volverDesdeSegundoFactor() }}>
-                Volver
-              </button>
-            </form>
-          ) : suscripcion ? (
-            <SuscripcionPublica onVolver={volverAlIngreso} />
-          ) : olvide ? (
-            <form onSubmit={claveTemporalLista ? onIngresoTemporal : onOlvide}>
-              <label>
-                Usuario o correo
-                <input
-                  name="identificador"
-                  autoComplete="username"
-                  value={identificador}
-                  onChange={(event) => setIdentificador(event.target.value)}
-                />
-              </label>
-              {olvideMensaje && <p className="ok">{olvideMensaje}</p>}
-              {claveTemporalLista && (
-                <label>
-                  Clave temporal
-                  <input
-                    name="claveTemporal"
-                    type="password"
-                    autoComplete="one-time-code"
-                    value={claveTemporalIngreso}
-                    onChange={(event) => setClaveTemporalIngreso(event.target.value)}
-                  />
-                </label>
-              )}
-              {loginError && claveTemporalLista && <p className="down">{loginError}</p>}
-              {!claveTemporalLista && (
-                <button type="submit" disabled={submitting || identificador.trim() === ''}>
-                  Enviar clave temporal
-                </button>
-              )}
-              {claveTemporalLista && (
-                <>
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={submitting || identificador.trim() === ''}
-                    onClick={() => { void enviarClaveTemporal() }}
-                  >
-                    Enviar clave temporal
-                  </button>
-                  <button type="submit" disabled={submitting || identificador.trim() === '' || claveTemporalIngreso === ''}>
-                    Ingresar
-                  </button>
-                </>
-              )}
-              <button type="button" className="ghost" onClick={volverAlIngreso}>
-                Volver al ingreso
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={onLogin}>
-              <label>
-                Usuario o correo
-                <input
-                  name="username"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                />
-              </label>
-              <label>
-                Clave
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </label>
-              {loginError && <p className="down">{loginError}</p>}
-              <button type="submit" disabled={submitting}>
-                Entrar
-              </button>
-              <button type="button" className="ghost" onClick={() => { setOlvide(true); setLoginError(null) }}>
-                Olvidé mi clave
-              </button>
-              <button type="button" className="ghost" onClick={() => { setSuscripcion(true); setLoginError(null) }}>
-                Suscripción
-              </button>
-            </form>
-          )}
-        </main>
-        <AppFooter className="login-pie" />
-      </div>
-    )
+    return <LoginScreen onIngreso={(siguiente) => setProfile(siguiente as Profile)} />
   }
 
   if (profile.claveTemporal) {
@@ -963,7 +477,7 @@ function App() {
         <nav aria-label="Principal">
           {menuGroups.map((group) => {
             const opcionVisible = (id: SectionId) => {
-              if (id === 'usuarios' || id === 'planes-suscripcion' || id === 'validar-suscripciones' || id === 'menu-roles' || id === 'funcionalidades-roles') {
+              if (opcionMaster(id)) {
                 return profile.master
               }
               if (id === 'pago-suscripcion') {
@@ -1147,7 +661,7 @@ function App() {
             <p className="accesos-titulo"><span aria-hidden="true">★</span> Accesos directos</p>
             <div className="accesos-inicio">
             {accesosUsados(profile.username, (id) => {
-              if (id === 'usuarios' || id === 'planes-suscripcion' || id === 'validar-suscripciones' || id === 'menu-roles' || id === 'funcionalidades-roles') {
+              if (opcionMaster(id)) {
                 return profile.master
               }
               if (id === 'pago-suscripcion') {
@@ -1238,6 +752,7 @@ function App() {
             onPendientesCambio={() => setAlertaVersion((actual) => actual + 1)}
           />
         )}
+        {section === 'reporte-pagos' && <ReportePagosScreen profile={profile} />}
         {section === 'pago-suscripcion' && <PagoSuscripcionScreen />}
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'funcionalidades-roles' && <FuncionalidadesRolesScreen profile={profile} leagueId={leagueId} />}
@@ -1252,3 +767,5 @@ function App() {
 }
 
 export default App
+
+

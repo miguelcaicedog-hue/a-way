@@ -45,6 +45,7 @@ public class AuthController {
     private final MenuRolService menuRoles;
     private final OlvideClaveService olvideClave;
     private final SegundoFactorService segundoFactor;
+    private final LoginIntentoService loginIntentos;
     private final int sessionTimeoutMinutes;
 
     public AuthController(UserDetailsService userDetailsService,
@@ -54,6 +55,7 @@ public class AuthController {
                           MenuRolService menuRoles,
                           OlvideClaveService olvideClave,
                           SegundoFactorService segundoFactor,
+                          LoginIntentoService loginIntentos,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
         this.userDetailsService = userDetailsService;
         this.passwords = passwords;
@@ -62,14 +64,23 @@ public class AuthController {
         this.menuRoles = menuRoles;
         this.olvideClave = olvideClave;
         this.segundoFactor = segundoFactor;
+        this.loginIntentos = loginIntentos;
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
     }
 
     @PostMapping("/login")
     public Object login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         String identificador = request.getUsername() == null ? "" : request.getUsername().trim();
-        AppUser autenticado = users.buscarPorUsuarioOCorreo(identificador)
-                .orElseThrow(() -> new BadCredentialsException("Usuario o clave incorrectos"));
+        String ip = httpRequest.getRemoteAddr();
+        loginIntentos.exigirDisponible(ip, identificador);
+        AppUser autenticado;
+        try {
+            autenticado = users.buscarPorUsuarioOCorreo(identificador)
+                    .orElseThrow(() -> new BadCredentialsException("Usuario o clave incorrectos"));
+        } catch (BadCredentialsException exception) {
+            registrarFalloLogin(ip, identificador);
+            throw exception;
+        }
         if (!"ACTIVO".equals(autenticado.getEstado())) {
             throw new DisabledException("El usuario está inactivo o bloqueado");
         }
@@ -83,8 +94,10 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La clave temporal venció");
         }
         if (!claveNormal && !claveTemporalVigente) {
+            registrarFalloLogin(ip, identificador);
             throw new BadCredentialsException("Usuario o clave incorrectos");
         }
+        loginIntentos.limpiar(ip, identificador);
         boolean ingresoTemporal = !claveNormal && claveTemporalVigente;
         if (segundoFactor.estaActivo(autenticado)) {
             SecurityContextHolder.clearContext();
@@ -93,6 +106,11 @@ public class AuthController {
         }
         segundoFactor.cancelarPendiente(httpRequest);
         return abrirSesion(autenticado, clave, ingresoTemporal, httpRequest);
+    }
+
+    private void registrarFalloLogin(String ip, String identificador) {
+        loginIntentos.registrarFallo(ip, identificador);
+        loginIntentos.exigirDisponible(ip, identificador);
     }
 
     @PostMapping("/segundo-factor")
