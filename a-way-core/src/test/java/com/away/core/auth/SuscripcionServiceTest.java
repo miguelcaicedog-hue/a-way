@@ -296,7 +296,22 @@ class SuscripcionServiceTest {
         verify(users).save(any(AppUser.class));
         verify(memberships).save(any(LeagueMembership.class));
         verify(competition).crearLigaParaSuscripcion("Liga Norte", hoy, hoy.plusDays(14), "nuevo");
-        verify(suscripciones).save(any(Suscripcion.class));
+        ArgumentCaptor<Suscripcion> guardada = ArgumentCaptor.forClass(Suscripcion.class);
+        verify(suscripciones).save(guardada.capture());
+        assertEquals("PENDIENTE", guardada.getValue().getEstado());
+        assertFalse(guardada.getValue().isReciboValidado());
+    }
+
+    @Test
+    void validarActivaLaSuscripcion() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+
+        SuscripcionViews.SuscripcionView vista = service.validar(SUSCRIPCION_ID);
+
+        assertTrue(vista.isReciboValidado());
+        assertEquals("ACTIVO", vista.getEstado());
     }
 
     @Test
@@ -328,6 +343,7 @@ class SuscripcionServiceTest {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionConfirmada();
         suscripcion.setReciboValidado(true);
+        suscripcion.setEstado("ACTIVO");
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
         League liga = new League();
         liga.setId(LIGA_ID);
@@ -350,6 +366,7 @@ class SuscripcionServiceTest {
         pendiente.setCedula("1710000001");
         pendiente.setCorreo("ana@correo.com");
         pendiente.setReciboValidado(false);
+        pendiente.setEstado("PENDIENTE");
         OffsetDateTime creacion = OffsetDateTime.parse("2026-12-30T15:00:00Z");
         pendiente.setFechaCreacion(creacion);
         pendiente.setFechaModificacion(creacion);
@@ -361,6 +378,7 @@ class SuscripcionServiceTest {
 
         assertEquals(1, lista.size());
         assertFalse(lista.get(0).isReciboValidado());
+        assertEquals("PENDIENTE", lista.get(0).getEstado());
         assertEquals(creacion, lista.get(0).getFechaCreacion());
         assertEquals("ana", lista.get(0).getUsuarioCreacion());
         verify(suscripciones).buscar("", "", "", true, false);
@@ -427,7 +445,7 @@ class SuscripcionServiceTest {
 
         SuscripcionViews.SuscripcionView vista = service.activar(SUSCRIPCION_ID);
 
-        assertEquals("ACTIVO", vista.getEstado());
+        assertEquals("PENDIENTE", vista.getEstado());
         assertEquals(confirmacion, liga.getValidFrom());
         assertEquals(confirmacion.plusDays(14), liga.getValidUntil());
         verify(leagues).save(liga);
@@ -445,6 +463,7 @@ class SuscripcionServiceTest {
         LocalDate confirmacion = LocalDate.now().minusDays(10);
         ultima.setFechaCreacion(confirmacion.atStartOfDay().atOffset(ZoneOffset.UTC));
         ultima.setPeriodoVigencia("MENSUAL");
+        ultima.setReciboValidado(true);
         ultima.setVigenciaAmpliada(true);
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(ultima));
         when(suscripciones.buscarPorLiga(LIGA_ID)).thenReturn(Arrays.asList(ultima, anterior));
@@ -512,7 +531,7 @@ class SuscripcionServiceTest {
         suscripcion.setId(SUSCRIPCION_ID);
         suscripcion.setIdLiga(LIGA_ID);
         suscripcion.setPeriodoVigencia("MENSUAL");
-        suscripcion.setEstado("ACTIVO");
+        suscripcion.setEstado("PENDIENTE");
         suscripcion.setReciboValidado(false);
         suscripcion.setVigenciaAmpliada(false);
         return suscripcion;

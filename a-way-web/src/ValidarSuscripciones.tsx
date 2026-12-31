@@ -70,6 +70,7 @@ function precioTexto(valor: number) {
 }
 
 function etiquetaEstado(estado: string) {
+  if (estado === 'PENDIENTE') return 'Pendiente'
   if (estado === 'INACTIVO') return 'Inactivo'
   if (estado === 'ELIMINADO') return 'Eliminado'
   return estado ? 'Activo' : ''
@@ -111,7 +112,7 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
     fechaModificacion: texto(row.fechaModificacion),
     usuarioCreacion: texto(row.usuarioCreacion),
     usuarioModificacion: texto(row.usuarioModificacion),
-    estado: texto(row.estado) || 'ACTIVO',
+    estado: texto(row.estado) || 'PENDIENTE',
   }
 }
 
@@ -364,7 +365,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
             <div><dt>Identificador de la liga</dt><dd>{detalle.idLiga}</dd></div>
           </dl>
           <div className="actions">
-            {detalle.estado === 'ACTIVO' && !detalle.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
+            {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
               <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>
                 Validar recibo
               </button>
@@ -374,7 +375,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
                 Ampliar vigencia
               </button>
             )}
-            {detalle.estado === 'ACTIVO' && puedeFuncionalidad('validar-suscripciones:inactivar') && (
+            {(detalle.estado === 'ACTIVO' || detalle.estado === 'PENDIENTE') && puedeFuncionalidad('validar-suscripciones:inactivar') && (
               <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void inactivar(detalle)}>
                 Inactivar
               </button>

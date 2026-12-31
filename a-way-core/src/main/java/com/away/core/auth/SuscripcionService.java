@@ -199,7 +199,7 @@ public class SuscripcionService {
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioCreacion(actor);
         suscripcion.setUsuarioModificacion(actor);
-        suscripcion.setEstado("ACTIVO");
+        suscripcion.setEstado("PENDIENTE");
         suscripciones.save(suscripcion);
 
         pendiente.setEstado("ELIMINADO");
@@ -269,10 +269,14 @@ public class SuscripcionService {
         if (suscripcion.isReciboValidado()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El recibo ya está validado");
         }
+        if (!"PENDIENTE".equals(suscripcion.getEstado()) && !"ACTIVO".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no está pendiente de validación");
+        }
         OffsetDateTime ahora = OffsetDateTime.now();
         suscripcion.setReciboValidado(true);
         suscripcion.setFechaValidacion(ahora);
         suscripcion.setUsuarioValidacion(actor);
+        suscripcion.setEstado("ACTIVO");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
         return vista(suscripciones.save(suscripcion));
@@ -304,7 +308,7 @@ public class SuscripcionService {
     public SuscripcionViews.SuscripcionView inactivar(UUID id) {
         String actor = exigirMaster();
         Suscripcion suscripcion = suscripcion(id);
-        if (!"ACTIVO".equals(suscripcion.getEstado())) {
+        if (!"ACTIVO".equals(suscripcion.getEstado()) && !"PENDIENTE".equals(suscripcion.getEstado())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción ya no está activa");
         }
         League league = leagues.findById(suscripcion.getIdLiga())
@@ -336,7 +340,7 @@ public class SuscripcionService {
         restaurarVigencia(league, ultima);
         leagues.save(league);
         OffsetDateTime ahora = OffsetDateTime.now();
-        suscripcion.setEstado("ACTIVO");
+        suscripcion.setEstado(suscripcion.isReciboValidado() ? "ACTIVO" : "PENDIENTE");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
         return vista(suscripciones.save(suscripcion));
