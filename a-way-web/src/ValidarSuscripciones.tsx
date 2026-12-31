@@ -24,10 +24,26 @@ type Suscripcion = {
   periodoVigencia: string
   precio: number
   metodoPago: string
+  reciboTipo: string
   reciboNombre: string
+  idUsuario: string
+  idLiga: string
   reciboValidado: boolean
+  fechaValidacion: string
+  usuarioValidacion: string
   vigenciaAmpliada: boolean
+  fechaAmpliacion: string
+  fechaCreacion: string
+  fechaModificacion: string
+  usuarioCreacion: string
+  usuarioModificacion: string
   estado: string
+}
+
+type ReciboVista = {
+  url: string
+  tipo: string
+  nombre: string
 }
 
 const PERIODOS = [
@@ -59,6 +75,17 @@ function etiquetaEstado(estado: string) {
   return estado ? 'Activo' : ''
 }
 
+function siNo(valor: boolean) {
+  return valor ? 'Sí' : 'No'
+}
+
+function fechaTexto(valor: string) {
+  if (!valor) return ''
+  const fecha = new Date(valor)
+  if (Number.isNaN(fecha.getTime())) return valor
+  return fecha.toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })
+}
+
 function normalizar(row: Record<string, unknown>): Suscripcion {
   return {
     id: texto(row.id),
@@ -71,9 +98,19 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
     periodoVigencia: texto(row.periodoVigencia),
     precio: Number(row.precio ?? 0),
     metodoPago: texto(row.metodoPago) || 'TRANSFERENCIA',
+    reciboTipo: texto(row.reciboTipo),
     reciboNombre: texto(row.reciboNombre),
+    idUsuario: texto(row.idUsuario),
+    idLiga: texto(row.idLiga),
     reciboValidado: bandera(row.reciboValidado),
+    fechaValidacion: texto(row.fechaValidacion),
+    usuarioValidacion: texto(row.usuarioValidacion),
     vigenciaAmpliada: bandera(row.vigenciaAmpliada),
+    fechaAmpliacion: texto(row.fechaAmpliacion),
+    fechaCreacion: texto(row.fechaCreacion),
+    fechaModificacion: texto(row.fechaModificacion),
+    usuarioCreacion: texto(row.usuarioCreacion),
+    usuarioModificacion: texto(row.usuarioModificacion),
     estado: texto(row.estado) || 'ACTIVO',
   }
 }
@@ -87,6 +124,8 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
   const [filtroEstado, setFiltroEstado] = useState('PENDIENTE')
   const [error, setError] = useState<string | null>(null)
   const [ocupadoId, setOcupadoId] = useState<string | null>(null)
+  const [detalle, setDetalle] = useState<Suscripcion | null>(null)
+  const [recibo, setRecibo] = useState<ReciboVista | null>(null)
 
   function url(liga: string, cedula: string, correo: string, estado: string) {
     const params = new URLSearchParams()
@@ -103,12 +142,17 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
       api<Plan[]>('/api/planes-suscripcion').catch(() => [] as Plan[]),
     ]).then(([body, catalogo]) => {
       const lista = Array.isArray(body) ? body : []
-      setRows(lista.map((item) => normalizar((item ?? {}) as Record<string, unknown>)))
+      const siguientes = lista.map((item) => normalizar((item ?? {}) as Record<string, unknown>))
+      setRows(siguientes)
       const nombres: Record<string, string> = {}
       for (const plan of catalogo) {
         nombres[plan.id] = plan.nombre
       }
       setPlanes(nombres)
+      setDetalle((actual) => {
+        if (!actual) return actual
+        return siguientes.find((item) => item.id === actual.id) ?? actual
+      })
     })
   }
 
@@ -120,10 +164,23 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado).catch((reason: Error) => setError(reason.message))
   }, [profile.master])
 
+  useEffect(() => {
+    return () => {
+      if (recibo) URL.revokeObjectURL(recibo.url)
+    }
+  }, [recibo])
+
   function consultar(event: FormEvent) {
     event.preventDefault()
     setError(null)
     cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado).catch((reason: Error) => setError(reason.message))
+  }
+
+  function cerrarRecibo() {
+    setRecibo((actual) => {
+      if (actual) URL.revokeObjectURL(actual.url)
+      return null
+    })
   }
 
   async function verRecibo(row: Suscripcion) {
@@ -136,10 +193,22 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
       }
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)
-      window.open(url, '_blank', 'noopener,noreferrer')
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setRecibo((actual) => {
+        if (actual) URL.revokeObjectURL(actual.url)
+        return { url, tipo: blob.type || row.reciboTipo, nombre: row.reciboNombre || 'Recibo' }
+      })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo abrir el recibo')
+    }
+  }
+
+  async function verDetalle(row: Suscripcion) {
+    setError(null)
+    try {
+      const body = await api<Record<string, unknown>>(`/api/suscripciones/${row.id}`)
+      setDetalle(normalizar(body ?? {}))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo abrir el detalle')
     }
   }
 
@@ -149,6 +218,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     try {
       await api(`/api/suscripciones/${row.id}/validar`, { method: 'POST' })
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+      if (detalle?.id === row.id) await verDetalle(row)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo validar el recibo')
     } finally {
@@ -162,6 +232,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     try {
       await api(`/api/suscripciones/${row.id}/ampliar`, { method: 'POST' })
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+      if (detalle?.id === row.id) await verDetalle(row)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo ampliar la vigencia')
     } finally {
@@ -175,6 +246,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     try {
       await api(`/api/suscripciones/${row.id}/inactivar`, { method: 'POST' })
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+      if (detalle?.id === row.id) await verDetalle(row)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo inactivar la suscripción')
     } finally {
@@ -188,6 +260,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     try {
       await api(`/api/suscripciones/${row.id}/activar`, { method: 'POST' })
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+      if (detalle?.id === row.id) await verDetalle(row)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo activar la suscripción')
     } finally {
@@ -198,6 +271,8 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
   if (!profile.master) {
     return <p>Solo el master valida las suscripciones.</p>
   }
+
+  const nombrePlan = (row: Suscripcion) => planes[row.idPlanSuscripcion] || row.periodoVigencia
 
   return (
     <section className="catalog">
@@ -229,16 +304,9 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
         <thead>
           <tr>
             <th>Liga</th>
-            <th>Usuario</th>
-            <th>Nombres</th>
-            <th>Cédula</th>
             <th>Correo</th>
             <th>Plan</th>
-            <th>Periodo</th>
-            <th>Precio</th>
-            <th>Pago</th>
-            <th>Recibo</th>
-            <th>Vigencia</th>
+            <th>Fecha de suscripción</th>
             <th>Estado</th>
             <th></th>
           </tr>
@@ -247,45 +315,93 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
           {rows.map((row) => (
             <tr key={row.id}>
               <td>{row.nombreLiga}</td>
-              <td>{row.nombreUsuario}</td>
-              <td>{row.nombres}</td>
-              <td>{row.cedula}</td>
               <td>{row.correo}</td>
-              <td>{planes[row.idPlanSuscripcion] || row.periodoVigencia}</td>
-              <td>{etiquetaPeriodo(row.periodoVigencia)}</td>
-              <td>{precioTexto(row.precio)}</td>
-              <td>{row.metodoPago}</td>
-              <td>{row.reciboValidado ? 'Validado' : 'Pendiente'}</td>
-              <td>{row.vigenciaAmpliada ? 'Ampliada' : 'Prueba'}</td>
+              <td>{nombrePlan(row)}</td>
+              <td>{fechaTexto(row.fechaCreacion)}</td>
               <td>{etiquetaEstado(row.estado)}</td>
               <td className="actions">
-                <button type="button" className="ghost" onClick={() => void verRecibo(row)}>Ver recibo</button>
-                {row.estado === 'ACTIVO' && !row.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
-                  <button type="button" disabled={ocupadoId === row.id} onClick={() => void validar(row)}>
-                    Validar recibo
-                  </button>
+                {puedeFuncionalidad('validar-suscripciones:recibo') && (
+                  <button type="button" className="ghost" onClick={() => void verRecibo(row)}>Ver recibo</button>
                 )}
-                {row.estado === 'ACTIVO' && row.reciboValidado && !row.vigenciaAmpliada && puedeFuncionalidad('validar-suscripciones:ampliar') && (
-                  <button type="button" disabled={ocupadoId === row.id} onClick={() => void ampliar(row)}>
-                    Ampliar vigencia
-                  </button>
-                )}
-                {row.estado === 'ACTIVO' && puedeFuncionalidad('validar-suscripciones:inactivar') && (
-                  <button type="button" className="ghost" disabled={ocupadoId === row.id} onClick={() => void inactivar(row)}>
-                    Inactivar
-                  </button>
-                )}
-                {row.estado === 'INACTIVO' && puedeFuncionalidad('validar-suscripciones:activar') && (
-                  <button type="button" disabled={ocupadoId === row.id} onClick={() => void activar(row)}>
-                    Activar
-                  </button>
+                {puedeFuncionalidad('validar-suscripciones:detalle') && (
+                  <button type="button" className="ghost" onClick={() => void verDetalle(row)}>Ver detalle</button>
                 )}
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={13}>No hay suscripciones.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={6}>No hay suscripciones.</td></tr>}
         </tbody>
       </table>
+      {detalle && (
+        <section className="detalle-suscripcion" aria-labelledby="detalle-suscripcion-titulo">
+          <h2 id="detalle-suscripcion-titulo">Detalle de la suscripción</h2>
+          <dl>
+            <div><dt>Liga</dt><dd>{detalle.nombreLiga}</dd></div>
+            <div><dt>Correo</dt><dd>{detalle.correo}</dd></div>
+            <div><dt>Plan</dt><dd>{nombrePlan(detalle)}</dd></div>
+            <div><dt>Fecha de suscripción</dt><dd>{fechaTexto(detalle.fechaCreacion)}</dd></div>
+            <div><dt>Fecha de creación</dt><dd>{fechaTexto(detalle.fechaCreacion)}</dd></div>
+            <div><dt>Estado</dt><dd>{etiquetaEstado(detalle.estado)}</dd></div>
+            <div><dt>Usuario</dt><dd>{detalle.nombreUsuario}</dd></div>
+            <div><dt>Nombres</dt><dd>{detalle.nombres}</dd></div>
+            <div><dt>Cédula</dt><dd>{detalle.cedula}</dd></div>
+            <div><dt>Periodo</dt><dd>{etiquetaPeriodo(detalle.periodoVigencia)}</dd></div>
+            <div><dt>Precio</dt><dd>{precioTexto(detalle.precio)}</dd></div>
+            <div><dt>Método de pago</dt><dd>{detalle.metodoPago}</dd></div>
+            <div><dt>Recibo</dt><dd>{detalle.reciboNombre}</dd></div>
+            <div><dt>Tipo de recibo</dt><dd>{detalle.reciboTipo}</dd></div>
+            <div><dt>Recibo validado</dt><dd>{siNo(detalle.reciboValidado)}</dd></div>
+            <div><dt>Fecha de validación</dt><dd>{fechaTexto(detalle.fechaValidacion)}</dd></div>
+            <div><dt>Usuario de validación</dt><dd>{detalle.usuarioValidacion}</dd></div>
+            <div><dt>Vigencia ampliada</dt><dd>{siNo(detalle.vigenciaAmpliada)}</dd></div>
+            <div><dt>Fecha de ampliación</dt><dd>{fechaTexto(detalle.fechaAmpliacion)}</dd></div>
+            <div><dt>Fecha de modificación</dt><dd>{fechaTexto(detalle.fechaModificacion)}</dd></div>
+            <div><dt>Usuario de creación</dt><dd>{detalle.usuarioCreacion}</dd></div>
+            <div><dt>Usuario de modificación</dt><dd>{detalle.usuarioModificacion}</dd></div>
+            <div><dt>Identificador</dt><dd>{detalle.id}</dd></div>
+            <div><dt>Identificador del plan</dt><dd>{detalle.idPlanSuscripcion}</dd></div>
+            <div><dt>Identificador del usuario</dt><dd>{detalle.idUsuario}</dd></div>
+            <div><dt>Identificador de la liga</dt><dd>{detalle.idLiga}</dd></div>
+          </dl>
+          <div className="actions">
+            {detalle.estado === 'ACTIVO' && !detalle.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
+              <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>
+                Validar recibo
+              </button>
+            )}
+            {detalle.estado === 'ACTIVO' && detalle.reciboValidado && !detalle.vigenciaAmpliada && puedeFuncionalidad('validar-suscripciones:ampliar') && (
+              <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void ampliar(detalle)}>
+                Ampliar vigencia
+              </button>
+            )}
+            {detalle.estado === 'ACTIVO' && puedeFuncionalidad('validar-suscripciones:inactivar') && (
+              <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void inactivar(detalle)}>
+                Inactivar
+              </button>
+            )}
+            {detalle.estado === 'INACTIVO' && puedeFuncionalidad('validar-suscripciones:activar') && (
+              <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void activar(detalle)}>
+                Activar
+              </button>
+            )}
+            <button type="button" className="ghost" onClick={() => setDetalle(null)}>Cerrar</button>
+          </div>
+        </section>
+      )}
+      {recibo && (
+        <div className="modal-fondo" role="presentation" onClick={cerrarRecibo}>
+          <div className="modal recibo-suscripcion" role="dialog" aria-modal="true" aria-labelledby="recibo-suscripcion-titulo" onClick={(event) => event.stopPropagation()}>
+            <h2 id="recibo-suscripcion-titulo">Recibo</h2>
+            <p className="resultado">{recibo.nombre}</p>
+            {recibo.tipo.startsWith('image/') ? (
+              <img src={recibo.url} alt={recibo.nombre} />
+            ) : (
+              <iframe title={recibo.nombre} src={recibo.url} />
+            )}
+            <button type="button" className="ghost" onClick={cerrarRecibo}>Cerrar</button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
