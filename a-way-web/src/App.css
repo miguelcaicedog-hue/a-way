@@ -715,12 +715,17 @@ td.numero {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
 }
 
 .actions button,
 button.ghost {
   margin: 0;
+}
+
+.catalog td.actions button {
+  white-space: nowrap;
 }
 
 button.ghost {
@@ -2446,6 +2451,12 @@ button.silbato.boton-penales:disabled {
 
 .workspace.estrecho.resultados {
   width: min(57.96rem, calc(100% - 2rem));
+}
+
+.workspace.estrecho.usuarios {
+  width: min(68rem, calc(100% - 2rem));
+  max-width: calc(100% - 2rem);
+  overflow-x: auto;
 }
 
 .workspace.estrecho .catalog form {
