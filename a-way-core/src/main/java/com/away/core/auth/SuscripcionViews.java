@@ -383,6 +383,80 @@ public class SuscripcionViews {
         }
     }
 
+    public static class MiaView {
+        private final UUID id;
+        private final String nombreLiga;
+        private final UUID idPlanSuscripcion;
+        private final String nombrePlan;
+        private final String periodoVigencia;
+        private final BigDecimal precio;
+        private final java.time.LocalDate validFrom;
+        private final java.time.LocalDate validUntil;
+        private final boolean ligaVencida;
+        private final boolean pagoPendiente;
+        private final String estado;
+
+        public MiaView(UUID id, String nombreLiga, UUID idPlanSuscripcion, String nombrePlan, String periodoVigencia,
+                       BigDecimal precio, java.time.LocalDate validFrom, java.time.LocalDate validUntil,
+                       boolean ligaVencida, boolean pagoPendiente, String estado) {
+            this.id = id;
+            this.nombreLiga = nombreLiga;
+            this.idPlanSuscripcion = idPlanSuscripcion;
+            this.nombrePlan = nombrePlan;
+            this.periodoVigencia = periodoVigencia;
+            this.precio = precio;
+            this.validFrom = validFrom;
+            this.validUntil = validUntil;
+            this.ligaVencida = ligaVencida;
+            this.pagoPendiente = pagoPendiente;
+            this.estado = estado;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public String getNombreLiga() {
+            return nombreLiga;
+        }
+
+        public UUID getIdPlanSuscripcion() {
+            return idPlanSuscripcion;
+        }
+
+        public String getNombrePlan() {
+            return nombrePlan;
+        }
+
+        public String getPeriodoVigencia() {
+            return periodoVigencia;
+        }
+
+        public BigDecimal getPrecio() {
+            return precio;
+        }
+
+        public java.time.LocalDate getValidFrom() {
+            return validFrom;
+        }
+
+        public java.time.LocalDate getValidUntil() {
+            return validUntil;
+        }
+
+        public boolean isLigaVencida() {
+            return ligaVencida;
+        }
+
+        public boolean isPagoPendiente() {
+            return pagoPendiente;
+        }
+
+        public String getEstado() {
+            return estado;
+        }
+    }
+
     public static class ReciboView {
         private final byte[] contenido;
         private final String tipo;

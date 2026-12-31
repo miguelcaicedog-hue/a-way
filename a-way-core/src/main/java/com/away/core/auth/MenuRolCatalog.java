@@ -72,7 +72,9 @@ public final class MenuRolCatalog {
             nodo("opcion:tiktok-videos", "OPCION", "menu:publicaciones"),
             nodo("menu:seguridad", "MENU", null),
             nodo("opcion:segundo-factor", "OPCION", "menu:seguridad"),
-            nodo("opcion:cambio-clave", "OPCION", "menu:seguridad")
+            nodo("opcion:cambio-clave", "OPCION", "menu:seguridad"),
+            nodo("menu:suscripcion", "MENU", null),
+            nodo("opcion:pago-suscripcion", "OPCION", "menu:suscripcion")
     ));
 
     private MenuRolCatalog() {
@@ -132,6 +134,9 @@ public final class MenuRolCatalog {
                 || path.equals("/api/suscripciones/confirmar")
                 || path.equals("/api/suscripciones/reenviar")) {
             return null;
+        }
+        if (path.equals("/api/suscripciones/mia") || path.startsWith("/api/suscripciones/mia/")) {
+            return "pago-suscripcion";
         }
         if (path.equals("/api/suscripciones") || path.startsWith("/api/suscripciones/")) {
             return "validar-suscripciones";

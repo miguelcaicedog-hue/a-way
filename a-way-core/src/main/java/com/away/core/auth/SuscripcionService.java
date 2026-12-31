@@ -313,7 +313,52 @@ public class SuscripcionService {
         suscripcion.setEstado("ACTIVO");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
+        if (pagos.buscarPorSuscripcion(id).size() > 1) {
+            aplicarVigenciaPago(suscripcion, pago, ahora, actor);
+        }
         return vista(suscripciones.save(suscripcion));
+    }
+
+    @Transactional(readOnly = true)
+    public SuscripcionViews.MiaView mia() {
+        return vistaMia(suscripcionMia(exigirAdministrativo()));
+    }
+
+    @Transactional
+    public SuscripcionViews.MiaView registrarPago(UUID idPlanSuscripcion, MultipartFile recibo) {
+        AppUser actor = exigirAdministrativo();
+        Suscripcion suscripcion = suscripcionMia(actor);
+        if (!"ACTIVO".equals(suscripcion.getEstado()) && !"PENDIENTE".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no admite un nuevo pago");
+        }
+        if (pagoPendiente(suscripcion.getId()) != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya hay un pago pendiente de validación");
+        }
+        PlanSuscripcion plan = planActivo(idPlanSuscripcion);
+        ReciboLeido archivo = leerRecibo(recibo);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        PagoSuscripcion pago = new PagoSuscripcion();
+        pago.setId(UUID.randomUUID());
+        pago.setIdSuscripcion(suscripcion.getId());
+        pago.setIdPlanSuscripcion(plan.getId());
+        pago.setMetodoPago("TRANSFERENCIA");
+        pago.setPrecio(plan.getPrecio());
+        pago.setPeriodoVigencia(plan.getPeriodoVigencia());
+        pago.setRecibo(archivo.contenido);
+        pago.setReciboTipo(archivo.tipo);
+        pago.setReciboNombre(archivo.nombre);
+        pago.setReciboValidado(false);
+        pago.setVigenciaAmpliada(false);
+        pago.setFechaCreacion(ahora);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioCreacion(actor.getUsername());
+        pago.setUsuarioModificacion(actor.getUsername());
+        pago.setEstado("ACTIVO");
+        pagos.save(pago);
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor.getUsername());
+        suscripciones.save(suscripcion);
+        return vistaMia(suscripcion);
     }
 
     @Transactional
@@ -382,6 +427,70 @@ public class SuscripcionService {
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
         return vista(suscripciones.save(suscripcion));
+    }
+
+    private void aplicarVigenciaPago(Suscripcion suscripcion, PagoSuscripcion pago, OffsetDateTime ahora, String actor) {
+        League league = leagues.findById(suscripcion.getIdLiga())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
+        LocalDate hoy = ahora.toLocalDate();
+        if (league.getValidUntil() != null && !hoy.isAfter(league.getValidUntil())) {
+            league.setValidUntil(sumarPeriodo(league.getValidUntil(), pago.getPeriodoVigencia()));
+        } else {
+            league.setValidFrom(hoy);
+            league.setValidUntil(sumarPeriodo(hoy, pago.getPeriodoVigencia()));
+        }
+        leagues.save(league);
+        pago.setVigenciaAmpliada(true);
+        pago.setFechaAmpliacion(ahora);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioModificacion(actor);
+        pagos.save(pago);
+    }
+
+    private AppUser exigirAdministrativo() {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        AppUser actor = users.findWithMembershipsByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (actor.isMaster()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el administrativo registra el pago");
+        }
+        boolean administrativo = actor.getMemberships() != null && actor.getMemberships().stream()
+                .anyMatch(membership -> "ADMINISTRATIVO".equals(membership.getRole()));
+        if (!administrativo) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el administrativo registra el pago");
+        }
+        return actor;
+    }
+
+    private Suscripcion suscripcionMia(AppUser actor) {
+        Suscripcion suscripcion = suscripciones.buscarVigentePorUsuario(actor.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La suscripción no existe"));
+        if (!actor.getId().equals(suscripcion.getIdUsuario())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La suscripción no pertenece a este usuario");
+        }
+        return suscripcion;
+    }
+
+    private SuscripcionViews.MiaView vistaMia(Suscripcion suscripcion) {
+        League league = leagues.findById(suscripcion.getIdLiga())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
+        String nombrePlan = planes.findById(suscripcion.getIdPlanSuscripcion())
+                .map(PlanSuscripcion::getNombre)
+                .orElse(suscripcion.getPeriodoVigencia());
+        LocalDate hoy = LocalDate.now();
+        boolean vencida = league.getValidUntil() == null || hoy.isAfter(league.getValidUntil());
+        return new SuscripcionViews.MiaView(
+                suscripcion.getId(),
+                suscripcion.getNombreLiga(),
+                suscripcion.getIdPlanSuscripcion(),
+                nombrePlan,
+                suscripcion.getPeriodoVigencia(),
+                suscripcion.getPrecio(),
+                league.getValidFrom(),
+                league.getValidUntil(),
+                vencida,
+                pagoPendiente(suscripcion.getId()) != null,
+                suscripcion.getEstado());
     }
 
     private void restaurarVigencia(League league, Suscripcion ultima) {

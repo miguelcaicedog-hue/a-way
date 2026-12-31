@@ -103,4 +103,20 @@ class SuscripcionCatalogoTest {
         assertFalse(MenuRolCatalog.opciones().contains("validar-suscripciones"));
         assertNull(MenuRolCatalog.buscar("opcion:validar-suscripciones"));
     }
+
+    @Test
+    void nuevoPagoMapeaOpcionYFuncionalidad() {
+        assertTrue(MenuRolCatalog.opciones().contains("pago-suscripcion"));
+        assertEquals("menu:suscripcion", MenuRolCatalog.buscar("opcion:pago-suscripcion").getPadre());
+        assertEquals("pago-suscripcion", MenuRolCatalog.opcionDeRuta("GET", "/api/suscripciones/mia"));
+        assertEquals("pago-suscripcion", MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/mia/pagos"));
+        assertEquals("validar-suscripciones", MenuRolCatalog.opcionDeRuta("GET",
+                "/api/suscripciones/22222222-2222-2222-2222-222222222221"));
+        assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET", "/api/suscripciones/mia", null).isEmpty());
+        assertEquals(List.of("pago-suscripcion:pagar"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("POST", "/api/suscripciones/mia/pagos", null));
+        assertEquals("Proceso", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getCategoria());
+        assertEquals("Pagar", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getEtiqueta());
+        assertEquals("pago-suscripcion", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getOpcion());
+    }
 }
