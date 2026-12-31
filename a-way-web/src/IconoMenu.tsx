@@ -94,6 +94,9 @@
     case 'Administración':
       dibujo = <><circle {...trazo} cx="12" cy="12" r="3" /><path {...trazo} d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5" /></>
       break
+    case 'Suscripción':
+      dibujo = <><rect {...trazo} x="4" y="6" width="16" height="12" rx="1.5" /><path {...trazo} d="M4 10h16M8 14h4" /></>
+      break
     case 'Seguridad':
       dibujo = <><rect {...trazo} x="6" y="11" width="12" height="9" rx="1.5" /><path {...trazo} d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></>
       break

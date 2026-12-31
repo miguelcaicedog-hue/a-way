@@ -164,7 +164,8 @@ const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
   { label: 'Fixture', ids: ['grupos', 'fases', 'clasificacion', 'calendario', 'horarios'] },
   { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador', 'sanciones-equipo'] },
   { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
-  { label: 'Seguridad', ids: ['usuarios', 'planes-suscripcion', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
+  { label: 'Suscripción', ids: ['planes-suscripcion'] },
+  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
 ]
 
 const ACCESOS_INICIALES: SectionId[] = ['resultados', 'horarios', 'tabla', 'goles', 'calendario']
