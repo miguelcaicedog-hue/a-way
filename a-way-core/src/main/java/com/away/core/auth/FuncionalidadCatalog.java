@@ -353,7 +353,8 @@ public final class FuncionalidadCatalog {
         }
         if ("GET".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+")
                 && !path.equals("/api/suscripciones/planes")
-                && !path.equals("/api/suscripciones/mia")) {
+                && !path.equals("/api/suscripciones/mia")
+                && !path.equals("/api/suscripciones/pagos-pendientes")) {
             return uno("validar-suscripciones:detalle");
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/validar")) {
@@ -440,7 +441,8 @@ public final class FuncionalidadCatalog {
                 || path.matches("/api/suscripciones/[^/]+/pagos/[^/]+/recibo")
                 || (path.matches("/api/suscripciones/[^/]+")
                 && !path.equals("/api/suscripciones/planes")
-                && !path.equals("/api/suscripciones/mia"));
+                && !path.equals("/api/suscripciones/mia")
+                && !path.equals("/api/suscripciones/pagos-pendientes"));
     }
 
     private static List<String> inscripcionDeRuta(String opcion, String method, String path) {

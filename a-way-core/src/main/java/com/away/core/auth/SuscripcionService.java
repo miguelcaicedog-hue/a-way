@@ -266,6 +266,25 @@ public class SuscripcionService {
     }
 
     @Transactional(readOnly = true)
+    public List<SuscripcionViews.PagoPendienteView> pagosPendientes() {
+        exigirMaster();
+        List<SuscripcionViews.PagoPendienteView> vista = new java.util.ArrayList<SuscripcionViews.PagoPendienteView>();
+        for (PagoSuscripcion pago : pagos.buscarPendientes()) {
+            Suscripcion suscripcion = suscripciones.findById(pago.getIdSuscripcion()).orElse(null);
+            if (suscripcion == null || "ELIMINADO".equals(suscripcion.getEstado())) {
+                continue;
+            }
+            vista.add(new SuscripcionViews.PagoPendienteView(
+                    suscripcion.getId(),
+                    pago.getId(),
+                    suscripcion.getNombreLiga(),
+                    pago.getPeriodoVigencia(),
+                    pago.getFechaCreacion()));
+        }
+        return vista;
+    }
+
+    @Transactional(readOnly = true)
     public SuscripcionViews.SuscripcionView detalle(UUID id) {
         exigirMaster();
         return vista(suscripcion(id));

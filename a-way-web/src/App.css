@@ -919,7 +919,90 @@ button.foto-jugador {
 .session .reloj {
   align-self: center;
   color: white;
-  padding: 0 80px;
+  padding: 0 0.4rem 0 80px;
+}
+
+.alerta-pagos {
+  position: relative;
+  align-self: center;
+}
+
+.session .alerta-pagos-boton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: white;
+}
+
+.session .alerta-pagos-boton svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.session .alerta-pagos-boton.pendiente {
+  color: #ff4d4d;
+}
+
+.alerta-pagos-cantidad {
+  position: absolute;
+  top: -0.15rem;
+  right: -0.2rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  background: #d32020;
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+.alerta-pagos-lista {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 20;
+  min-width: 16rem;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 8px 20px rgb(16 42 67 / 18%);
+}
+
+.alerta-pagos-lista p {
+  margin: 0.35rem 0.45rem;
+  color: #163a5f;
+}
+
+.session .alerta-pagos-lista button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  background: transparent;
+  color: #163a5f;
+  text-align: left;
+}
+
+.session .alerta-pagos-lista button:hover {
+  background: #e7eef5;
 }
 
 .workspace {

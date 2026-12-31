@@ -611,6 +611,51 @@ class SuscripcionServiceTest {
     }
 
     @Test
+    void pagosPendientesOrdenaDelMasAntiguo() {
+        autenticarMaster();
+        Suscripcion primera = suscripcionConfirmada();
+        primera.setNombreLiga("Liga Norte");
+        Suscripcion renovacion = suscripcionConfirmada();
+        renovacion.setId(UUID.fromString("44444444-4444-4444-4444-444444444442"));
+        renovacion.setNombreLiga("Liga Sur");
+        renovacion.setEstado("ACTIVO");
+        PagoSuscripcion antiguo = pagoPendiente();
+        antiguo.setFechaCreacion(OffsetDateTime.parse("2026-12-01T10:00:00Z"));
+        antiguo.setPeriodoVigencia("MENSUAL");
+        PagoSuscripcion nuevo = pagoPendiente();
+        nuevo.setId(PAGO_NUEVO_ID);
+        nuevo.setIdSuscripcion(renovacion.getId());
+        nuevo.setPeriodoVigencia("ANUAL");
+        nuevo.setFechaCreacion(OffsetDateTime.parse("2026-12-20T10:00:00Z"));
+        PagoSuscripcion validado = pagoPendiente();
+        validado.setId(UUID.fromString("66666666-6666-6666-6666-666666666663"));
+        validado.setReciboValidado(true);
+        when(pagos.buscarPendientes()).thenReturn(Arrays.asList(antiguo, nuevo));
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(primera));
+        when(suscripciones.findById(renovacion.getId())).thenReturn(Optional.of(renovacion));
+
+        List<SuscripcionViews.PagoPendienteView> lista = service.pagosPendientes();
+
+        assertEquals(2, lista.size());
+        assertEquals(antiguo.getId(), lista.get(0).getIdPago());
+        assertEquals("Liga Norte", lista.get(0).getNombreLiga());
+        assertEquals("MENSUAL", lista.get(0).getPeriodoVigencia());
+        assertEquals(nuevo.getId(), lista.get(1).getIdPago());
+        assertEquals("Liga Sur", lista.get(1).getNombreLiga());
+        assertEquals("ANUAL", lista.get(1).getPeriodoVigencia());
+        assertEquals(SUSCRIPCION_ID, lista.get(0).getIdSuscripcion());
+        assertEquals(renovacion.getId(), lista.get(1).getIdSuscripcion());
+    }
+
+    @Test
+    void noMasterNoListaPagosPendientes() {
+        master.setMaster(false);
+        autenticarMaster();
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.pagosPendientes());
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+    }
+
+    @Test
     void noMasterNoListaSuscripciones() {
         master.setMaster(false);
         autenticarMaster();

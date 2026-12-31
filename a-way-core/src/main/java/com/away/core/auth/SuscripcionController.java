@@ -71,6 +71,11 @@ public class SuscripcionController {
         return suscripciones.registrarPago(idPlanSuscripcion, recibo);
     }
 
+    @GetMapping("/pagos-pendientes")
+    public List<SuscripcionViews.PagoPendienteView> pagosPendientes() {
+        return suscripciones.pagosPendientes();
+    }
+
     @GetMapping
     public List<SuscripcionViews.SuscripcionView> listar(@RequestParam(required = false) String nombreLiga,
                                                          @RequestParam(required = false) String cedula,

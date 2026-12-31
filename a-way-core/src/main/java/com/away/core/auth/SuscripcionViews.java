@@ -457,6 +457,43 @@ public class SuscripcionViews {
         }
     }
 
+    public static class PagoPendienteView {
+        private final UUID idSuscripcion;
+        private final UUID idPago;
+        private final String nombreLiga;
+        private final String periodoVigencia;
+        private final java.time.OffsetDateTime fechaCreacion;
+
+        public PagoPendienteView(UUID idSuscripcion, UUID idPago, String nombreLiga, String periodoVigencia,
+                                 java.time.OffsetDateTime fechaCreacion) {
+            this.idSuscripcion = idSuscripcion;
+            this.idPago = idPago;
+            this.nombreLiga = nombreLiga;
+            this.periodoVigencia = periodoVigencia;
+            this.fechaCreacion = fechaCreacion;
+        }
+
+        public UUID getIdSuscripcion() {
+            return idSuscripcion;
+        }
+
+        public UUID getIdPago() {
+            return idPago;
+        }
+
+        public String getNombreLiga() {
+            return nombreLiga;
+        }
+
+        public String getPeriodoVigencia() {
+            return periodoVigencia;
+        }
+
+        public java.time.OffsetDateTime getFechaCreacion() {
+            return fechaCreacion;
+        }
+    }
+
     public static class ReciboView {
         private final byte[] contenido;
         private final String tipo;

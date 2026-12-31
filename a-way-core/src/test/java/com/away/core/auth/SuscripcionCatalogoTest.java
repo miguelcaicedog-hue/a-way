@@ -119,4 +119,11 @@ class SuscripcionCatalogoTest {
         assertEquals("Pagar", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getEtiqueta());
         assertEquals("pago-suscripcion", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getOpcion());
     }
+
+    @Test
+    void pagosPendientesQuedanEnValidarSuscripciones() {
+        assertEquals("validar-suscripciones",
+                MenuRolCatalog.opcionDeRuta("GET", "/api/suscripciones/pagos-pendientes"));
+        assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET", "/api/suscripciones/pagos-pendientes", null).isEmpty());
+    }
 }

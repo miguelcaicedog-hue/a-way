@@ -157,7 +157,15 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
   }
 }
 
-export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
+export function ValidarSuscripcionesScreen({
+  profile,
+  idSuscripcionInicial,
+  onPendientesCambio,
+}: {
+  profile: Profile
+  idSuscripcionInicial?: string
+  onPendientesCambio?: () => void
+}) {
   const [rows, setRows] = useState<Suscripcion[]>([])
   const [planes, setPlanes] = useState<Record<string, string>>({})
   const [filtroLiga, setFiltroLiga] = useState('')
@@ -203,8 +211,17 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
       setRows([])
       return
     }
-    cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado).catch((reason: Error) => setError(reason.message))
-  }, [profile.master])
+    cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+      .then(() => {
+        if (!idSuscripcionInicial) {
+          return undefined
+        }
+        return api<Record<string, unknown>>(`/api/suscripciones/${idSuscripcionInicial}`).then((body) => {
+          setDetalle(normalizar(body ?? {}))
+        })
+      })
+      .catch((reason: Error) => setError(reason.message))
+  }, [profile.master, idSuscripcionInicial])
 
   useEffect(() => {
     return () => {
@@ -268,6 +285,7 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
     try {
       await api(`/api/suscripciones/${row.id}/validar`, { method: 'POST' })
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+      onPendientesCambio?.()
       if (detalle?.id === row.id) await verDetalle(row)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo validar el recibo')
