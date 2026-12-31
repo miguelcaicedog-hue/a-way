@@ -44,6 +44,7 @@ public class AuthController {
     private final UsuarioService usuarios;
     private final MenuRolService menuRoles;
     private final OlvideClaveService olvideClave;
+    private final SegundoFactorService segundoFactor;
     private final int sessionTimeoutMinutes;
 
     public AuthController(UserDetailsService userDetailsService,
@@ -52,6 +53,7 @@ public class AuthController {
                           UsuarioService usuarios,
                           MenuRolService menuRoles,
                           OlvideClaveService olvideClave,
+                          SegundoFactorService segundoFactor,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
         this.userDetailsService = userDetailsService;
         this.passwords = passwords;
@@ -59,11 +61,12 @@ public class AuthController {
         this.usuarios = usuarios;
         this.menuRoles = menuRoles;
         this.olvideClave = olvideClave;
+        this.segundoFactor = segundoFactor;
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
     }
 
     @PostMapping("/login")
-    public UserProfile login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    public Object login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         String identificador = request.getUsername() == null ? "" : request.getUsername().trim();
         AppUser autenticado = users.buscarPorUsuarioOCorreo(identificador)
                 .orElseThrow(() -> new BadCredentialsException("Usuario o clave incorrectos"));
@@ -83,16 +86,31 @@ public class AuthController {
             throw new BadCredentialsException("Usuario o clave incorrectos");
         }
         boolean ingresoTemporal = !claveNormal && claveTemporalVigente;
-        UserDetails details = userDetailsService.loadUserByUsername(autenticado.getUsername());
-        Authentication authentication = new UsernamePasswordAuthenticationToken(
-                details, clave, details.getAuthorities());
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
-        HttpSession session = httpRequest.getSession(true);
-        session.setAttribute("SPRING_SECURITY_CONTEXT", context);
-        session.setAttribute(OlvideClaveService.SESION_CLAVE_TEMPORAL, ingresoTemporal);
-        return profile(autenticado.getUsername(), httpRequest);
+        if (segundoFactor.estaActivo(autenticado)) {
+            SecurityContextHolder.clearContext();
+            segundoFactor.iniciarPendiente(httpRequest, autenticado, ingresoTemporal);
+            return new SegundoFactorViews.PendienteLogin();
+        }
+        segundoFactor.cancelarPendiente(httpRequest);
+        return abrirSesion(autenticado, clave, ingresoTemporal, httpRequest);
+    }
+
+    @PostMapping("/segundo-factor")
+    public UserProfile completarSegundoFactor(@RequestBody SegundoFactorViews.CodigoRequest request,
+                                              HttpServletRequest httpRequest) {
+        SegundoFactorService.Desafio desafio = segundoFactor.desafioVigente(httpRequest);
+        if (desafio == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "El ingreso de segundo factor venció");
+        }
+        boolean ingresoTemporal = desafio.isIngresoTemporal();
+        String codigo = request == null ? null : request.getCodigo();
+        AppUser autenticado = segundoFactor.completarPendiente(httpRequest, codigo);
+        return abrirSesion(autenticado, null, ingresoTemporal, httpRequest);
+    }
+
+    @PostMapping("/cancelar-segundo-factor")
+    public void cancelarSegundoFactor(HttpServletRequest httpRequest) {
+        segundoFactor.cancelarPendiente(httpRequest);
     }
 
     @PostMapping("/logout")
@@ -102,6 +120,21 @@ public class AuthController {
         if (session != null) {
             session.invalidate();
         }
+    }
+
+    private UserProfile abrirSesion(AppUser autenticado, String clave, boolean ingresoTemporal,
+                                    HttpServletRequest httpRequest) {
+        UserDetails details = userDetailsService.loadUserByUsername(autenticado.getUsername());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                details, clave, details.getAuthorities());
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        HttpSession session = httpRequest.getSession(true);
+        session.setAttribute("SPRING_SECURITY_CONTEXT", context);
+        session.setAttribute(OlvideClaveService.SESION_CLAVE_TEMPORAL, ingresoTemporal);
+        session.removeAttribute(SegundoFactorService.SESION_PENDIENTE);
+        return profile(autenticado.getUsername(), httpRequest);
     }
 
     @ExceptionHandler({BadCredentialsException.class, DisabledException.class})
