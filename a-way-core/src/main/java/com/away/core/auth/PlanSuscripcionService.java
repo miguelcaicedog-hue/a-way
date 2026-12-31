@@ -88,7 +88,10 @@ public class PlanSuscripcionService {
     }
 
     private void asegurarUnico(String nombre, UUID excepto) {
-        if (planes.contarNombre(nombre, excepto) > 0) {
+        long coincidencias = excepto == null
+                ? planes.contarNombre(nombre)
+                : planes.contarNombreExcepto(nombre, excepto);
+        if (coincidencias > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ya existe un plan con ese nombre");
         }
     }

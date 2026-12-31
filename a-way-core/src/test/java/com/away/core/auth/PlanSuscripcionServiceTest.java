@@ -49,13 +49,41 @@ class PlanSuscripcionServiceTest {
     @Test
     void masterCreaPlan() {
         autenticar("master", master);
-        when(planes.contarNombre("Plan mensual", null)).thenReturn(0L);
+        when(planes.contarNombre("Plan mensual")).thenReturn(0L);
         PlanSuscripcionViews.PlanRequest request = pedido("Plan mensual", "MENSUAL", "15.50", "ACTIVO");
         PlanSuscripcionViews.PlanView vista = service.crear(request);
         assertEquals("Plan mensual", vista.getNombre());
         assertEquals("MENSUAL", vista.getPeriodoVigencia());
         assertEquals(new BigDecimal("15.50"), vista.getPrecio());
         assertEquals("ACTIVO", vista.getEstado());
+    }
+
+    @Test
+    void masterRechazaNombreDuplicado() {
+        autenticar("master", master);
+        when(planes.contarNombre("Plan mensual")).thenReturn(1L);
+        PlanSuscripcionViews.PlanRequest request = pedido("Plan mensual", "MENSUAL", "15.50", "ACTIVO");
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.crear(request));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("Ya existe un plan con ese nombre", error.getReason());
+    }
+
+    @Test
+    void masterEditaPlan() {
+        autenticar("master", master);
+        UUID id = UUID.fromString("22222222-2222-2222-2222-222222222221");
+        PlanSuscripcion plan = new PlanSuscripcion();
+        plan.setId(id);
+        plan.setNombre("Plan mensual");
+        plan.setPeriodoVigencia("MENSUAL");
+        plan.setPrecio(new BigDecimal("15.50"));
+        plan.setEstado("ACTIVO");
+        when(planes.findById(id)).thenReturn(Optional.of(plan));
+        when(planes.contarNombreExcepto("Plan anual", id)).thenReturn(0L);
+        PlanSuscripcionViews.PlanView vista = service.actualizar(id, pedido("Plan anual", "ANUAL", "120.00", "ACTIVO"));
+        assertEquals("Plan anual", vista.getNombre());
+        assertEquals("ANUAL", vista.getPeriodoVigencia());
+        assertEquals(new BigDecimal("120.00"), vista.getPrecio());
     }
 
     @Test
