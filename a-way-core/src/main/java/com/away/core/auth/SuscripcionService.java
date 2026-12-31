@@ -83,7 +83,8 @@ public class SuscripcionService {
         String nombresOk = textoObligatorio(nombres, 160, "Los nombres son obligatorios");
         String cedulaOk = cedula(cedula);
         String correoOk = correo(correoTexto);
-        String ligaOk = textoObligatorio(nombreLiga, 160, "El nombre de la liga es obligatorio");
+        String ligaOk = textoObligatorio(nombreLiga, 160, "El nombre de la liga es obligatorio")
+                .toUpperCase(Locale.ROOT);
         String usuarioOk = usuario(nombreUsuario);
         String clave = password == null ? "" : password;
         claves.validarNueva(clave);
@@ -592,7 +593,7 @@ public class SuscripcionService {
         if (texto.isEmpty() || texto.length() > 80) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El usuario es obligatorio");
         }
-        return texto;
+        return texto.toLowerCase(Locale.ROOT);
     }
 
     private static final class ReciboLeido {

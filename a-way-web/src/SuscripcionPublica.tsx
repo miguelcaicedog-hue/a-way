@@ -107,6 +107,7 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
   const [nombreLiga, setNombreLiga] = useState('')
   const [nombreUsuario, setNombreUsuario] = useState('')
   const [password, setPassword] = useState('')
+  const [verPassword, setVerPassword] = useState(false)
   const [recibo, setRecibo] = useState<File | null>(null)
   const [idSuscripcionPendiente, setIdSuscripcionPendiente] = useState('')
   const [token, setToken] = useState('')
@@ -248,8 +249,8 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
       body.append('nombres', nombres.trim())
       body.append('cedula', cedula.trim())
       body.append('correo', correo.trim())
-      body.append('nombreLiga', nombreLiga.trim())
-      body.append('nombreUsuario', nombreUsuario.trim())
+      body.append('nombreLiga', nombreLiga.trim().toLocaleUpperCase('es'))
+      body.append('nombreUsuario', nombreUsuario.trim().toLocaleLowerCase('es'))
       body.append('password', password)
       body.append('metodoPago', 'TRANSFERENCIA')
       body.append('recibo', recibo)
@@ -402,7 +403,13 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
         <form onSubmit={continuarLiga}>
           <label>
             Nombre de la liga
-            <input value={nombreLiga} maxLength={160} required onChange={(event) => setNombreLiga(event.target.value)} />
+            <input
+              value={nombreLiga}
+              maxLength={160}
+              required
+              autoCapitalize="characters"
+              onChange={(event) => setNombreLiga(event.target.value.toLocaleUpperCase('es'))}
+            />
           </label>
           {error && <p className="down">{error}</p>}
           <button type="submit">Continuar</button>
@@ -422,19 +429,25 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
               value={nombreUsuario}
               maxLength={80}
               autoComplete="username"
+              autoCapitalize="none"
               required
-              onChange={(event) => setNombreUsuario(event.target.value)}
+              onChange={(event) => setNombreUsuario(event.target.value.toLocaleLowerCase('es'))}
             />
           </label>
           <label>
             Contraseña
-            <input
-              type="password"
-              value={password}
-              autoComplete="new-password"
-              required
-              onChange={(event) => setPassword(event.target.value)}
-            />
+            <span className="clave-linea">
+              <input
+                type={verPassword ? 'text' : 'password'}
+                value={password}
+                autoComplete="new-password"
+                required
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <button type="button" className="ghost" onClick={() => setVerPassword((valor) => !valor)}>
+                {verPassword ? 'Ocultar' : 'Ver'}
+              </button>
+            </span>
           </label>
           {password.length > 0 && pendientesClave.length > 0 && (
             <ul className="clave-requisitos">

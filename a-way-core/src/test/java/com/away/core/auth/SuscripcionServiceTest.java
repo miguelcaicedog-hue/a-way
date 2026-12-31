@@ -130,6 +130,18 @@ class SuscripcionServiceTest {
     }
 
     @Test
+    void iniciarGuardaUsuarioEnMinusculasYLigaEnMayusculas() {
+        MockMultipartFile recibo = new MockMultipartFile(
+                "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
+        service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+                "NuevoUser", "Clave1!", "TRANSFERENCIA", recibo);
+        ArgumentCaptor<SuscripcionPendiente> captor = ArgumentCaptor.forClass(SuscripcionPendiente.class);
+        verify(pendientes).save(captor.capture());
+        assertEquals("LIGA NORTE", captor.getValue().getNombreLiga());
+        assertEquals("nuevouser", captor.getValue().getNombreUsuario());
+    }
+
+    @Test
     void iniciarExigeUnPlanActivo() {
         ResponseStatusException sinPlan = assertThrows(ResponseStatusException.class, () -> iniciar(null));
         assertEquals(HttpStatus.BAD_REQUEST, sinPlan.getStatus());
