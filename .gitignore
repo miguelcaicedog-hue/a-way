@@ -7,3 +7,4 @@
 backups/
 BUILD_NUMBER
 .tmp.driveupload/
+DML/2026-*.sql
