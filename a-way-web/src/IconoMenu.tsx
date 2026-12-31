@@ -106,6 +106,9 @@
     case 'Planes':
       dibujo = <><rect {...trazo} x="4" y="5" width="16" height="14" rx="1.5" /><path {...trazo} d="M8 9h8M8 12h8M8 15h5" /></>
       break
+    case 'Validar suscripciones':
+      dibujo = <><rect {...trazo} x="5" y="3" width="14" height="18" rx="1.5" /><path {...trazo} d="M8 8h8M8 12h5" /><path {...trazo} d="m9 16 2 2 4-4" /></>
+      break
     case 'Menú Roles':
       dibujo = <><path {...trazo} d="M9 7h10M9 12h10M9 17h10" /><path {...trazo} d="m4 7 1.2 1.2L7.5 6M4 12l1.2 1.2L7.5 11M4 17l1.2 1.2L7.5 16" /></>
       break

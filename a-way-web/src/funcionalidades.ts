@@ -42,6 +42,8 @@ function cargaInscripcion(opcion: string): Funcionalidad[] {
 
 export const FUNCIONALIDADES: Funcionalidad[] = [
   ...mantenimiento('planes-suscripcion'),
+  item('validar-suscripciones:validar', 'validar-suscripciones', 'Proceso', 'Validar recibo'),
+  item('validar-suscripciones:ampliar', 'validar-suscripciones', 'Proceso', 'Ampliar vigencia'),
   ...mantenimiento('ligas'),
   item('ligas:tiktok-conectar', 'ligas', 'TikTok', 'Conectar/Cambiar cuenta'),
   item('ligas:tiktok-desconectar', 'ligas', 'TikTok', 'Desconectar'),

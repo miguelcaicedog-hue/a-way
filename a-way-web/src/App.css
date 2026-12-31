@@ -48,6 +48,16 @@ main {
   margin-bottom: auto;
 }
 
+.login-screen.suscripcion {
+  overflow-y: auto;
+}
+
+.login-screen.suscripcion main {
+  width: min(28rem, calc(100% - 2rem));
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
 .login-logo {
   display: flex;
   justify-content: center;
