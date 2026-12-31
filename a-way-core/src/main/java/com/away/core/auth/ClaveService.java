@@ -58,6 +58,14 @@ public class ClaveService {
         users.save(user);
     }
 
+    @Transactional(readOnly = true)
+    public void validarNueva(String clave) {
+        List<String> faltan = faltantes(clave, vigente());
+        if (!faltan.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(" ", faltan));
+        }
+    }
+
     public List<String> faltantes(String clave, PoliticaClave politica) {
         String texto = clave == null ? "" : clave;
         List<String> faltan = new ArrayList<>();

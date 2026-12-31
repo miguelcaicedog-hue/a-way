@@ -25,6 +25,9 @@ public class PlanSuscripcion {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal precio;
 
+    @Column(nullable = false)
+    private Integer orden;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
 
@@ -70,6 +73,14 @@ public class PlanSuscripcion {
 
     public void setPrecio(BigDecimal precio) {
         this.precio = precio;
+    }
+
+    public Integer getOrden() {
+        return orden;
+    }
+
+    public void setOrden(Integer orden) {
+        this.orden = orden;
     }
 
     public OffsetDateTime getFechaCreacion() {

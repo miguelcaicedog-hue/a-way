@@ -93,6 +93,24 @@ public class CompetitionService {
         League league = new League();
         league.setId(UUID.randomUUID());
         applyLeague(league, request);
+        persistirLigaConDefaults(league, currentUser().getUsername());
+        return leagueView(league);
+    }
+
+    public League crearLigaParaSuscripcion(String nombre, LocalDate validFrom, LocalDate validUntil, String actor) {
+        assertDateOrder(validFrom, validUntil, "La vigencia final no puede ser anterior a la inicial");
+        League league = new League();
+        league.setId(UUID.randomUUID());
+        league.setName(nombre.trim());
+        league.setValidFrom(validFrom);
+        league.setValidUntil(validUntil);
+        league.setActive(true);
+        league.setImagenPlantilla("fondo-default.jpg");
+        persistirLigaConDefaults(league, actor);
+        return league;
+    }
+
+    private void persistirLigaConDefaults(League league, String actor) {
         leagues.save(league);
         LeagueSettings defaults = new LeagueSettings();
         defaults.setLeagueId(league.getId());
@@ -100,10 +118,9 @@ public class CompetitionService {
         defaults.setFairPlayYellowPoints(1);
         defaults.setFairPlayRedPoints(3);
         settings.save(defaults);
-        suspensiones.crearDefecto(league.getId());
-        tarjetas.sembrar(league.getId());
-        formatos.crear(league.getId());
-        return leagueView(league);
+        suspensiones.crearDefecto(league.getId(), actor);
+        tarjetas.sembrar(league.getId(), actor);
+        formatos.crear(league.getId(), actor);
     }
 
     public LeagueView updateLeague(UUID id, LeagueRequest request) {

@@ -1,0 +1,499 @@
+package com.away.core.auth;
+
+import com.away.core.competition.CompetitionService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class SuscripcionServiceTest {
+
+    private static final UUID PLAN_ID = UUID.fromString("22222222-2222-2222-2222-222222222221");
+    private static final UUID PENDIENTE_ID = UUID.fromString("33333333-3333-3333-3333-333333333331");
+    private static final UUID SUSCRIPCION_ID = UUID.fromString("44444444-4444-4444-4444-444444444441");
+    private static final UUID LIGA_ID = UUID.fromString("55555555-5555-5555-5555-555555555551");
+
+    private PlanSuscripcionRepository planes;
+    private SuscripcionPendienteRepository pendientes;
+    private SuscripcionRepository suscripciones;
+    private AppUserRepository users;
+    private LeagueMembershipRepository memberships;
+    private UsuarioLeagueRepository leagues;
+    private CompetitionService competition;
+    private ClaveService claves;
+    private CorreoService correo;
+    private PasswordEncoder passwords;
+    private SuscripcionService service;
+    private AppUser master;
+    private PlanSuscripcion plan;
+
+    @BeforeEach
+    void preparar() {
+        planes = mock(PlanSuscripcionRepository.class);
+        pendientes = mock(SuscripcionPendienteRepository.class);
+        suscripciones = mock(SuscripcionRepository.class);
+        users = mock(AppUserRepository.class);
+        memberships = mock(LeagueMembershipRepository.class);
+        leagues = mock(UsuarioLeagueRepository.class);
+        competition = mock(CompetitionService.class);
+        claves = mock(ClaveService.class);
+        correo = mock(CorreoService.class);
+        passwords = mock(PasswordEncoder.class);
+        service = new SuscripcionService(planes, pendientes, suscripciones, users, memberships, leagues,
+                competition, claves, correo, passwords);
+        master = new AppUser();
+        master.setUsername("master");
+        master.setMaster(true);
+        plan = new PlanSuscripcion();
+        plan.setId(PLAN_ID);
+        plan.setNombre("Plan mensual");
+        plan.setPeriodoVigencia("MENSUAL");
+        plan.setPrecio(new BigDecimal("15.50"));
+        plan.setOrden(1);
+        plan.setEstado("ACTIVO");
+        when(planes.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        when(pendientes.save(any(SuscripcionPendiente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(suscripciones.save(any(Suscripcion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(users.save(any(AppUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(memberships.save(any(LeagueMembership.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(leagues.save(any(League.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(passwords.encode(anyString())).thenAnswer(invocation -> "hash:" + invocation.getArgument(0));
+        when(passwords.matches(anyString(), anyString())).thenAnswer(invocation ->
+                ("hash:" + invocation.getArgument(0)).equals(invocation.getArgument(1)));
+        when(correo.enviarTokenSuscripcion(anyString(), anyString(), anyString())).thenReturn(true);
+        when(pendientes.buscarVigentePorCorreo(anyString())).thenReturn(Optional.empty());
+        when(pendientes.buscarVigentePorCedula(anyString())).thenReturn(Optional.empty());
+        when(pendientes.buscarVigentePorUsuario(anyString())).thenReturn(Optional.empty());
+        when(suscripciones.buscarVigentePorCorreo(anyString())).thenReturn(Optional.empty());
+        when(suscripciones.buscarVigentePorCedula(anyString())).thenReturn(Optional.empty());
+        when(suscripciones.buscarVigentePorUsuario(anyString())).thenReturn(Optional.empty());
+    }
+
+    @AfterEach
+    void limpiar() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void planesActivosSeOrdenanPorOrden() {
+        PlanSuscripcion anual = new PlanSuscripcion();
+        anual.setId(UUID.fromString("22222222-2222-2222-2222-222222222222"));
+        anual.setNombre("Plan anual");
+        anual.setPeriodoVigencia("ANUAL");
+        anual.setPrecio(new BigDecimal("120.00"));
+        anual.setOrden(2);
+        anual.setEstado("ACTIVO");
+        PlanSuscripcion mensual = new PlanSuscripcion();
+        mensual.setId(PLAN_ID);
+        mensual.setNombre("Plan mensual");
+        mensual.setPeriodoVigencia("MENSUAL");
+        mensual.setPrecio(new BigDecimal("15.50"));
+        mensual.setOrden(1);
+        mensual.setEstado("ACTIVO");
+        when(planes.findByEstadoOrderByOrdenAscNombreAsc("ACTIVO")).thenReturn(Arrays.asList(anual, mensual));
+
+        List<SuscripcionViews.PlanPublicoView> lista = service.planesActivos();
+
+        assertEquals(2, lista.size());
+        assertEquals(Integer.valueOf(1), lista.get(0).getOrden());
+        assertEquals("Plan mensual", lista.get(0).getNombre());
+        assertEquals(Integer.valueOf(2), lista.get(1).getOrden());
+        assertEquals("Plan anual", lista.get(1).getNombre());
+    }
+
+    @Test
+    void iniciarGuardaUsuarioEnMinusculasYLigaEnMayusculas() {
+        MockMultipartFile recibo = new MockMultipartFile(
+                "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
+        service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+                "NuevoUser", "Clave1!", "TRANSFERENCIA", recibo);
+        ArgumentCaptor<SuscripcionPendiente> captor = ArgumentCaptor.forClass(SuscripcionPendiente.class);
+        verify(pendientes).save(captor.capture());
+        assertEquals("LIGA NORTE", captor.getValue().getNombreLiga());
+        assertEquals("nuevouser", captor.getValue().getNombreUsuario());
+    }
+
+    @Test
+    void iniciarExigeUnPlanActivo() {
+        ResponseStatusException sinPlan = assertThrows(ResponseStatusException.class, () -> iniciar(null));
+        assertEquals(HttpStatus.BAD_REQUEST, sinPlan.getStatus());
+        plan.setEstado("INACTIVO");
+        ResponseStatusException inactivo = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.BAD_REQUEST, inactivo.getStatus());
+        verify(correo, never()).enviarTokenSuscripcion(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void iniciarRechazaCorreoDeUsuarioExistente() {
+        when(users.existsByEmailIgnoreCase("ana@correo.com")).thenReturn(true);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(correo, never()).enviarTokenSuscripcion(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void iniciarRechazaCorreoDePendienteAjeno() {
+        SuscripcionPendiente otro = pendiente("otro", "0990000000", "ana@correo.com");
+        when(pendientes.buscarVigentePorCorreo("ana@correo.com")).thenReturn(Optional.of(otro));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(correo, never()).enviarTokenSuscripcion(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void iniciarRechazaCorreoDeSuscripcionConfirmada() {
+        when(suscripciones.buscarVigentePorCorreo("ana@correo.com")).thenReturn(Optional.of(new Suscripcion()));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+    }
+
+    @Test
+    void iniciarRechazaCedulaDeSuscripcionConfirmada() {
+        when(suscripciones.buscarVigentePorCedula("1710000001")).thenReturn(Optional.of(new Suscripcion()));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+    }
+
+    @Test
+    void iniciarRechazaUsuarioExistente() {
+        when(users.existsByUsernameIgnoreCase("nuevo")).thenReturn(true);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+    }
+
+    @Test
+    void iniciarRechazaCedulaDePendienteAjeno() {
+        SuscripcionPendiente otro = pendiente("otro", "1710000001", "0990000000");
+        when(pendientes.buscarVigentePorCedula("1710000001")).thenReturn(Optional.of(otro));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(correo, never()).enviarTokenSuscripcion(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void iniciarRechazaUsuarioDeSuscripcionConfirmada() {
+        when(suscripciones.buscarVigentePorUsuario("nuevo")).thenReturn(Optional.of(new Suscripcion()));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> iniciar(PLAN_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+    }
+
+    @Test
+    void iniciarReutilizaPendientePropio() {
+        SuscripcionPendiente propio = pendiente("nuevo", "1710000001", "ana@correo.com");
+        when(pendientes.buscarVigentePorCorreo("ana@correo.com")).thenReturn(Optional.of(propio));
+        when(pendientes.buscarVigentePorCedula("1710000001")).thenReturn(Optional.of(propio));
+        when(pendientes.buscarVigentePorUsuario("nuevo")).thenReturn(Optional.of(propio));
+        SuscripcionViews.IniciarView vista = iniciar(PLAN_ID);
+        assertEquals(PENDIENTE_ID, vista.getIdSuscripcionPendiente());
+        ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
+        verify(correo).enviarTokenSuscripcion(eq("ana@correo.com"), eq("Ana Pérez"), token.capture());
+        assertTrue(token.getValue().matches("\\d{4}"));
+    }
+
+    @Test
+    void confirmarRechazaTokenInvalido() {
+        SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
+        pendiente.setHashToken("hash:0123");
+        pendiente.setFechaVenceToken(OffsetDateTime.now().plusMinutes(10));
+        when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "9999"));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        verify(users, never()).save(any(AppUser.class));
+    }
+
+    @Test
+    void confirmarRechazaTokenQueNoTieneCuatroDigitos() {
+        SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
+        pendiente.setHashToken("hash:0123");
+        pendiente.setFechaVenceToken(OffsetDateTime.now().plusMinutes(10));
+        when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
+        ResponseStatusException corto = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "123"));
+        assertEquals(HttpStatus.BAD_REQUEST, corto.getStatus());
+        ResponseStatusException letras = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "ABCD"));
+        assertEquals(HttpStatus.BAD_REQUEST, letras.getStatus());
+        ResponseStatusException largo = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "01234"));
+        assertEquals(HttpStatus.BAD_REQUEST, largo.getStatus());
+        verify(users, never()).save(any(AppUser.class));
+    }
+
+    @Test
+    void confirmarRechazaTokenVencido() {
+        SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
+        pendiente.setHashToken("hash:0123");
+        pendiente.setFechaVenceToken(OffsetDateTime.now().minusMinutes(1));
+        when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.confirmar(PENDIENTE_ID, "0123"));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("El token venció", error.getReason());
+    }
+
+    @Test
+    void confirmarCreaUsuarioYLigaConCatorceDias() {
+        SuscripcionPendiente pendiente = pendiente("nuevo", "1710000001", "ana@correo.com");
+        pendiente.setHashToken("hash:0123");
+        pendiente.setFechaVenceToken(OffsetDateTime.now().plusMinutes(10));
+        pendiente.setHashClave("hash:Clave1!");
+        pendiente.setNombres("Ana Pérez");
+        pendiente.setNombreLiga("Liga Norte");
+        pendiente.setNombreUsuario("nuevo");
+        pendiente.setCorreo("ana@correo.com");
+        pendiente.setCedula("1710000001");
+        pendiente.setIdPlanSuscripcion(PLAN_ID);
+        pendiente.setMetodoPago("TRANSFERENCIA");
+        pendiente.setPrecio(new BigDecimal("15.50"));
+        pendiente.setPeriodoVigencia("MENSUAL");
+        pendiente.setRecibo("%PDF".getBytes());
+        pendiente.setReciboTipo("application/pdf");
+        pendiente.setReciboNombre("recibo.pdf");
+        when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        liga.setName("Liga Norte");
+        LocalDate hoy = LocalDate.now();
+        liga.setValidFrom(hoy);
+        liga.setValidUntil(hoy.plusDays(14));
+        when(competition.crearLigaParaSuscripcion(eq("Liga Norte"), eq(hoy), eq(hoy.plusDays(14)), eq("nuevo")))
+                .thenReturn(liga);
+
+        SuscripcionViews.ConfirmarView vista = service.confirmar(PENDIENTE_ID, "0123");
+
+        assertEquals("nuevo", vista.getNombreUsuario());
+        assertEquals(LIGA_ID, vista.getIdLiga());
+        assertEquals("ELIMINADO", pendiente.getEstado());
+        verify(users).save(any(AppUser.class));
+        verify(memberships).save(any(LeagueMembership.class));
+        verify(competition).crearLigaParaSuscripcion("Liga Norte", hoy, hoy.plusDays(14), "nuevo");
+        verify(suscripciones).save(any(Suscripcion.class));
+    }
+
+    @Test
+    void ampliarSoloDespuesDeValidar() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.ampliar(SUSCRIPCION_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(leagues, never()).save(any(League.class));
+    }
+
+    @Test
+    void noAmpliaDosVeces() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setReciboValidado(true);
+        suscripcion.setVigenciaAmpliada(true);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.ampliar(SUSCRIPCION_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(leagues, never()).save(any(League.class));
+    }
+
+    @Test
+    void ampliarSumaElPeriodoDelPlan() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setReciboValidado(true);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        LocalDate hasta = LocalDate.now().plusDays(14);
+        liga.setValidUntil(hasta);
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.ampliar(SUSCRIPCION_ID);
+
+        assertTrue(vista.isVigenciaAmpliada());
+        assertEquals(hasta.plusMonths(1), liga.getValidUntil());
+        assertFalse(vista.getId() == null);
+    }
+
+    @Test
+    void listarPorDefectoDevuelvePendientes() {
+        autenticarMaster();
+        Suscripcion pendiente = suscripcionConfirmada();
+        pendiente.setNombreLiga("Liga Norte");
+        pendiente.setCedula("1710000001");
+        pendiente.setCorreo("ana@correo.com");
+        pendiente.setReciboValidado(false);
+        when(suscripciones.buscar("", "", "", true, false)).thenReturn(Collections.singletonList(pendiente));
+
+        List<SuscripcionViews.SuscripcionView> lista = service.listar(null, null, null, null);
+
+        assertEquals(1, lista.size());
+        assertFalse(lista.get(0).isReciboValidado());
+        verify(suscripciones).buscar("", "", "", true, false);
+    }
+
+    @Test
+    void listarFiltraLigaCedulaCorreoYValidados() {
+        autenticarMaster();
+        when(suscripciones.buscar("%liga norte%", "%1710%", "%ana@%", true, true))
+                .thenReturn(Collections.emptyList());
+
+        service.listar("Liga Norte", "1710", "ana@", "VALIDADO");
+
+        verify(suscripciones).buscar("%liga norte%", "%1710%", "%ana@%", true, true);
+    }
+
+    @Test
+    void listarTodosNoFiltraValidacion() {
+        autenticarMaster();
+        when(suscripciones.buscar("", "", "", false, false)).thenReturn(Collections.emptyList());
+
+        service.listar("", "", "", "TODOS");
+
+        verify(suscripciones).buscar("", "", "", false, false);
+    }
+
+    @Test
+    void inactivarExpiraLaLiga() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        LocalDate hoy = LocalDate.now();
+        liga.setValidFrom(hoy.minusDays(2));
+        liga.setValidUntil(hoy.plusDays(12));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.inactivar(SUSCRIPCION_ID);
+
+        LocalDate ayer = hoy.minusDays(1);
+        assertEquals("INACTIVO", vista.getEstado());
+        assertEquals(ayer, liga.getValidUntil());
+        assertFalse(liga.getValidUntil().isBefore(liga.getValidFrom()));
+        assertTrue(hoy.isAfter(liga.getValidUntil()));
+        verify(leagues).save(liga);
+    }
+
+    @Test
+    void activarRestauraPruebaDesdeLaConfirmacion() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setEstado("INACTIVO");
+        LocalDate confirmacion = LocalDate.now().minusDays(20);
+        suscripcion.setFechaCreacion(confirmacion.atStartOfDay().atOffset(ZoneOffset.UTC));
+        suscripcion.setVigenciaAmpliada(false);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(suscripciones.buscarPorLiga(LIGA_ID)).thenReturn(Collections.singletonList(suscripcion));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        liga.setValidFrom(LocalDate.now().minusDays(1));
+        liga.setValidUntil(LocalDate.now().minusDays(1));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.activar(SUSCRIPCION_ID);
+
+        assertEquals("ACTIVO", vista.getEstado());
+        assertEquals(confirmacion, liga.getValidFrom());
+        assertEquals(confirmacion.plusDays(14), liga.getValidUntil());
+        verify(leagues).save(liga);
+    }
+
+    @Test
+    void activarRestauraPeriodoSiYaFueAmpliada() {
+        autenticarMaster();
+        Suscripcion anterior = suscripcionConfirmada();
+        anterior.setId(UUID.fromString("44444444-4444-4444-4444-444444444440"));
+        anterior.setFechaCreacion(LocalDate.now().minusDays(40).atStartOfDay().atOffset(ZoneOffset.UTC));
+        anterior.setVigenciaAmpliada(false);
+        Suscripcion ultima = suscripcionConfirmada();
+        ultima.setEstado("INACTIVO");
+        LocalDate confirmacion = LocalDate.now().minusDays(10);
+        ultima.setFechaCreacion(confirmacion.atStartOfDay().atOffset(ZoneOffset.UTC));
+        ultima.setPeriodoVigencia("MENSUAL");
+        ultima.setVigenciaAmpliada(true);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(ultima));
+        when(suscripciones.buscarPorLiga(LIGA_ID)).thenReturn(Arrays.asList(ultima, anterior));
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        liga.setValidFrom(LocalDate.now().minusDays(1));
+        liga.setValidUntil(LocalDate.now().minusDays(1));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        service.activar(SUSCRIPCION_ID);
+
+        assertEquals(confirmacion, liga.getValidFrom());
+        assertEquals(confirmacion.plusDays(14).plusMonths(1), liga.getValidUntil());
+    }
+
+    @Test
+    void noMasterNoListaSuscripciones() {
+        master.setMaster(false);
+        autenticarMaster();
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.listar(null, null, null, null));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+    }
+
+    private SuscripcionViews.IniciarView iniciar(UUID idPlan) {
+        MockMultipartFile recibo = new MockMultipartFile(
+                "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
+        return service.iniciar(idPlan, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+                "nuevo", "Clave1!", "TRANSFERENCIA", recibo);
+    }
+
+    private SuscripcionPendiente pendiente(String usuario, String cedula, String correo) {
+        SuscripcionPendiente pendiente = new SuscripcionPendiente();
+        pendiente.setId(PENDIENTE_ID);
+        pendiente.setNombreUsuario(usuario);
+        pendiente.setCedula(cedula);
+        pendiente.setCorreo(correo);
+        pendiente.setNombres("Ana Pérez");
+        pendiente.setEstado("ACTIVO");
+        return pendiente;
+    }
+
+    private Suscripcion suscripcionConfirmada() {
+        Suscripcion suscripcion = new Suscripcion();
+        suscripcion.setId(SUSCRIPCION_ID);
+        suscripcion.setIdLiga(LIGA_ID);
+        suscripcion.setPeriodoVigencia("MENSUAL");
+        suscripcion.setEstado("ACTIVO");
+        suscripcion.setReciboValidado(false);
+        suscripcion.setVigenciaAmpliada(false);
+        return suscripcion;
+    }
+
+    private void autenticarMaster() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("master", "n", Collections.emptyList()));
+        when(users.findWithMembershipsByUsername("master")).thenReturn(Optional.of(master));
+    }
+}

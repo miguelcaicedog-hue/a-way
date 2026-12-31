@@ -42,14 +42,18 @@ public class FormatoPublicacionService {
 
     @Transactional
     public void crear(UUID leagueId) {
+        crear(leagueId, usuario());
+    }
+
+    @Transactional
+    public void crear(UUID leagueId, String actor) {
         if (formatos.findByIdLigaAndEstado(leagueId, "ACTIVO").isPresent()) {
             return;
         }
-        String usuario = usuario();
-        FormatoPublicacion formato = defecto(liga(leagueId), usuario);
+        FormatoPublicacion formato = defecto(liga(leagueId), actor);
         formatos.save(formato);
         for (String tipo : TIPOS) {
-            tablas.save(tablaDefecto(formato, tipo, usuario));
+            tablas.save(tablaDefecto(formato, tipo, actor));
         }
     }
 

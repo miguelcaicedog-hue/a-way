@@ -12,6 +12,7 @@ type Plan = {
   nombre: string
   periodoVigencia: string
   precio: number
+  orden: number
   estado: string
 }
 
@@ -41,6 +42,7 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
   const [nombre, setNombre] = useState('')
   const [periodoVigencia, setPeriodoVigencia] = useState('MENSUAL')
   const [precio, setPrecio] = useState('0.00')
+  const [orden, setOrden] = useState('1')
   const [estado, setEstado] = useState('ACTIVO')
   const [editing, setEditing] = useState<Plan | null>(null)
   const formEdicion = useFocoEdicion(editing?.id ?? null)
@@ -55,7 +57,9 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
   }
 
   function cargar(texto: string, estadoFiltro: string) {
-    return api<Plan[]>(url(texto, estadoFiltro)).then(setRows)
+    return api<Plan[]>(url(texto, estadoFiltro)).then((lista) => {
+      setRows([...lista].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre)))
+    })
   }
 
   useEffect(() => {
@@ -77,6 +81,7 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
     setNombre('')
     setPeriodoVigencia('MENSUAL')
     setPrecio('0.00')
+    setOrden('1')
     setEstado('ACTIVO')
   }
 
@@ -85,16 +90,23 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
     setNombre(row.nombre)
     setPeriodoVigencia(row.periodoVigencia)
     setPrecio(precioTexto(row.precio))
+    setOrden(String(row.orden ?? 1))
     setEstado(row.estado === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO')
   }
 
   async function guardar(event: FormEvent) {
     event.preventDefault()
     setError(null)
+    const ordenNumero = Number(orden)
+    if (!Number.isInteger(ordenNumero) || ordenNumero < 1) {
+      setError('El orden debe ser un entero positivo')
+      return
+    }
     const body = {
       nombre: nombre.trim(),
       periodoVigencia,
       precio: Number(precio),
+      orden: ordenNumero,
       estado,
     }
     try {
@@ -146,6 +158,7 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
       <table>
         <thead>
           <tr>
+            <th>Orden</th>
             <th>Nombre</th>
             <th>Periodo de vigencia</th>
             <th>Precio</th>
@@ -156,6 +169,7 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
+              <td>{row.orden}</td>
               <td>{row.nombre}</td>
               <td>{etiquetaPeriodo(row.periodoVigencia)}</td>
               <td>{precioTexto(row.precio)}</td>
@@ -170,7 +184,7 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={5}>No hay planes.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={6}>No hay planes.</td></tr>}
         </tbody>
       </table>
       {(editing ? puedeFuncionalidad('planes-suscripcion:editar') || puedeFuncionalidad('planes-suscripcion:guardar') : puedeFuncionalidad('planes-suscripcion:guardar')) && (
@@ -191,6 +205,10 @@ export function PlanesSuscripcionScreen({ profile }: { profile: Profile }) {
           <label>
             Precio
             <input type="number" min={0} step="0.01" required value={precio} onChange={(event) => setPrecio(event.target.value)} />
+          </label>
+          <label>
+            Orden
+            <input type="number" min={1} step={1} required value={orden} onChange={(event) => setOrden(event.target.value)} />
           </label>
           <label>
             Estado

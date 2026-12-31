@@ -12,7 +12,7 @@ public interface PlanSuscripcionRepository extends JpaRepository<PlanSuscripcion
     @Query("select p from PlanSuscripcion p where p.estado <> 'ELIMINADO' "
             + "and (:estado = '' or p.estado = :estado) "
             + "and (:nombre = '' or lower(p.nombre) like :nombre) "
-            + "order by p.nombre")
+            + "order by p.orden, p.nombre")
     List<PlanSuscripcion> buscar(@Param("nombre") String nombre, @Param("estado") String estado);
 
     @Query("select count(p) from PlanSuscripcion p where p.estado <> 'ELIMINADO' "
@@ -23,4 +23,6 @@ public interface PlanSuscripcionRepository extends JpaRepository<PlanSuscripcion
             + "and lower(p.nombre) = lower(:nombre) "
             + "and p.id <> :excepto")
     long contarNombreExcepto(@Param("nombre") String nombre, @Param("excepto") UUID excepto);
+
+    List<PlanSuscripcion> findByEstadoOrderByOrdenAscNombreAsc(String estado);
 }

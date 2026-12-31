@@ -50,4 +50,28 @@ public class CorreoService {
             return false;
         }
     }
+
+    public boolean enviarTokenSuscripcion(String destino, String nombres, String token) {
+        if (username.isEmpty() || password.isEmpty()) {
+            LOG.error("No se pudo enviar el token de suscripción: falta la configuración SMTP");
+            return false;
+        }
+        String remitente = from.isEmpty() ? username : from;
+        try {
+            SimpleMailMessage mensaje = new SimpleMailMessage();
+            mensaje.setFrom(remitente);
+            mensaje.setTo(destino);
+            mensaje.setSubject("A-WAY: código de suscripción");
+            mensaje.setText("Recibiste un código de 4 dígitos para confirmar tu suscripción en A-WAY.\n\n"
+                    + "Nombre: " + nombres + "\n"
+                    + "Código: " + token + "\n"
+                    + "Vence en 30 minutos.\n\n"
+                    + "Entra a https://away y confirma la suscripción.");
+            mailSender.send(mensaje);
+            return true;
+        } catch (RuntimeException exception) {
+            LOG.error("No se pudo enviar el token de suscripción por SMTP");
+            return false;
+        }
+    }
 }
