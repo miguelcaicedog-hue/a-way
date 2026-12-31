@@ -27,6 +27,7 @@ import { DesempateEquiposScreen } from './DesempateEquipos'
 import { PublicacionesScreen } from './Publicaciones'
 import { TikTokVideosScreen } from './TikTokVideos'
 import { CambioClaveScreen } from './CambioClave'
+import { SegundoFactorScreen } from './SegundoFactor'
 import { IconoMenu } from './IconoMenu'
 import { MenuRolesScreen } from './MenuRoles'
 import { UsuariosScreen } from './Usuarios'
@@ -84,6 +85,36 @@ function mensajeLogin(status: number, body: Record<string, unknown>): string {
   return `No se pudo iniciar sesión (${status})`
 }
 
+function mensajeSegundoFactor(status: number, body: Record<string, unknown>): string {
+  const error = typeof body.error === 'string' ? body.error.trim() : ''
+  const message = typeof body.message === 'string' ? body.message.trim() : ''
+  const genericoSpring = /^(Bad Request|Unauthorized|Forbidden|Not Found|Internal Server Error|Bad Gateway|Service Unavailable)$/i
+  if (error && !genericoSpring.test(error)) {
+    return error
+  }
+  if (message && !genericoSpring.test(message)) {
+    return message
+  }
+  if (status === 401) {
+    return 'Código incorrecto'
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return 'La API no está disponible'
+  }
+  if (status >= 500) {
+    return 'Error interno de la API'
+  }
+  return `No se pudo validar el segundo factor (${status})`
+}
+
+function pideSegundoFactor(body: unknown): boolean {
+  return typeof body === 'object' && body !== null && (body as { requiereSegundoFactor?: unknown }).requiereSegundoFactor === true
+}
+
+function desafioSegundoFactorVencido(mensaje: string) {
+  return /venció|Demasiados intentos/i.test(mensaje)
+}
+
 const sections = [
   { id: 'inicio', label: 'Inicio', summary: 'Estado de la plataforma y la sesión activa.' },
   { id: 'ligas', label: 'Ligas', summary: 'Alta de ligas, vigencia y acceso. Solo el master crea ligas.' },
@@ -116,6 +147,7 @@ const sections = [
   { id: 'menu-roles', label: 'Menú Roles', summary: 'Opciones del menú habilitadas para cada rol.' },
   { id: 'funcionalidades-roles', label: 'Funcionalidades por rol', summary: 'Acciones de cada opción de menú habilitadas para cada rol.' },
   { id: 'cambio-clave', label: 'Cambio de clave', summary: 'Cambia la clave de la sesión comprobando la actual y la complejidad exigida.' },
+  { id: 'segundo-factor', label: 'Segundo factor', summary: 'Activa o desactiva Google Authenticator y administra los códigos de respaldo.' },
 ] as const
 
 type SectionId = (typeof sections)[number]['id']
@@ -130,7 +162,7 @@ const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
   { label: 'Fixture', ids: ['grupos', 'fases', 'clasificacion', 'calendario', 'horarios'] },
   { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador', 'sanciones-equipo'] },
   { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
-  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave'] },
+  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
 ]
 
 const ACCESOS_INICIALES: SectionId[] = ['resultados', 'horarios', 'tabla', 'goles', 'calendario']
@@ -294,6 +326,9 @@ function App() {
   const [olvideMensaje, setOlvideMensaje] = useState<string | null>(null)
   const [claveTemporalLista, setClaveTemporalLista] = useState(false)
   const [claveTemporalIngreso, setClaveTemporalIngreso] = useState('')
+  const [pendienteSegundoFactor, setPendienteSegundoFactor] = useState(false)
+  const [codigoSegundoFactor, setCodigoSegundoFactor] = useState('')
+  const [respaldoSegundoFactor, setRespaldoSegundoFactor] = useState(false)
   const [section, setSection] = useState<SectionId>('inicio')
   const [equipoJugadores, setEquipoJugadores] = useState<{ categoryId: string; teamId: string } | null>(null)
   const [openMenu, setOpenMenu] = useState<string | null>(null)
@@ -475,7 +510,15 @@ function App() {
         setLoginError(mensajeLogin(response.status, body))
         return
       }
-      setProfile((await response.json()) as Profile)
+      const body = await response.json() as Profile | { requiereSegundoFactor?: boolean }
+      if (pideSegundoFactor(body)) {
+        setPendienteSegundoFactor(true)
+        setCodigoSegundoFactor('')
+        setRespaldoSegundoFactor(false)
+        setPassword('')
+        return
+      }
+      setProfile(body as Profile)
       setPassword('')
       setOlvide(false)
       setOlvideMensaje(null)
@@ -484,6 +527,66 @@ function App() {
     } catch {
       setLoginError('No se pudo contactar la API')
     } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function aplicarPerfilIngreso(siguiente: Profile) {
+    setProfile(siguiente)
+    setPassword('')
+    setOlvide(false)
+    setOlvideMensaje(null)
+    setClaveTemporalLista(false)
+    setClaveTemporalIngreso('')
+    setPendienteSegundoFactor(false)
+    setCodigoSegundoFactor('')
+    setRespaldoSegundoFactor(false)
+  }
+
+  async function onSegundoFactor(event: FormEvent) {
+    event.preventDefault()
+    setSubmitting(true)
+    setLoginError(null)
+    try {
+      const response = await fetch(`${apiBase}/api/auth/segundo-factor`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo: codigoSegundoFactor }),
+      })
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+      if (!response.ok) {
+        const mensaje = mensajeSegundoFactor(response.status, body)
+        setLoginError(mensaje)
+        if (desafioSegundoFactorVencido(mensaje)) {
+          setPendienteSegundoFactor(false)
+          setCodigoSegundoFactor('')
+          setRespaldoSegundoFactor(false)
+        }
+        return
+      }
+      aplicarPerfilIngreso(body as unknown as Profile)
+    } catch {
+      setLoginError('No se pudo contactar la API')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function volverDesdeSegundoFactor() {
+    setSubmitting(true)
+    try {
+      await fetch(`${apiBase}/api/auth/cancelar-segundo-factor`, {
+        method: 'POST',
+        credentials: 'include',
+      })
+    } catch {
+      setCodigoSegundoFactor('')
+    } finally {
+      setPendienteSegundoFactor(false)
+      setCodigoSegundoFactor('')
+      setRespaldoSegundoFactor(false)
+      setLoginError(null)
       setSubmitting(false)
     }
   }
@@ -523,6 +626,9 @@ function App() {
   async function onLogout() {
     await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
     fijarFuncionalidades(false, [])
+    setPendienteSegundoFactor(false)
+    setCodigoSegundoFactor('')
+    setRespaldoSegundoFactor(false)
     setProfile(null)
   }
 
@@ -573,12 +679,15 @@ function App() {
         setLoginError(mensajeLogin(response.status, body))
         return
       }
-      setProfile((await response.json()) as Profile)
-      setPassword('')
-      setOlvide(false)
-      setOlvideMensaje(null)
-      setClaveTemporalLista(false)
-      setClaveTemporalIngreso('')
+      const body = await response.json() as Profile | { requiereSegundoFactor?: boolean }
+      if (pideSegundoFactor(body)) {
+        setPendienteSegundoFactor(true)
+        setCodigoSegundoFactor('')
+        setRespaldoSegundoFactor(false)
+        setClaveTemporalIngreso('')
+        return
+      }
+      aplicarPerfilIngreso(body as Profile)
     } catch {
       setLoginError('No se pudo contactar la API')
     } finally {
@@ -591,6 +700,9 @@ function App() {
     setOlvideMensaje(null)
     setClaveTemporalLista(false)
     setClaveTemporalIngreso('')
+    setPendienteSegundoFactor(false)
+    setCodigoSegundoFactor('')
+    setRespaldoSegundoFactor(false)
     setLoginError(null)
   }
 
@@ -637,7 +749,43 @@ function App() {
             <img src={logoSistema} alt="A-WAY" />
           </div>
           <p>Ingreso a la administración</p>
-          {olvide ? (
+          {pendienteSegundoFactor ? (
+            <form onSubmit={onSegundoFactor}>
+              <p>
+                {respaldoSegundoFactor
+                  ? 'Ingresa un código de respaldo.'
+                  : 'Ingresa el código de 6 dígitos de Google Authenticator.'}
+              </p>
+              <label>
+                {respaldoSegundoFactor ? 'Código de respaldo' : 'Código'}
+                <input
+                  name="codigoSegundoFactor"
+                  inputMode={respaldoSegundoFactor ? 'text' : 'numeric'}
+                  autoComplete={respaldoSegundoFactor ? 'off' : 'one-time-code'}
+                  value={codigoSegundoFactor}
+                  onChange={(event) => setCodigoSegundoFactor(event.target.value)}
+                />
+              </label>
+              {loginError && <p className="down">{loginError}</p>}
+              <button type="submit" disabled={submitting || codigoSegundoFactor.trim() === ''}>
+                Continuar
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  setRespaldoSegundoFactor((valor) => !valor)
+                  setCodigoSegundoFactor('')
+                  setLoginError(null)
+                }}
+              >
+                {respaldoSegundoFactor ? 'Usar código de Google Authenticator' : 'Usar un código de respaldo'}
+              </button>
+              <button type="button" className="ghost" disabled={submitting} onClick={() => { void volverDesdeSegundoFactor() }}>
+                Volver
+              </button>
+            </form>
+          ) : olvide ? (
             <form onSubmit={claveTemporalLista ? onIngresoTemporal : onOlvide}>
               <label>
                 Usuario o correo
@@ -924,7 +1072,7 @@ function App() {
           </button>
           </div>
         </header>
-        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' ? ' usuarios' : ''}`}>
+        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' || section === 'segundo-factor' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' ? ' usuarios' : ''}`}>
         <h1>
           <IconoMenu nombre={current.label} />
           {current.label}
@@ -1017,6 +1165,7 @@ function App() {
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'funcionalidades-roles' && <FuncionalidadesRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'cambio-clave' && <CambioClaveScreen />}
+        {section === 'segundo-factor' && <SegundoFactorScreen />}
       </main>
       </div>
     </div>

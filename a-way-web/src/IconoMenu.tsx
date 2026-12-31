@@ -106,11 +106,11 @@
     case 'Funcionalidades por rol':
       dibujo = <><rect {...trazo} x="3.5" y="4" width="7" height="6" rx="1" /><rect {...trazo} x="13.5" y="4" width="7" height="6" rx="1" /><rect {...trazo} x="8.5" y="14" width="7" height="6" rx="1" /><path {...trazo} d="M7 10v2.5h10V10M12 12.5V14" /></>
       break
-    case 'Segundo factor':
-      dibujo = <><rect {...trazo} x="7" y="3" width="10" height="18" rx="2" /><path {...trazo} d="M10 17h4" /><circle {...trazo} cx="12" cy="10" r="2" /></>
-      break
     case 'Cambio de clave':
       dibujo = <><circle {...trazo} cx="8" cy="15" r="3" /><path {...trazo} d="M10.5 15H20v2.5M17 15v2.5" /></>
+      break
+    case 'Segundo factor':
+      dibujo = <><rect {...trazo} x="7" y="3" width="10" height="18" rx="2" /><path {...trazo} d="M10 18h4M9 8h6M9 11h6M9 14h3" /></>
       break
     case 'General':
       dibujo = <path {...trazo} d="M4 8h10M18 8h2M4 16h2M10 16h10M14 6v4M8 14v4" />
