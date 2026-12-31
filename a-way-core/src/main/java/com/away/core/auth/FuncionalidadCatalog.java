@@ -42,6 +42,8 @@ public final class FuncionalidadCatalog {
     static {
         List<Item> items = new ArrayList<Item>();
         mantenimiento(items, "planes-suscripcion", "Guardar", "Editar", "Inactivar");
+        items.add(item("validar-suscripciones:recibo", "validar-suscripciones", "Modal", "Ver recibo"));
+        items.add(item("validar-suscripciones:detalle", "validar-suscripciones", "Modal", "Ver detalle"));
         items.add(item("validar-suscripciones:validar", "validar-suscripciones", "Proceso", "Validar recibo"));
         items.add(item("validar-suscripciones:ampliar", "validar-suscripciones", "Proceso", "Ampliar vigencia"));
         items.add(item("validar-suscripciones:inactivar", "validar-suscripciones", "Mantenimiento", "Inactivar"));
@@ -341,6 +343,13 @@ public final class FuncionalidadCatalog {
         if (crud(method, path, "/api/planes-suscripcion")) {
             return crudCodigos("planes-suscripcion", method);
         }
+        if ("GET".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/recibo")) {
+            return uno("validar-suscripciones:recibo");
+        }
+        if ("GET".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+")
+                && !path.equals("/api/suscripciones/planes")) {
+            return uno("validar-suscripciones:detalle");
+        }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/validar")) {
             return uno("validar-suscripciones:validar");
         }
@@ -420,7 +429,9 @@ public final class FuncionalidadCatalog {
         return path.startsWith("/api/reportes/")
                 || path.matches("/api/resultados/partido/[^/]+/detalle")
                 || path.matches("/api/resultados/partido/[^/]+/cobro")
-                || path.matches("/api/resultados/partido/[^/]+/penales");
+                || path.matches("/api/resultados/partido/[^/]+/penales")
+                || path.matches("/api/suscripciones/[^/]+/recibo")
+                || (path.matches("/api/suscripciones/[^/]+") && !path.equals("/api/suscripciones/planes"));
     }
 
     private static List<String> inscripcionDeRuta(String opcion, String method, String path) {

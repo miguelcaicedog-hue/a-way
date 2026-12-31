@@ -67,6 +67,11 @@ public class SuscripcionController {
         return suscripciones.listar(nombreLiga, cedula, correo, estado);
     }
 
+    @GetMapping("/{id}")
+    public SuscripcionViews.SuscripcionView detalle(@PathVariable UUID id) {
+        return suscripciones.detalle(id);
+    }
+
     @GetMapping("/{id}/recibo")
     public ResponseEntity<byte[]> recibo(@PathVariable UUID id) {
         SuscripcionViews.ReciboView recibo = suscripciones.recibo(id);

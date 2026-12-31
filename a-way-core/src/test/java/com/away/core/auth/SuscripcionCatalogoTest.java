@@ -31,8 +31,6 @@ class SuscripcionCatalogoTest {
         assertEquals("validar-suscripciones", MenuRolCatalog.opcionDeRuta("GET",
                 "/api/suscripciones/22222222-2222-2222-2222-222222222221/recibo"));
         assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET", "/api/suscripciones", null).isEmpty());
-        assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET",
-                "/api/suscripciones/22222222-2222-2222-2222-222222222221/recibo", null).isEmpty());
         assertFalse(FuncionalidadCatalog.codigos().contains("validar-suscripciones:consultar"));
     }
 
@@ -72,6 +70,28 @@ class SuscripcionCatalogoTest {
                 "validar-suscripciones:ampliar",
                 "validar-suscripciones:inactivar",
                 "validar-suscripciones:activar")));
+    }
+
+    @Test
+    void reciboYDetalleMapeanModal() {
+        assertEquals(List.of("validar-suscripciones:recibo"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("GET",
+                        "/api/suscripciones/22222222-2222-2222-2222-222222222221/recibo", null));
+        assertEquals(List.of("validar-suscripciones:detalle"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("GET",
+                        "/api/suscripciones/22222222-2222-2222-2222-222222222221", null));
+        assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET", "/api/suscripciones/planes", null).isEmpty());
+        assertEquals("Modal", FuncionalidadCatalog.buscar("validar-suscripciones:recibo").getCategoria());
+        assertEquals("Ver recibo", FuncionalidadCatalog.buscar("validar-suscripciones:recibo").getEtiqueta());
+        assertEquals("validar-suscripciones", FuncionalidadCatalog.buscar("validar-suscripciones:recibo").getOpcion());
+        assertEquals("Modal", FuncionalidadCatalog.buscar("validar-suscripciones:detalle").getCategoria());
+        assertEquals("Ver detalle", FuncionalidadCatalog.buscar("validar-suscripciones:detalle").getEtiqueta());
+        assertEquals("validar-suscripciones", FuncionalidadCatalog.buscar("validar-suscripciones:detalle").getOpcion());
+        assertEquals("validar-suscripciones",
+                MenuRolCatalog.opcionDeRuta("GET", "/api/suscripciones/22222222-2222-2222-2222-222222222221"));
+        assertTrue(FuncionalidadCatalog.codigos().containsAll(Arrays.asList(
+                "validar-suscripciones:recibo",
+                "validar-suscripciones:detalle")));
     }
 
     @Test

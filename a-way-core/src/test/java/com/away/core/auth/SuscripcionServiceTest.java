@@ -350,12 +350,19 @@ class SuscripcionServiceTest {
         pendiente.setCedula("1710000001");
         pendiente.setCorreo("ana@correo.com");
         pendiente.setReciboValidado(false);
+        OffsetDateTime creacion = OffsetDateTime.parse("2026-12-30T15:00:00Z");
+        pendiente.setFechaCreacion(creacion);
+        pendiente.setFechaModificacion(creacion);
+        pendiente.setUsuarioCreacion("ana");
+        pendiente.setUsuarioModificacion("ana");
         when(suscripciones.buscar("", "", "", true, false)).thenReturn(Collections.singletonList(pendiente));
 
         List<SuscripcionViews.SuscripcionView> lista = service.listar(null, null, null, null);
 
         assertEquals(1, lista.size());
         assertFalse(lista.get(0).isReciboValidado());
+        assertEquals(creacion, lista.get(0).getFechaCreacion());
+        assertEquals("ana", lista.get(0).getUsuarioCreacion());
         verify(suscripciones).buscar("", "", "", true, false);
     }
 
@@ -451,6 +458,26 @@ class SuscripcionServiceTest {
 
         assertEquals(confirmacion, liga.getValidFrom());
         assertEquals(confirmacion.plusDays(14).plusMonths(1), liga.getValidUntil());
+    }
+
+    @Test
+    void detalleDevuelveFechaDeCreacion() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        OffsetDateTime creacion = OffsetDateTime.parse("2026-12-30T15:00:00Z");
+        suscripcion.setFechaCreacion(creacion);
+        suscripcion.setFechaModificacion(creacion);
+        suscripcion.setUsuarioCreacion("ana");
+        suscripcion.setUsuarioModificacion("ana");
+        suscripcion.setCorreo("ana@correo.com");
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+
+        SuscripcionViews.SuscripcionView vista = service.detalle(SUSCRIPCION_ID);
+
+        assertEquals(SUSCRIPCION_ID, vista.getId());
+        assertEquals(creacion, vista.getFechaCreacion());
+        assertEquals("ana@correo.com", vista.getCorreo());
+        assertEquals("ana", vista.getUsuarioCreacion());
     }
 
     @Test

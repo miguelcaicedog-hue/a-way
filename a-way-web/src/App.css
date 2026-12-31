@@ -2308,6 +2308,59 @@ button.silbato.boton-penales:disabled {
   color: #5c6b7a;
 }
 
+.modal.recibo-suscripcion {
+  width: min(52rem, 100%);
+  max-height: min(86vh, 44rem);
+}
+
+.modal.recibo-suscripcion img,
+.modal.recibo-suscripcion iframe {
+  display: block;
+  width: 100%;
+  min-height: 24rem;
+  max-height: 64vh;
+  margin: 0 0 0.9rem;
+  border: 0;
+  background: #f4f7fa;
+}
+
+.detalle-suscripcion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid #163a5f;
+  border-radius: 8px;
+}
+
+.detalle-suscripcion h2 {
+  margin: 0;
+  color: #163a5f;
+}
+
+.detalle-suscripcion dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.55rem 1.2rem;
+  margin: 0;
+}
+
+.detalle-suscripcion dl div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.detalle-suscripcion dt {
+  color: #5c6b7a;
+  font-size: 0.85rem;
+}
+
+.detalle-suscripcion dd {
+  margin: 0;
+  font-weight: 600;
+}
+
 .cierre-jornada {
   display: flex;
   gap: 0.75rem;

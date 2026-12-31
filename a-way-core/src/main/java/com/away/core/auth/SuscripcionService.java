@@ -249,6 +249,12 @@ public class SuscripcionService {
     }
 
     @Transactional(readOnly = true)
+    public SuscripcionViews.SuscripcionView detalle(UUID id) {
+        exigirMaster();
+        return vista(suscripcion(id));
+    }
+
+    @Transactional(readOnly = true)
     public SuscripcionViews.ReciboView recibo(UUID id) {
         exigirMaster();
         Suscripcion suscripcion = suscripcion(id);
@@ -527,6 +533,10 @@ public class SuscripcionService {
                 suscripcion.getUsuarioValidacion(),
                 suscripcion.isVigenciaAmpliada(),
                 suscripcion.getFechaAmpliacion(),
+                suscripcion.getFechaCreacion(),
+                suscripcion.getFechaModificacion(),
+                suscripcion.getUsuarioCreacion(),
+                suscripcion.getUsuarioModificacion(),
                 suscripcion.getEstado());
     }
 

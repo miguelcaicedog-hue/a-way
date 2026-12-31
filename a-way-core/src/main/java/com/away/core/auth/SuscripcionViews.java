@@ -145,6 +145,10 @@ public class SuscripcionViews {
         private final String usuarioValidacion;
         private final boolean vigenciaAmpliada;
         private final OffsetDateTime fechaAmpliacion;
+        private final OffsetDateTime fechaCreacion;
+        private final OffsetDateTime fechaModificacion;
+        private final String usuarioCreacion;
+        private final String usuarioModificacion;
         private final String estado;
 
         public SuscripcionView(UUID id, UUID idPlanSuscripcion, String nombres, String cedula, String correo,
@@ -152,7 +156,8 @@ public class SuscripcionViews {
                                String periodoVigencia, String reciboTipo, String reciboNombre, UUID idUsuario,
                                UUID idLiga, boolean reciboValidado, OffsetDateTime fechaValidacion,
                                String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
-                               String estado) {
+                               OffsetDateTime fechaCreacion, OffsetDateTime fechaModificacion,
+                               String usuarioCreacion, String usuarioModificacion, String estado) {
             this.id = id;
             this.idPlanSuscripcion = idPlanSuscripcion;
             this.nombres = nombres;
@@ -172,6 +177,10 @@ public class SuscripcionViews {
             this.usuarioValidacion = usuarioValidacion;
             this.vigenciaAmpliada = vigenciaAmpliada;
             this.fechaAmpliacion = fechaAmpliacion;
+            this.fechaCreacion = fechaCreacion;
+            this.fechaModificacion = fechaModificacion;
+            this.usuarioCreacion = usuarioCreacion;
+            this.usuarioModificacion = usuarioModificacion;
             this.estado = estado;
         }
 
@@ -249,6 +258,22 @@ public class SuscripcionViews {
 
         public OffsetDateTime getFechaAmpliacion() {
             return fechaAmpliacion;
+        }
+
+        public OffsetDateTime getFechaCreacion() {
+            return fechaCreacion;
+        }
+
+        public OffsetDateTime getFechaModificacion() {
+            return fechaModificacion;
+        }
+
+        public String getUsuarioCreacion() {
+            return usuarioCreacion;
+        }
+
+        public String getUsuarioModificacion() {
+            return usuarioModificacion;
         }
 
         public String getEstado() {
