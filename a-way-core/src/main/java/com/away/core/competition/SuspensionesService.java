@@ -82,6 +82,11 @@ public class SuspensionesService {
 
     @Transactional
     public void crearDefecto(UUID leagueId) {
+        crearDefecto(leagueId, usuario());
+    }
+
+    @Transactional
+    public void crearDefecto(UUID leagueId, String actor) {
         if (reglas.findByIdLigaAndEstado(leagueId, "ACTIVO").isPresent()) {
             return;
         }
@@ -98,7 +103,7 @@ public class SuspensionesService {
         regla.setRojasMomento(JORNADA_SIGUIENTE);
         regla.setSancionJornadas(1);
         activar(regla);
-        auditar(regla, usuario(), true);
+        auditar(regla, actor, true);
         reglas.save(regla);
     }
 

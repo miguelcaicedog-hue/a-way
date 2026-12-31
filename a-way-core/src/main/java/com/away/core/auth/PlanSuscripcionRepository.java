@@ -23,4 +23,6 @@ public interface PlanSuscripcionRepository extends JpaRepository<PlanSuscripcion
             + "and lower(p.nombre) = lower(:nombre) "
             + "and p.id <> :excepto")
     long contarNombreExcepto(@Param("nombre") String nombre, @Param("excepto") UUID excepto);
+
+    List<PlanSuscripcion> findByEstadoOrderByNombreAsc(String estado);
 }

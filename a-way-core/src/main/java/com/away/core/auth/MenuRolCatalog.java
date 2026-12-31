@@ -125,8 +125,15 @@ public final class MenuRolCatalog {
                 || path.equals("/api/auth/foto")
                 || path.startsWith("/api/menu-roles")
                 || path.startsWith("/api/funcionalidades-roles")
-                || path.equals("/api/tiktok/oauth/callback")) {
+                || path.equals("/api/tiktok/oauth/callback")
+                || path.equals("/api/suscripciones/planes")
+                || path.equals("/api/suscripciones/iniciar")
+                || path.equals("/api/suscripciones/confirmar")
+                || path.equals("/api/suscripciones/reenviar")) {
             return null;
+        }
+        if (path.equals("/api/suscripciones") || path.startsWith("/api/suscripciones/")) {
+            return "validar-suscripciones";
         }
         if (path.equals("/api/auth/politica-clave") || path.equals("/api/auth/cambiar-clave")) {
             return "cambio-clave";
