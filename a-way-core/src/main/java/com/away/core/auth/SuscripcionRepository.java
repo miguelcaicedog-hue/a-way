@@ -19,12 +19,14 @@ public interface SuscripcionRepository extends JpaRepository<Suscripcion, UUID> 
             + "and (:correo = '' or lower(s.correo) like :correo) "
             + "and (:filtrarValidado = false or ("
             + ":validado = true and not exists ("
-            + "select 1 from PagoSuscripcion p where p.idSuscripcion = s.id and p.estado <> 'ELIMINADO' and p.reciboValidado = false) "
+            + "select 1 from PagoSuscripcion p where p.idSuscripcion = s.id and p.estado <> 'ELIMINADO' "
+            + "and p.reciboValidado = false and p.reciboRechazado = false) "
             + "and exists ("
             + "select 1 from PagoSuscripcion p2 where p2.idSuscripcion = s.id and p2.estado <> 'ELIMINADO')"
             + ") or ("
             + ":validado = false and exists ("
-            + "select 1 from PagoSuscripcion p3 where p3.idSuscripcion = s.id and p3.estado <> 'ELIMINADO' and p3.reciboValidado = false)"
+            + "select 1 from PagoSuscripcion p3 where p3.idSuscripcion = s.id and p3.estado <> 'ELIMINADO' "
+            + "and p3.reciboValidado = false and p3.reciboRechazado = false)"
             + ")) "
             + "order by s.fechaCreacion desc")
     List<Suscripcion> buscar(@Param("liga") String liga,
@@ -44,4 +46,7 @@ public interface SuscripcionRepository extends JpaRepository<Suscripcion, UUID> 
 
     @Query("select s from Suscripcion s where s.idLiga = :idLiga and s.estado <> 'ELIMINADO' order by s.fechaCreacion desc")
     List<Suscripcion> buscarPorLiga(@Param("idLiga") UUID idLiga);
+
+    @Query("select s from Suscripcion s where s.estado = 'ACTIVO'")
+    List<Suscripcion> buscarActivas();
 }

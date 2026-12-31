@@ -58,6 +58,18 @@ public class PagoSuscripcion {
     @Column(name = "fecha_ampliacion")
     private OffsetDateTime fechaAmpliacion;
 
+    @Column(name = "recibo_rechazado", nullable = false)
+    private boolean reciboRechazado;
+
+    @Column(name = "motivo_rechazo", length = 500)
+    private String motivoRechazo;
+
+    @Column(name = "fecha_rechazo")
+    private OffsetDateTime fechaRechazo;
+
+    @Column(name = "usuario_rechazo", length = 80)
+    private String usuarioRechazo;
+
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private OffsetDateTime fechaCreacion;
 
@@ -183,6 +195,38 @@ public class PagoSuscripcion {
 
     public void setFechaAmpliacion(OffsetDateTime fechaAmpliacion) {
         this.fechaAmpliacion = fechaAmpliacion;
+    }
+
+    public boolean isReciboRechazado() {
+        return reciboRechazado;
+    }
+
+    public void setReciboRechazado(boolean reciboRechazado) {
+        this.reciboRechazado = reciboRechazado;
+    }
+
+    public String getMotivoRechazo() {
+        return motivoRechazo;
+    }
+
+    public void setMotivoRechazo(String motivoRechazo) {
+        this.motivoRechazo = motivoRechazo;
+    }
+
+    public OffsetDateTime getFechaRechazo() {
+        return fechaRechazo;
+    }
+
+    public void setFechaRechazo(OffsetDateTime fechaRechazo) {
+        this.fechaRechazo = fechaRechazo;
+    }
+
+    public String getUsuarioRechazo() {
+        return usuarioRechazo;
+    }
+
+    public void setUsuarioRechazo(String usuarioRechazo) {
+        this.usuarioRechazo = usuarioRechazo;
     }
 
     public OffsetDateTime getFechaCreacion() {

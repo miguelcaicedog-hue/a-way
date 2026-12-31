@@ -39,6 +39,11 @@ class SuscripcionCatalogoTest {
         assertEquals(List.of("validar-suscripciones:validar"),
                 FuncionalidadCatalog.funcionalidadesDeRuta("POST",
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221/validar", null));
+        assertEquals(List.of("validar-suscripciones:rechazar"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("POST",
+                        "/api/suscripciones/22222222-2222-2222-2222-222222222221/rechazar", null));
+        assertEquals("Proceso", FuncionalidadCatalog.buscar("validar-suscripciones:rechazar").getCategoria());
+        assertEquals("Rechazar recibo", FuncionalidadCatalog.buscar("validar-suscripciones:rechazar").getEtiqueta());
         assertEquals(List.of("validar-suscripciones:ampliar"),
                 FuncionalidadCatalog.funcionalidadesDeRuta("POST",
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221/ampliar", null));
@@ -67,6 +72,7 @@ class SuscripcionCatalogoTest {
                 MenuRolCatalog.opcionDeRuta("POST", "/api/suscripciones/22222222-2222-2222-2222-222222222221/activar"));
         assertTrue(FuncionalidadCatalog.codigos().containsAll(Arrays.asList(
                 "validar-suscripciones:validar",
+                "validar-suscripciones:rechazar",
                 "validar-suscripciones:ampliar",
                 "validar-suscripciones:inactivar",
                 "validar-suscripciones:activar")));
@@ -118,6 +124,12 @@ class SuscripcionCatalogoTest {
         assertEquals("Proceso", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getCategoria());
         assertEquals("Pagar", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getEtiqueta());
         assertEquals("pago-suscripcion", FuncionalidadCatalog.buscar("pago-suscripcion:pagar").getOpcion());
+        assertEquals("pago-suscripcion", MenuRolCatalog.opcionDeRuta("PUT", "/api/suscripciones/mia/pagos/recibo"));
+        assertEquals(List.of("pago-suscripcion:reemplazar"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("PUT", "/api/suscripciones/mia/pagos/recibo", null));
+        assertEquals("Proceso", FuncionalidadCatalog.buscar("pago-suscripcion:reemplazar").getCategoria());
+        assertEquals("Reemplazar recibo", FuncionalidadCatalog.buscar("pago-suscripcion:reemplazar").getEtiqueta());
+        assertEquals("pago-suscripcion", FuncionalidadCatalog.buscar("pago-suscripcion:reemplazar").getOpcion());
     }
 
     @Test

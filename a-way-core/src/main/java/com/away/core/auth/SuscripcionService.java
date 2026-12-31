@@ -1,6 +1,8 @@
 package com.away.core.auth;
 
 import com.away.core.competition.CompetitionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -13,6 +15,8 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +28,9 @@ import java.util.stream.Collectors;
 public class SuscripcionService {
 
     private static final int MAX_RECIBO = 10_000_000;
+    private static final ZoneId GUAYAQUIL = ZoneId.of("America/Guayaquil");
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final Logger LOG = LoggerFactory.getLogger(SuscripcionService.class);
 
     private final PlanSuscripcionRepository planes;
     private final SuscripcionPendienteRepository pendientes;
@@ -36,6 +43,7 @@ public class SuscripcionService {
     private final ClaveService claves;
     private final CorreoService correo;
     private final PasswordEncoder passwords;
+    private final SuscripcionProperties propiedades;
     private final SecureRandom random = new SecureRandom();
 
     public SuscripcionService(PlanSuscripcionRepository planes,
@@ -48,7 +56,8 @@ public class SuscripcionService {
                               CompetitionService competition,
                               ClaveService claves,
                               CorreoService correo,
-                              PasswordEncoder passwords) {
+                              PasswordEncoder passwords,
+                              SuscripcionProperties propiedades) {
         this.planes = planes;
         this.pendientes = pendientes;
         this.suscripciones = suscripciones;
@@ -60,6 +69,7 @@ public class SuscripcionService {
         this.claves = claves;
         this.correo = correo;
         this.passwords = passwords;
+        this.propiedades = propiedades;
     }
 
     @Transactional(readOnly = true)
@@ -211,6 +221,7 @@ public class SuscripcionService {
         pago.setReciboTipo(pendiente.getReciboTipo());
         pago.setReciboNombre(pendiente.getReciboNombre());
         pago.setReciboValidado(false);
+        pago.setReciboRechazado(false);
         pago.setVigenciaAmpliada(false);
         pago.setFechaCreacion(ahora);
         pago.setFechaModificacion(ahora);
@@ -223,6 +234,7 @@ public class SuscripcionService {
         pendiente.setFechaModificacion(ahora);
         pendiente.setUsuarioModificacion(actor);
         pendientes.save(pendiente);
+        avisarMasterPagoNuevo(suscripcion.getNombreLiga(), pago.getPeriodoVigencia());
 
         return new SuscripcionViews.ConfirmarView(suscripcion.getId(), user.getId(), league.getId(), actor);
     }
@@ -332,10 +344,38 @@ public class SuscripcionService {
         suscripcion.setEstado("ACTIVO");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
-        if (pagos.buscarPorSuscripcion(id).size() > 1) {
-            aplicarVigenciaPago(suscripcion, pago, ahora, actor);
+        aplicarVigenciaPago(suscripcion, pago, ahora, actor);
+        Suscripcion guardada = suscripciones.save(suscripcion);
+        avisarAdministrativoValidado(guardada);
+        return vista(guardada);
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView rechazar(UUID id, String motivo) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        PagoSuscripcion pago = pagoPendiente(id);
+        if (pago == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay un recibo pendiente de validación");
         }
-        return vista(suscripciones.save(suscripcion));
+        if (!"PENDIENTE".equals(suscripcion.getEstado()) && !"ACTIVO".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no está pendiente de validación");
+        }
+        String motivoOk = textoObligatorio(motivo, 500, "El motivo del rechazo es obligatorio");
+        OffsetDateTime ahora = OffsetDateTime.now();
+        pago.setReciboRechazado(true);
+        pago.setMotivoRechazo(motivoOk);
+        pago.setFechaRechazo(ahora);
+        pago.setUsuarioRechazo(actor);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioModificacion(actor);
+        pagos.save(pago);
+        suscripcion.setEstado(tienePagoValidado(id) ? "ACTIVO" : "PENDIENTE");
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        Suscripcion guardada = suscripciones.save(suscripcion);
+        avisarAdministrativoRechazado(guardada, motivoOk);
+        return vista(guardada);
     }
 
     @Transactional(readOnly = true)
@@ -367,6 +407,7 @@ public class SuscripcionService {
         pago.setReciboTipo(archivo.tipo);
         pago.setReciboNombre(archivo.nombre);
         pago.setReciboValidado(false);
+        pago.setReciboRechazado(false);
         pago.setVigenciaAmpliada(false);
         pago.setFechaCreacion(ahora);
         pago.setFechaModificacion(ahora);
@@ -377,7 +418,68 @@ public class SuscripcionService {
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor.getUsername());
         suscripciones.save(suscripcion);
+        avisarMasterPagoNuevo(suscripcion.getNombreLiga(), pago.getPeriodoVigencia());
         return vistaMia(suscripcion);
+    }
+
+    @Transactional
+    public SuscripcionViews.MiaView reemplazarRecibo(MultipartFile recibo) {
+        AppUser actor = exigirAdministrativo();
+        Suscripcion suscripcion = suscripcionMia(actor);
+        PagoSuscripcion pago = pagoPendiente(suscripcion.getId());
+        if (pago == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay un pago pendiente para reemplazar el recibo");
+        }
+        ReciboLeido archivo = leerRecibo(recibo);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        pago.setRecibo(archivo.contenido);
+        pago.setReciboTipo(archivo.tipo);
+        pago.setReciboNombre(archivo.nombre);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioModificacion(actor.getUsername());
+        pagos.save(pago);
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor.getUsername());
+        suscripciones.save(suscripcion);
+        avisarMasterPagoNuevo(suscripcion.getNombreLiga(), pago.getPeriodoVigencia());
+        return vistaMia(suscripcion);
+    }
+
+    @Transactional
+    public void avisarVencimientos() {
+        LocalDate hoy = LocalDate.now(GUAYAQUIL);
+        int diasPrevios = propiedades.getAvisoDiasPrevios();
+        for (Suscripcion suscripcion : suscripciones.buscarActivas()) {
+            League league = leagues.findById(suscripcion.getIdLiga()).orElse(null);
+            if (league == null || !league.isActive() || league.getValidUntil() == null) {
+                continue;
+            }
+            LocalDate hasta = league.getValidUntil();
+            boolean cambio = false;
+            if (diasPrevios > 0 && hoy.equals(hasta.minusDays(diasPrevios))
+                    && !hasta.equals(suscripcion.getFechaHastaAvisoPrevio())) {
+                if (correo.enviarAvisoVencimientoPrevio(suscripcion.getCorreo(), suscripcion.getNombres(),
+                        suscripcion.getNombreLiga(), hasta.format(FECHA), diasPrevios)) {
+                    suscripcion.setFechaHastaAvisoPrevio(hasta);
+                    cambio = true;
+                } else {
+                    LOG.warn("No se pudo enviar el recordatorio previo de la liga {}", suscripcion.getNombreLiga());
+                }
+            }
+            if (hoy.equals(hasta) && !hasta.equals(suscripcion.getFechaHastaAvisoVencimiento())) {
+                if (correo.enviarAvisoVencimiento(suscripcion.getCorreo(), suscripcion.getNombres(),
+                        suscripcion.getNombreLiga(), hasta.format(FECHA))) {
+                    suscripcion.setFechaHastaAvisoVencimiento(hasta);
+                    cambio = true;
+                } else {
+                    LOG.warn("No se pudo enviar el aviso de vencimiento de la liga {}", suscripcion.getNombreLiga());
+                }
+            }
+            if (cambio) {
+                suscripcion.setFechaModificacion(OffsetDateTime.now());
+                suscripciones.save(suscripcion);
+            }
+        }
     }
 
     @Transactional
@@ -442,7 +544,8 @@ public class SuscripcionService {
         restaurarVigencia(league, ultima);
         leagues.save(league);
         OffsetDateTime ahora = OffsetDateTime.now();
-        suscripcion.setEstado(pagoPendiente(suscripcion.getId()) == null ? "ACTIVO" : "PENDIENTE");
+        suscripcion.setEstado(pagoPendiente(suscripcion.getId()) == null && tienePagoValidado(suscripcion.getId())
+                ? "ACTIVO" : "PENDIENTE");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
         return vista(suscripciones.save(suscripcion));
@@ -509,6 +612,7 @@ public class SuscripcionService {
                 league.getValidUntil(),
                 vencida,
                 pagoPendiente(suscripcion.getId()) != null,
+                motivoRechazoVisible(suscripcion.getId()),
                 suscripcion.getEstado());
     }
 
@@ -689,7 +793,7 @@ public class SuscripcionService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La suscripción no tiene pagos");
         }
         for (PagoSuscripcion pago : lista) {
-            if (!pago.isReciboValidado()) {
+            if (esPendiente(pago)) {
                 return pago;
             }
         }
@@ -698,11 +802,63 @@ public class SuscripcionService {
 
     private PagoSuscripcion pagoPendiente(UUID idSuscripcion) {
         for (PagoSuscripcion pago : pagos.buscarPorSuscripcion(idSuscripcion)) {
-            if (!pago.isReciboValidado()) {
+            if (esPendiente(pago)) {
                 return pago;
             }
         }
         return null;
+    }
+
+    private boolean esPendiente(PagoSuscripcion pago) {
+        return !pago.isReciboValidado() && !pago.isReciboRechazado();
+    }
+
+    private boolean tienePagoValidado(UUID idSuscripcion) {
+        for (PagoSuscripcion pago : pagos.buscarPorSuscripcion(idSuscripcion)) {
+            if (pago.isReciboValidado()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String motivoRechazoVisible(UUID idSuscripcion) {
+        if (pagoPendiente(idSuscripcion) != null) {
+            return null;
+        }
+        List<PagoSuscripcion> lista = pagos.buscarPorSuscripcion(idSuscripcion);
+        if (lista.isEmpty() || !lista.get(0).isReciboRechazado()) {
+            return null;
+        }
+        return lista.get(0).getMotivoRechazo();
+    }
+
+    private void avisarAdministrativoValidado(Suscripcion suscripcion) {
+        League league = leagues.findById(suscripcion.getIdLiga()).orElse(null);
+        String hasta = league == null || league.getValidUntil() == null ? "" : league.getValidUntil().format(FECHA);
+        if (!correo.enviarPagoValidado(suscripcion.getCorreo(), suscripcion.getNombres(),
+                suscripcion.getNombreLiga(), hasta)) {
+            LOG.warn("No se pudo avisar la validación del pago de la liga {}", suscripcion.getNombreLiga());
+        }
+    }
+
+    private void avisarAdministrativoRechazado(Suscripcion suscripcion, String motivo) {
+        if (!correo.enviarPagoRechazado(suscripcion.getCorreo(), suscripcion.getNombres(),
+                suscripcion.getNombreLiga(), motivo)) {
+            LOG.warn("No se pudo avisar el rechazo del pago de la liga {}", suscripcion.getNombreLiga());
+        }
+    }
+
+    private void avisarMasterPagoNuevo(String nombreLiga, String periodo) {
+        for (AppUser master : users.buscarMastersActivos()) {
+            if (master.getEmail() == null || master.getEmail().trim().isEmpty()) {
+                continue;
+            }
+            if (!correo.enviarPagoNuevoMaster(master.getEmail(), nombreLiga, periodo)) {
+                LOG.warn("No se pudo avisar al master {} del pago nuevo de la liga {}",
+                        master.getUsername(), nombreLiga);
+            }
+        }
     }
 
     private SuscripcionViews.PagoView vistaPago(PagoSuscripcion pago) {
@@ -719,6 +875,10 @@ public class SuscripcionService {
                 pago.getUsuarioValidacion(),
                 pago.isVigenciaAmpliada(),
                 pago.getFechaAmpliacion(),
+                pago.isReciboRechazado(),
+                pago.getMotivoRechazo(),
+                pago.getFechaRechazo(),
+                pago.getUsuarioRechazo(),
                 pago.getFechaCreacion(),
                 pago.getEstado());
     }
@@ -727,7 +887,7 @@ public class SuscripcionService {
         List<PagoSuscripcion> lista = pagos.buscarPorSuscripcion(suscripcion.getId());
         PagoSuscripcion actual = null;
         for (PagoSuscripcion pago : lista) {
-            if (!pago.isReciboValidado()) {
+            if (esPendiente(pago)) {
                 actual = pago;
                 break;
             }
@@ -758,6 +918,10 @@ public class SuscripcionService {
                 actual == null ? null : actual.getUsuarioValidacion(),
                 actual != null && actual.isVigenciaAmpliada(),
                 actual == null ? null : actual.getFechaAmpliacion(),
+                actual != null && actual.isReciboRechazado(),
+                actual == null ? null : actual.getMotivoRechazo(),
+                actual == null ? null : actual.getFechaRechazo(),
+                actual == null ? null : actual.getUsuarioRechazo(),
                 suscripcion.getFechaCreacion(),
                 suscripcion.getFechaModificacion(),
                 suscripcion.getUsuarioCreacion(),

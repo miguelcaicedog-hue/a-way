@@ -22,6 +22,7 @@ type Mia = {
   validUntil: string
   ligaVencida: boolean
   pagoPendiente: boolean
+  motivoRechazo: string
   estado: string
 }
 
@@ -55,6 +56,13 @@ function tipoReciboValido(archivo: File) {
   return TIPOS_RECIBO.includes(tipo) || nombre.endsWith('.pdf') || nombre.endsWith('.jpg') || nombre.endsWith('.jpeg') || nombre.endsWith('.png')
 }
 
+function validarRecibo(recibo: File | null) {
+  if (!recibo) return 'Adjunta el recibo de la transferencia'
+  if (!tipoReciboValido(recibo)) return 'El recibo debe ser PDF, JPG o PNG'
+  if (recibo.size > 10 * 1024 * 1024) return 'El recibo debe pesar menos de 10 MB'
+  return null
+}
+
 export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   const [mia, setMia] = useState<Mia | null>(null)
   const [planes, setPlanes] = useState<PlanPublico[]>([])
@@ -78,32 +86,23 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
     cargar().catch((reason: Error) => setError(reason.message))
   }, [])
 
-  async function pagar(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    if (!idPlan) {
-      setError('Selecciona un plan')
-      return
-    }
-    if (!recibo) {
-      setError('Adjunta el recibo de la transferencia')
-      return
-    }
-    if (!tipoReciboValido(recibo)) {
-      setError('El recibo debe ser PDF, JPG o PNG')
-      return
-    }
-    if (recibo.size > 10 * 1024 * 1024) {
-      setError('El recibo debe pesar menos de 10 MB')
+  async function enviarRecibo(ruta: string, method: string, extra?: Record<string, string>) {
+    const problema = validarRecibo(recibo)
+    if (problema) {
+      setError(problema)
       return
     }
     setEnviando(true)
     try {
       const body = new FormData()
-      body.append('idPlanSuscripcion', idPlan)
-      body.append('recibo', recibo)
-      const response = await fetch(`${apiBase}/api/suscripciones/mia/pagos`, {
-        method: 'POST',
+      if (extra) {
+        for (const [clave, valor] of Object.entries(extra)) {
+          body.append(clave, valor)
+        }
+      }
+      body.append('recibo', recibo as File)
+      const response = await fetch(`${apiBase}${ruta}`, {
+        method,
         credentials: 'include',
         headers: encabezadoLiga(),
         body,
@@ -121,6 +120,22 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
     }
   }
 
+  async function pagar(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    if (!idPlan) {
+      setError('Selecciona un plan')
+      return
+    }
+    await enviarRecibo('/api/suscripciones/mia/pagos', 'POST', { idPlanSuscripcion: idPlan })
+  }
+
+  async function reemplazar(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    await enviarRecibo('/api/suscripciones/mia/pagos/recibo', 'PUT')
+  }
+
   const planElegido = planes.find((plan) => plan.id === idPlan)
 
   return (
@@ -132,8 +147,29 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
           <div><dt>Vigencia hasta</dt><dd>{fechaTexto(mia.validUntil)}</dd></div>
         </dl>
       )}
+      {mia?.motivoRechazo && !mia.pagoPendiente && (
+        <p className="down">El último recibo fue rechazado. Motivo: {mia.motivoRechazo}</p>
+      )}
       {mia?.pagoPendiente && (
-        <p>El pago quedó registrado. Espera a que se valide el recibo.</p>
+        <>
+          <p>El pago quedó registrado. Espera a que se valide el recibo.</p>
+          <form onSubmit={(event) => void reemplazar(event)}>
+            <p>Si subiste el archivo equivocado, reemplaza el recibo mientras sigue pendiente.</p>
+            <label>
+              Recibo
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                onChange={(event) => setRecibo(event.target.files?.[0] ?? null)}
+              />
+            </label>
+            {recibo && <p>{recibo.name}</p>}
+            {error && <p className="down">{error}</p>}
+            {puedeFuncionalidad('pago-suscripcion:reemplazar') && (
+              <button type="submit" disabled={enviando || !recibo}>Reemplazar recibo</button>
+            )}
+          </form>
+        </>
       )}
       {mia && !mia.pagoPendiente && (
         <form onSubmit={(event) => void pagar(event)}>

@@ -55,6 +55,7 @@ class SuscripcionServiceTest {
     private ClaveService claves;
     private CorreoService correo;
     private PasswordEncoder passwords;
+    private SuscripcionProperties propiedades;
     private SuscripcionService service;
     private AppUser master;
     private PlanSuscripcion plan;
@@ -72,8 +73,9 @@ class SuscripcionServiceTest {
         claves = mock(ClaveService.class);
         correo = mock(CorreoService.class);
         passwords = mock(PasswordEncoder.class);
+        propiedades = new SuscripcionProperties();
         service = new SuscripcionService(planes, pendientes, suscripciones, pagos, users, memberships, leagues,
-                competition, claves, correo, passwords);
+                competition, claves, correo, passwords, propiedades);
         master = new AppUser();
         master.setUsername("master");
         master.setMaster(true);
@@ -96,6 +98,12 @@ class SuscripcionServiceTest {
         when(passwords.matches(anyString(), anyString())).thenAnswer(invocation ->
                 ("hash:" + invocation.getArgument(0)).equals(invocation.getArgument(1)));
         when(correo.enviarTokenSuscripcion(anyString(), anyString(), anyString())).thenReturn(true);
+        when(correo.enviarPagoValidado(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+        when(correo.enviarPagoRechazado(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+        when(correo.enviarPagoNuevoMaster(anyString(), anyString(), anyString())).thenReturn(true);
+        when(correo.enviarAvisoVencimientoPrevio(anyString(), anyString(), anyString(), anyString(), eq(7))).thenReturn(true);
+        when(correo.enviarAvisoVencimiento(anyString(), anyString(), anyString(), anyString())).thenReturn(true);
+        when(users.buscarMastersActivos()).thenReturn(Collections.emptyList());
         when(pendientes.buscarVigentePorCorreo(anyString())).thenReturn(Optional.empty());
         when(pendientes.buscarVigentePorCedula(anyString())).thenReturn(Optional.empty());
         when(pendientes.buscarVigentePorUsuario(anyString())).thenReturn(Optional.empty());
@@ -318,15 +326,24 @@ class SuscripcionServiceTest {
     void validarActivaLaSuscripcion() {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setCorreo("ana@correo.com");
+        suscripcion.setNombres("Ana Pérez");
+        suscripcion.setNombreLiga("Liga Norte");
         PagoSuscripcion pago = pagoPendiente();
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
         when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
+        LocalDate hasta = LocalDate.now().plusDays(14);
+        League liga = ligaConVigencia(hasta);
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
 
         SuscripcionViews.SuscripcionView vista = service.validar(SUSCRIPCION_ID);
 
         assertTrue(vista.isReciboValidado());
         assertEquals("ACTIVO", vista.getEstado());
-        verify(leagues, never()).save(any(League.class));
+        assertEquals(hasta.plusMonths(1), liga.getValidUntil());
+        assertTrue(pago.isVigenciaAmpliada());
+        verify(leagues).save(liga);
+        verify(correo).enviarPagoValidado(eq("ana@correo.com"), eq("Ana Pérez"), eq("Liga Norte"), anyString());
     }
 
     @Test
@@ -374,6 +391,8 @@ class SuscripcionServiceTest {
     void validarPagoPosteriorSumaPeriodoSiLigaVigente() {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionMia();
+        suscripcion.setCorreo("ana@correo.com");
+        suscripcion.setNombres("Ana Pérez");
         PagoSuscripcion primero = pagoPendiente();
         primero.setReciboValidado(true);
         primero.setVigenciaAmpliada(true);
@@ -397,6 +416,8 @@ class SuscripcionServiceTest {
     void validarPagoPosteriorReiniciaVigenciaSiLigaVencida() {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionMia();
+        suscripcion.setCorreo("ana@correo.com");
+        suscripcion.setNombres("Ana Pérez");
         PagoSuscripcion primero = pagoPendiente();
         primero.setReciboValidado(true);
         primero.setVigenciaAmpliada(true);
@@ -645,6 +666,101 @@ class SuscripcionServiceTest {
         assertEquals("ANUAL", lista.get(1).getPeriodoVigencia());
         assertEquals(SUSCRIPCION_ID, lista.get(0).getIdSuscripcion());
         assertEquals(renovacion.getId(), lista.get(1).getIdSuscripcion());
+    }
+
+    @Test
+    void rechazarConMotivoLiberaUnNuevoPago() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setCorreo("ana@correo.com");
+        suscripcion.setNombres("Ana Pérez");
+        suscripcion.setNombreLiga("Liga Norte");
+        PagoSuscripcion pago = pagoPendiente();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
+
+        SuscripcionViews.SuscripcionView vista = service.rechazar(SUSCRIPCION_ID, "El comprobante no es legible");
+
+        assertTrue(pago.isReciboRechazado());
+        assertEquals("El comprobante no es legible", pago.getMotivoRechazo());
+        assertEquals("PENDIENTE", vista.getEstado());
+        assertTrue(vista.isReciboRechazado());
+        verify(correo).enviarPagoRechazado("ana@correo.com", "Ana Pérez", "Liga Norte", "El comprobante no es legible");
+        verify(leagues, never()).save(any(League.class));
+    }
+
+    @Test
+    void rechazarSinMotivoNoCambiaElPago() {
+        autenticarMaster();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcionConfirmada()));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.rechazar(SUSCRIPCION_ID, "  "));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        verify(pagos, never()).save(any(PagoSuscripcion.class));
+    }
+
+    @Test
+    void registraPagoDespuesDeUnRechazo() {
+        autenticarAdministrativo("ADMINISTRATIVO");
+        Suscripcion suscripcion = suscripcionMia();
+        suscripcion.setEstado("PENDIENTE");
+        PagoSuscripcion rechazado = pagoPendiente();
+        rechazado.setReciboRechazado(true);
+        rechazado.setMotivoRechazo("Archivo incorrecto");
+        when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(rechazado));
+        League liga = ligaConVigencia(LocalDate.now().plusDays(10));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.MiaView vista = service.registrarPago(PLAN_ID, recibo());
+
+        ArgumentCaptor<PagoSuscripcion> guardado = ArgumentCaptor.forClass(PagoSuscripcion.class);
+        verify(pagos).save(guardado.capture());
+        assertFalse(guardado.getValue().isReciboRechazado());
+        assertFalse(vista.isPagoPendiente());
+    }
+
+    @Test
+    void reemplazaReciboSoloSiEstaPendiente() {
+        autenticarAdministrativo("ADMINISTRATIVO");
+        Suscripcion suscripcion = suscripcionMia();
+        PagoSuscripcion pendiente = pagoPendiente();
+        when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pendiente));
+        League liga = ligaConVigencia(LocalDate.now().plusDays(10));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+        MockMultipartFile nuevo = new MockMultipartFile(
+                "recibo", "nuevo.pdf", "application/pdf", "%PDF-1.4 nuevo".getBytes());
+
+        service.reemplazarRecibo(nuevo);
+
+        assertEquals("nuevo.pdf", pendiente.getReciboNombre());
+        verify(pagos).save(pendiente);
+
+        pendiente.setReciboValidado(true);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.reemplazarRecibo(recibo()));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+    }
+
+    @Test
+    void pagoRechazadoNoApareceComoPendienteEnLaVistaMia() {
+        autenticarAdministrativo("ADMINISTRATIVO");
+        Suscripcion suscripcion = suscripcionMia();
+        PagoSuscripcion rechazado = pagoPendiente();
+        rechazado.setReciboRechazado(true);
+        rechazado.setMotivoRechazo("Monto incompleto");
+        when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(rechazado));
+        when(planes.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+        League liga = ligaConVigencia(LocalDate.now().plusDays(10));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.MiaView vista = service.mia();
+
+        assertFalse(vista.isPagoPendiente());
+        assertEquals("Monto incompleto", vista.getMotivoRechazo());
     }
 
     @Test

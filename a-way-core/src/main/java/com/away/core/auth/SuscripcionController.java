@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -71,6 +72,11 @@ public class SuscripcionController {
         return suscripciones.registrarPago(idPlanSuscripcion, recibo);
     }
 
+    @PutMapping(value = "/mia/pagos/recibo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public SuscripcionViews.MiaView reemplazarRecibo(@RequestParam("recibo") MultipartFile recibo) {
+        return suscripciones.reemplazarRecibo(recibo);
+    }
+
     @GetMapping("/pagos-pendientes")
     public List<SuscripcionViews.PagoPendienteView> pagosPendientes() {
         return suscripciones.pagosPendientes();
@@ -113,6 +119,12 @@ public class SuscripcionController {
     @PostMapping("/{id}/validar")
     public SuscripcionViews.SuscripcionView validar(@PathVariable UUID id) {
         return suscripciones.validar(id);
+    }
+
+    @PostMapping("/{id}/rechazar")
+    public SuscripcionViews.SuscripcionView rechazar(@PathVariable UUID id,
+                                                     @RequestBody SuscripcionViews.RechazarRequest request) {
+        return suscripciones.rechazar(id, request == null ? null : request.getMotivo());
     }
 
     @PostMapping("/{id}/ampliar")
