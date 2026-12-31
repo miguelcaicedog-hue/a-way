@@ -41,6 +41,8 @@ class SuscripcionServiceTest {
     private static final UUID SUSCRIPCION_ID = UUID.fromString("44444444-4444-4444-4444-444444444441");
     private static final UUID LIGA_ID = UUID.fromString("55555555-5555-5555-5555-555555555551");
     private static final UUID PAGO_ID = UUID.fromString("66666666-6666-6666-6666-666666666661");
+    private static final UUID PAGO_NUEVO_ID = UUID.fromString("66666666-6666-6666-6666-666666666662");
+    private static final UUID USUARIO_ID = UUID.fromString("77777777-7777-7777-7777-777777777771");
 
     private PlanSuscripcionRepository planes;
     private SuscripcionPendienteRepository pendientes;
@@ -324,6 +326,93 @@ class SuscripcionServiceTest {
 
         assertTrue(vista.isReciboValidado());
         assertEquals("ACTIVO", vista.getEstado());
+        verify(leagues, never()).save(any(League.class));
+    }
+
+    @Test
+    void administrativoRegistraNuevoPago() {
+        autenticarAdministrativo("ADMINISTRATIVO");
+        Suscripcion suscripcion = suscripcionMia();
+        PagoSuscripcion primero = pagoPendiente();
+        primero.setReciboValidado(true);
+        when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(primero));
+        League liga = ligaConVigencia(LocalDate.now().plusDays(10));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.MiaView vista = service.registrarPago(PLAN_ID, recibo());
+
+        ArgumentCaptor<PagoSuscripcion> guardado = ArgumentCaptor.forClass(PagoSuscripcion.class);
+        verify(pagos).save(guardado.capture());
+        assertEquals(SUSCRIPCION_ID, guardado.getValue().getIdSuscripcion());
+        assertFalse(guardado.getValue().isReciboValidado());
+        assertEquals("ACTIVO", guardado.getValue().getEstado());
+        assertEquals("Liga Norte", vista.getNombreLiga());
+    }
+
+    @Test
+    void noRegistraPagoSiHayPendiente() {
+        autenticarAdministrativo("ADMINISTRATIVO");
+        when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcionMia()));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.registrarPago(PLAN_ID, recibo()));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(pagos, never()).save(any(PagoSuscripcion.class));
+    }
+
+    @Test
+    void asistenteNoRegistraPago() {
+        autenticarAdministrativo("ASISTENTE");
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.registrarPago(PLAN_ID, recibo()));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verify(pagos, never()).save(any(PagoSuscripcion.class));
+    }
+
+    @Test
+    void validarPagoPosteriorSumaPeriodoSiLigaVigente() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionMia();
+        PagoSuscripcion primero = pagoPendiente();
+        primero.setReciboValidado(true);
+        primero.setVigenciaAmpliada(true);
+        PagoSuscripcion nuevo = pagoPendiente();
+        nuevo.setId(PAGO_NUEVO_ID);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Arrays.asList(nuevo, primero));
+        LocalDate hasta = LocalDate.now().plusDays(10);
+        League liga = ligaConVigencia(hasta);
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.validar(SUSCRIPCION_ID);
+
+        assertEquals(hasta.plusMonths(1), liga.getValidUntil());
+        assertTrue(nuevo.isVigenciaAmpliada());
+        assertTrue(vista.isVigenciaAmpliada());
+        assertEquals("ACTIVO", vista.getEstado());
+    }
+
+    @Test
+    void validarPagoPosteriorReiniciaVigenciaSiLigaVencida() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionMia();
+        PagoSuscripcion primero = pagoPendiente();
+        primero.setReciboValidado(true);
+        primero.setVigenciaAmpliada(true);
+        PagoSuscripcion nuevo = pagoPendiente();
+        nuevo.setId(PAGO_NUEVO_ID);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Arrays.asList(nuevo, primero));
+        League liga = ligaConVigencia(LocalDate.now().minusDays(1));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        service.validar(SUSCRIPCION_ID);
+
+        LocalDate hoy = LocalDate.now();
+        assertEquals(hoy, liga.getValidFrom());
+        assertEquals(hoy.plusMonths(1), liga.getValidUntil());
+        assertTrue(nuevo.isVigenciaAmpliada());
     }
 
     @Test
@@ -578,5 +667,40 @@ class SuscripcionServiceTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("master", "n", Collections.emptyList()));
         when(users.findWithMembershipsByUsername("master")).thenReturn(Optional.of(master));
+    }
+
+    private void autenticarAdministrativo(String rol) {
+        AppUser admin = new AppUser();
+        admin.setId(USUARIO_ID);
+        admin.setUsername("admin");
+        admin.setMaster(false);
+        LeagueMembership membership = new LeagueMembership();
+        membership.setRole(rol);
+        admin.getMemberships().add(membership);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("admin", "n", Collections.emptyList()));
+        when(users.findWithMembershipsByUsername("admin")).thenReturn(Optional.of(admin));
+    }
+
+    private Suscripcion suscripcionMia() {
+        Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setIdUsuario(USUARIO_ID);
+        suscripcion.setNombreLiga("Liga Norte");
+        suscripcion.setIdPlanSuscripcion(PLAN_ID);
+        suscripcion.setPrecio(new BigDecimal("15.50"));
+        suscripcion.setEstado("ACTIVO");
+        return suscripcion;
+    }
+
+    private League ligaConVigencia(LocalDate hasta) {
+        League liga = new League();
+        liga.setId(LIGA_ID);
+        liga.setValidFrom(LocalDate.now().minusDays(20));
+        liga.setValidUntil(hasta);
+        return liga;
+    }
+
+    private MockMultipartFile recibo() {
+        return new MockMultipartFile("recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
     }
 }

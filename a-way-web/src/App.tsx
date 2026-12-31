@@ -33,6 +33,7 @@ import { MenuRolesScreen } from './MenuRoles'
 import { UsuariosScreen } from './Usuarios'
 import { PlanesSuscripcionScreen } from './PlanesSuscripcion'
 import { ValidarSuscripcionesScreen } from './ValidarSuscripciones'
+import { PagoSuscripcionScreen } from './PagoSuscripcion'
 import { SuscripcionPublica } from './SuscripcionPublica'
 import { AppFooter } from './AppFooter'
 
@@ -149,6 +150,7 @@ const sections = [
   { id: 'usuarios', label: 'Usuario', summary: 'Usuarios del sistema: estado, rol de la liga y foto.' },
   { id: 'planes-suscripcion', label: 'Planes', summary: 'Catálogo de planes de suscripción: nombre, periodo de vigencia y precio. Solo el master.' },
   { id: 'validar-suscripciones', label: 'Validar suscripciones', summary: 'Suscripciones confirmadas: ver el recibo, validarlo y ampliar la vigencia de la liga. Solo el master.' },
+  { id: 'pago-suscripcion', label: 'Nuevo pago', summary: 'Registra un nuevo pago de la suscripción de tu liga. El recibo queda pendiente de validación.' },
   { id: 'menu-roles', label: 'Menú Roles', summary: 'Opciones del menú habilitadas para cada rol.' },
   { id: 'funcionalidades-roles', label: 'Funcionalidades por rol', summary: 'Acciones de cada opción de menú habilitadas para cada rol.' },
   { id: 'cambio-clave', label: 'Cambio de clave', summary: 'Cambia la clave de la sesión comprobando la actual y la complejidad exigida.' },
@@ -167,7 +169,7 @@ const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
   { label: 'Fixture', ids: ['grupos', 'fases', 'clasificacion', 'calendario', 'horarios'] },
   { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador', 'sanciones-equipo'] },
   { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
-  { label: 'Suscripción', ids: ['planes-suscripcion', 'validar-suscripciones'] },
+  { label: 'Suscripción', ids: ['planes-suscripcion', 'validar-suscripciones', 'pago-suscripcion'] },
   { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
 ]
 
@@ -347,6 +349,7 @@ function App() {
   const [scopeVersion, setScopeVersion] = useState(0)
   const [ahora, setAhora] = useState(() => new Date())
   const [ligaOpciones, setLigaOpciones] = useState('')
+  const [pagoVencido, setPagoVencido] = useState(false)
 
   function abrirSeccion(id: SectionId, equipo?: { categoryId: string; teamId: string }) {
     if (id === 'jugadores') {
@@ -456,7 +459,7 @@ function App() {
   }, [leagueId])
 
   useEffect(() => {
-    if (!profile || profile.claveTemporal || (!profile.master && profile.tieneLigaVigente === false) || !leagueId) {
+    if (!profile || profile.claveTemporal || (!profile.master && profile.tieneLigaVigente === false && !pagoVencido) || !leagueId) {
       return
     }
     if (profile.master) {
@@ -487,7 +490,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [leagueId, profile?.username, profile?.master])
+  }, [leagueId, profile?.username, profile?.master, pagoVencido])
 
   useEffect(() => {
     if (!profile || profile.master || !leagueId || ligaOpciones !== leagueId || section === 'inicio') {
@@ -638,6 +641,7 @@ function App() {
     setPendienteSegundoFactor(false)
     setCodigoSegundoFactor('')
     setRespaldoSegundoFactor(false)
+    setPagoVencido(false)
     setProfile(null)
   }
 
@@ -726,7 +730,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (!profile || profile.claveTemporal || profile.master || profile.tieneLigaVigente !== false) {
+    if (!profile || profile.claveTemporal || profile.master || profile.tieneLigaVigente !== false || pagoVencido) {
       return
     }
     const timer = window.setTimeout(() => {
@@ -735,7 +739,7 @@ function App() {
       setProfile(null)
     }, 5000)
     return () => window.clearTimeout(timer)
-  }, [profile])
+  }, [profile, pagoVencido])
 
   if (checkingSession) {
     return (
@@ -901,6 +905,21 @@ function App() {
   }
 
   if (!profile.master && profile.tieneLigaVigente === false) {
+    const administrativo = profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
+    if (administrativo && pagoVencido) {
+      return (
+        <div className="login-screen">
+          <main>
+            <div className="login-logo">
+              <img src={logoSistema} alt="A-WAY" />
+            </div>
+            <h1>Nuevo pago</h1>
+            <PagoSuscripcionScreen onSalir={() => void onLogout()} />
+          </main>
+          <AppFooter className="login-pie" />
+        </div>
+      )
+    }
     return (
       <div className="login-screen">
         <main>
@@ -908,6 +927,21 @@ function App() {
             <img src={logoSistema} alt="A-WAY" />
           </div>
           <p>No tienes una liga asignada o vigente. Debes comunicarte con el administrador.</p>
+          {administrativo && (
+            <button
+              type="button"
+              onClick={() => {
+                const liga = profile.memberships.find((item) => item.role === 'ADMINISTRATIVO')?.leagueId
+                if (liga) {
+                  setLeagueId(liga)
+                  fijarLigaSeleccionada(liga)
+                }
+                setPagoVencido(true)
+              }}
+            >
+              Realizar nuevo pago
+            </button>
+          )}
         </main>
         <AppFooter className="login-pie" />
       </div>
@@ -928,6 +962,9 @@ function App() {
             const opcionVisible = (id: SectionId) => {
               if (id === 'usuarios' || id === 'planes-suscripcion' || id === 'validar-suscripciones' || id === 'menu-roles' || id === 'funcionalidades-roles') {
                 return profile.master
+              }
+              if (id === 'pago-suscripcion') {
+                return !profile.master && (profile.opciones ?? []).includes(id)
               }
               if (profile.master) {
                 return true
@@ -1101,6 +1138,9 @@ function App() {
               if (id === 'usuarios' || id === 'planes-suscripcion' || id === 'validar-suscripciones' || id === 'menu-roles' || id === 'funcionalidades-roles') {
                 return profile.master
               }
+              if (id === 'pago-suscripcion') {
+                return !profile.master && (profile.opciones ?? []).includes(id)
+              }
               if (profile.master) {
                 return true
               }
@@ -1179,6 +1219,7 @@ function App() {
         {section === 'usuarios' && <UsuariosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
         {section === 'planes-suscripcion' && <PlanesSuscripcionScreen profile={profile} />}
         {section === 'validar-suscripciones' && <ValidarSuscripcionesScreen profile={profile} />}
+        {section === 'pago-suscripcion' && <PagoSuscripcionScreen />}
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'funcionalidades-roles' && <FuncionalidadesRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'cambio-clave' && <CambioClaveScreen />}

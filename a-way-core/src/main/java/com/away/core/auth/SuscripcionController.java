@@ -59,6 +59,18 @@ public class SuscripcionController {
         return suscripciones.reenviar(request.getIdSuscripcionPendiente());
     }
 
+    @GetMapping("/mia")
+    public SuscripcionViews.MiaView mia() {
+        return suscripciones.mia();
+    }
+
+    @PostMapping(value = "/mia/pagos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public SuscripcionViews.MiaView pagar(@RequestParam UUID idPlanSuscripcion,
+                                          @RequestParam("recibo") MultipartFile recibo) {
+        return suscripciones.registrarPago(idPlanSuscripcion, recibo);
+    }
+
     @GetMapping
     public List<SuscripcionViews.SuscripcionView> listar(@RequestParam(required = false) String nombreLiga,
                                                          @RequestParam(required = false) String cedula,
