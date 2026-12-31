@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -60,9 +61,11 @@ public class SuscripcionService {
 
     @Transactional(readOnly = true)
     public List<SuscripcionViews.PlanPublicoView> planesActivos() {
-        return planes.findByEstadoOrderByNombreAsc("ACTIVO").stream()
+        return planes.findByEstadoOrderByOrdenAscNombreAsc("ACTIVO").stream()
+                .sorted(Comparator.comparing(PlanSuscripcion::getOrden, Comparator.nullsLast(Integer::compareTo))
+                        .thenComparing(PlanSuscripcion::getNombre, String.CASE_INSENSITIVE_ORDER))
                 .map(plan -> new SuscripcionViews.PlanPublicoView(
-                        plan.getId(), plan.getNombre(), plan.getPeriodoVigencia(), plan.getPrecio()))
+                        plan.getId(), plan.getNombre(), plan.getPeriodoVigencia(), plan.getPrecio(), plan.getOrden()))
                 .collect(Collectors.toList());
     }
 

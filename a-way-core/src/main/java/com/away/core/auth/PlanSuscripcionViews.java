@@ -1,6 +1,7 @@
 package com.away.core.auth;
 
 import javax.validation.constraints.DecimalMin;
+import javax.validation.constraints.Min;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
@@ -21,6 +22,9 @@ public class PlanSuscripcionViews {
         @NotNull
         @DecimalMin("0.00")
         private BigDecimal precio;
+        @NotNull
+        @Min(1)
+        private Integer orden;
         @NotBlank
         private String estado;
 
@@ -48,6 +52,14 @@ public class PlanSuscripcionViews {
             this.precio = precio;
         }
 
+        public Integer getOrden() {
+            return orden;
+        }
+
+        public void setOrden(Integer orden) {
+            this.orden = orden;
+        }
+
         public String getEstado() {
             return estado;
         }
@@ -62,13 +74,15 @@ public class PlanSuscripcionViews {
         private final String nombre;
         private final String periodoVigencia;
         private final BigDecimal precio;
+        private final Integer orden;
         private final String estado;
 
-        PlanView(UUID id, String nombre, String periodoVigencia, BigDecimal precio, String estado) {
+        PlanView(UUID id, String nombre, String periodoVigencia, BigDecimal precio, Integer orden, String estado) {
             this.id = id;
             this.nombre = nombre;
             this.periodoVigencia = periodoVigencia;
             this.precio = precio;
+            this.orden = orden;
             this.estado = estado;
         }
 
@@ -86,6 +100,10 @@ public class PlanSuscripcionViews {
 
         public BigDecimal getPrecio() {
             return precio;
+        }
+
+        public Integer getOrden() {
+            return orden;
         }
 
         public String getEstado() {

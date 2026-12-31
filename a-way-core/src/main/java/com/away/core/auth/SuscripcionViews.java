@@ -16,12 +16,14 @@ public class SuscripcionViews {
         private final String nombre;
         private final String periodoVigencia;
         private final BigDecimal precio;
+        private final Integer orden;
 
-        public PlanPublicoView(UUID id, String nombre, String periodoVigencia, BigDecimal precio) {
+        public PlanPublicoView(UUID id, String nombre, String periodoVigencia, BigDecimal precio, Integer orden) {
             this.id = id;
             this.nombre = nombre;
             this.periodoVigencia = periodoVigencia;
             this.precio = precio;
+            this.orden = orden;
         }
 
         public UUID getId() {
@@ -38,6 +40,10 @@ public class SuscripcionViews {
 
         public BigDecimal getPrecio() {
             return precio;
+        }
+
+        public Integer getOrden() {
+            return orden;
         }
     }
 

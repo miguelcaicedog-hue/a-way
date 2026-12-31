@@ -15,7 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -74,6 +76,7 @@ class SuscripcionServiceTest {
         plan.setNombre("Plan mensual");
         plan.setPeriodoVigencia("MENSUAL");
         plan.setPrecio(new BigDecimal("15.50"));
+        plan.setOrden(1);
         plan.setEstado("ACTIVO");
         when(planes.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         when(pendientes.save(any(SuscripcionPendiente.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -96,6 +99,33 @@ class SuscripcionServiceTest {
     @AfterEach
     void limpiar() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void planesActivosSeOrdenanPorOrden() {
+        PlanSuscripcion anual = new PlanSuscripcion();
+        anual.setId(UUID.fromString("22222222-2222-2222-2222-222222222222"));
+        anual.setNombre("Plan anual");
+        anual.setPeriodoVigencia("ANUAL");
+        anual.setPrecio(new BigDecimal("120.00"));
+        anual.setOrden(2);
+        anual.setEstado("ACTIVO");
+        PlanSuscripcion mensual = new PlanSuscripcion();
+        mensual.setId(PLAN_ID);
+        mensual.setNombre("Plan mensual");
+        mensual.setPeriodoVigencia("MENSUAL");
+        mensual.setPrecio(new BigDecimal("15.50"));
+        mensual.setOrden(1);
+        mensual.setEstado("ACTIVO");
+        when(planes.findByEstadoOrderByOrdenAscNombreAsc("ACTIVO")).thenReturn(Arrays.asList(anual, mensual));
+
+        List<SuscripcionViews.PlanPublicoView> lista = service.planesActivos();
+
+        assertEquals(2, lista.size());
+        assertEquals(Integer.valueOf(1), lista.get(0).getOrden());
+        assertEquals("Plan mensual", lista.get(0).getNombre());
+        assertEquals(Integer.valueOf(2), lista.get(1).getOrden());
+        assertEquals("Plan anual", lista.get(1).getNombre());
     }
 
     @Test

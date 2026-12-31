@@ -7,6 +7,7 @@ type PlanPublico = {
   nombre: string
   periodoVigencia: string
   precio: number
+  orden?: number
 }
 
 type Politica = {
@@ -154,9 +155,10 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
           throw new Error(mensajeApi(response.status, payload, 'No se pudieron cargar los planes'))
         }
         const lista = Array.isArray(body) ? body as PlanPublico[] : []
+        const ordenados = [...lista].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre))
         if (!cancelled) {
-          setPlanes(lista)
-          setIdPlan((actual) => actual || lista[0]?.id || '')
+          setPlanes(ordenados)
+          setIdPlan((actual) => actual || ordenados[0]?.id || '')
         }
       })
       .catch((reason: unknown) => {

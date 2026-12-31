@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,8 @@ public class PlanSuscripcionService {
                 : "%" + nombre.trim().toLowerCase(Locale.ROOT) + "%";
         String filtroEstado = estado == null ? "" : estado.trim();
         return planes.buscar(texto, filtroEstado).stream()
+                .sorted(Comparator.comparing(PlanSuscripcion::getOrden, Comparator.nullsLast(Integer::compareTo))
+                        .thenComparing(PlanSuscripcion::getNombre, String.CASE_INSENSITIVE_ORDER))
                 .map(this::vista)
                 .collect(Collectors.toList());
     }
@@ -53,6 +56,7 @@ public class PlanSuscripcionService {
         plan.setNombre(nombre);
         plan.setPeriodoVigencia(periodo(request.getPeriodoVigencia()));
         plan.setPrecio(precio(request.getPrecio()));
+        plan.setOrden(orden(request.getOrden()));
         plan.setEstado(estado(request.getEstado()));
         auditar(plan, actor, true);
         return vista(planes.save(plan));
@@ -70,6 +74,7 @@ public class PlanSuscripcionService {
         plan.setNombre(nombre);
         plan.setPeriodoVigencia(periodo(request.getPeriodoVigencia()));
         plan.setPrecio(precio(request.getPrecio()));
+        plan.setOrden(orden(request.getOrden()));
         plan.setEstado(estado(request.getEstado()));
         auditar(plan, actor, false);
         return vista(planes.save(plan));
@@ -126,6 +131,13 @@ public class PlanSuscripcionService {
         return valor.setScale(2, RoundingMode.HALF_UP);
     }
 
+    private int orden(Integer valor) {
+        if (valor == null || valor < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El orden debe ser un entero positivo");
+        }
+        return valor;
+    }
+
     private String estado(String valor) {
         if ("ACTIVO".equals(valor) || "INACTIVO".equals(valor)) {
             return valor;
@@ -135,7 +147,7 @@ public class PlanSuscripcionService {
 
     private PlanSuscripcionViews.PlanView vista(PlanSuscripcion plan) {
         return new PlanSuscripcionViews.PlanView(plan.getId(), plan.getNombre(), plan.getPeriodoVigencia(),
-                plan.getPrecio(), plan.getEstado());
+                plan.getPrecio(), plan.getOrden(), plan.getEstado());
     }
 
     private PlanSuscripcion plan(UUID id) {
