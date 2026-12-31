@@ -7,15 +7,28 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   background-image: url("/plantillas/fondo_principal.jpeg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 
+.login-cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+}
+
 .login-pie {
   align-self: stretch;
+  flex-shrink: 0;
   box-sizing: border-box;
   margin-top: 0;
   padding: 0.85rem 1.25rem;
@@ -46,21 +59,13 @@ main {
 .login-screen main {
   margin-top: auto;
   margin-bottom: auto;
-}
-
-.login-screen.suscripcion {
-  overflow-y: auto;
+  flex-shrink: 0;
 }
 
 .login-screen.suscripcion main {
   width: min(28rem, calc(100% - 2rem));
   margin-top: 1.5rem;
-  margin-bottom: auto;
-}
-
-.login-screen.suscripcion .login-pie {
-  margin-top: auto;
-  flex-shrink: 0;
+  margin-bottom: 1.5rem;
 }
 
 .login-logo {
@@ -2338,10 +2343,22 @@ button.silbato.boton-penales:disabled {
   color: #163a5f;
 }
 
-.detalle-suscripcion dl {
+.detalle-suscripcion-columnas {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 0.55rem 1.2rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem 1.2rem;
+}
+
+.detalle-suscripcion-columnas h3 {
+  margin: 0 0 0.55rem;
+  color: #163a5f;
+  font-size: 0.95rem;
+}
+
+.detalle-suscripcion dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
   margin: 0;
 }
 
@@ -2349,6 +2366,18 @@ button.silbato.boton-penales:disabled {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+}
+
+@media (max-width: 900px) {
+  .detalle-suscripcion-columnas {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .detalle-suscripcion-columnas {
+    grid-template-columns: 1fr;
+  }
 }
 
 .detalle-suscripcion dt {

@@ -336,34 +336,46 @@ export function ValidarSuscripcionesScreen({ profile }: { profile: Profile }) {
       {detalle && (
         <section className="detalle-suscripcion" aria-labelledby="detalle-suscripcion-titulo">
           <h2 id="detalle-suscripcion-titulo">Detalle de la suscripción</h2>
-          <dl>
-            <div><dt>Liga</dt><dd>{detalle.nombreLiga}</dd></div>
-            <div><dt>Correo</dt><dd>{detalle.correo}</dd></div>
-            <div><dt>Plan</dt><dd>{nombrePlan(detalle)}</dd></div>
-            <div><dt>Fecha de suscripción</dt><dd>{fechaTexto(detalle.fechaCreacion)}</dd></div>
-            <div><dt>Fecha de creación</dt><dd>{fechaTexto(detalle.fechaCreacion)}</dd></div>
-            <div><dt>Estado</dt><dd>{etiquetaEstado(detalle.estado)}</dd></div>
-            <div><dt>Usuario</dt><dd>{detalle.nombreUsuario}</dd></div>
-            <div><dt>Nombres</dt><dd>{detalle.nombres}</dd></div>
-            <div><dt>Cédula</dt><dd>{detalle.cedula}</dd></div>
-            <div><dt>Periodo</dt><dd>{etiquetaPeriodo(detalle.periodoVigencia)}</dd></div>
-            <div><dt>Precio</dt><dd>{precioTexto(detalle.precio)}</dd></div>
-            <div><dt>Método de pago</dt><dd>{detalle.metodoPago}</dd></div>
-            <div><dt>Recibo</dt><dd>{detalle.reciboNombre}</dd></div>
-            <div><dt>Tipo de recibo</dt><dd>{detalle.reciboTipo}</dd></div>
-            <div><dt>Recibo validado</dt><dd>{siNo(detalle.reciboValidado)}</dd></div>
-            <div><dt>Fecha de validación</dt><dd>{fechaTexto(detalle.fechaValidacion)}</dd></div>
-            <div><dt>Usuario de validación</dt><dd>{detalle.usuarioValidacion}</dd></div>
-            <div><dt>Vigencia ampliada</dt><dd>{siNo(detalle.vigenciaAmpliada)}</dd></div>
-            <div><dt>Fecha de ampliación</dt><dd>{fechaTexto(detalle.fechaAmpliacion)}</dd></div>
-            <div><dt>Fecha de modificación</dt><dd>{fechaTexto(detalle.fechaModificacion)}</dd></div>
-            <div><dt>Usuario de creación</dt><dd>{detalle.usuarioCreacion}</dd></div>
-            <div><dt>Usuario de modificación</dt><dd>{detalle.usuarioModificacion}</dd></div>
-            <div><dt>Identificador</dt><dd>{detalle.id}</dd></div>
-            <div><dt>Identificador del plan</dt><dd>{detalle.idPlanSuscripcion}</dd></div>
-            <div><dt>Identificador del usuario</dt><dd>{detalle.idUsuario}</dd></div>
-            <div><dt>Identificador de la liga</dt><dd>{detalle.idLiga}</dd></div>
-          </dl>
+          <div className="detalle-suscripcion-columnas">
+            <section>
+              <h3>Liga y titular</h3>
+              <dl>
+                <div><dt>Liga</dt><dd>{detalle.nombreLiga}</dd></div>
+                <div><dt>Usuario</dt><dd>{detalle.nombreUsuario}</dd></div>
+                <div><dt>Nombres</dt><dd>{detalle.nombres}</dd></div>
+                <div><dt>Cédula</dt><dd>{detalle.cedula}</dd></div>
+                <div><dt>Correo</dt><dd>{detalle.correo}</dd></div>
+              </dl>
+            </section>
+            <section>
+              <h3>Plan y pago</h3>
+              <dl>
+                <div><dt>Plan</dt><dd>{nombrePlan(detalle)}</dd></div>
+                <div><dt>Periodo</dt><dd>{etiquetaPeriodo(detalle.periodoVigencia)}</dd></div>
+                <div><dt>Precio</dt><dd>{precioTexto(detalle.precio)}</dd></div>
+                <div><dt>Método de pago</dt><dd>{detalle.metodoPago}</dd></div>
+                <div><dt>Fecha de suscripción</dt><dd>{fechaTexto(detalle.fechaCreacion)}</dd></div>
+              </dl>
+            </section>
+            <section>
+              <h3>Recibo y vigencia</h3>
+              <dl>
+                <div><dt>Recibo</dt><dd>{detalle.reciboNombre}</dd></div>
+                <div><dt>Tipo de recibo</dt><dd>{detalle.reciboTipo}</dd></div>
+                <div><dt>Fecha de validación</dt><dd>{fechaTexto(detalle.fechaValidacion)}</dd></div>
+                <div><dt>Usuario de validación</dt><dd>{detalle.usuarioValidacion}</dd></div>
+                <div><dt>Fecha de ampliación</dt><dd>{fechaTexto(detalle.fechaAmpliacion)}</dd></div>
+              </dl>
+            </section>
+            <section>
+              <h3>Estado</h3>
+              <dl>
+                <div><dt>Estado</dt><dd>{etiquetaEstado(detalle.estado)}</dd></div>
+                <div><dt>Recibo validado</dt><dd>{siNo(detalle.reciboValidado)}</dd></div>
+                <div><dt>Vigencia ampliada</dt><dd>{siNo(detalle.vigenciaAmpliada)}</dd></div>
+              </dl>
+            </section>
+          </div>
           <div className="actions">
             {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && puedeFuncionalidad('validar-suscripciones:validar') && (
               <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>
