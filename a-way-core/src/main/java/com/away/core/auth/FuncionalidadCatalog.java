@@ -41,6 +41,7 @@ public final class FuncionalidadCatalog {
 
     static {
         List<Item> items = new ArrayList<Item>();
+        mantenimiento(items, "planes-suscripcion", "Guardar", "Editar", "Inactivar");
         mantenimiento(items, "ligas", "Guardar", "Editar", "Inactivar");
         items.add(item("ligas:tiktok-conectar", "ligas", "TikTok", "Conectar/Cambiar cuenta"));
         items.add(item("ligas:tiktok-desconectar", "ligas", "TikTok", "Desconectar"));
@@ -332,6 +333,9 @@ public final class FuncionalidadCatalog {
         }
         if ("DELETE".equalsIgnoreCase(method) && path.matches("/api/sanciones-equipo/[^/]+")) {
             return uno("sanciones-equipo:quitar");
+        }
+        if (crud(method, path, "/api/planes-suscripcion")) {
+            return crudCodigos("planes-suscripcion", method);
         }
         if (crud(method, path, "/api/canchas")) {
             return crudCodigos("canchas", method);

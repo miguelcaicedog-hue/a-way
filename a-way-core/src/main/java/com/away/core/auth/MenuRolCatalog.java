@@ -184,6 +184,9 @@ public final class MenuRolCatalog {
         if (path.startsWith("/api/arbitros")) {
             return "arbitros";
         }
+        if (path.startsWith("/api/planes-suscripcion")) {
+            return "planes-suscripcion";
+        }
         if (path.startsWith("/api/canchas")) {
             return "canchas";
         }

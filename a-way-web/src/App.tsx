@@ -31,6 +31,7 @@ import { SegundoFactorScreen } from './SegundoFactor'
 import { IconoMenu } from './IconoMenu'
 import { MenuRolesScreen } from './MenuRoles'
 import { UsuariosScreen } from './Usuarios'
+import { PlanesSuscripcionScreen } from './PlanesSuscripcion'
 import { AppFooter } from './AppFooter'
 
 type Membership = {
@@ -144,6 +145,7 @@ const sections = [
   { id: 'publicaciones', label: 'Gráficos', summary: 'Estilo del gráfico de la liga y descarga de goleadores, resultados, horarios y tabla de posiciones.' },
   { id: 'tiktok-videos', label: 'Videos TikTok', summary: 'Escanea una carpeta, estampa el logo y envía videos a borradores de TikTok.' },
   { id: 'usuarios', label: 'Usuario', summary: 'Usuarios del sistema: estado, rol de la liga y foto.' },
+  { id: 'planes-suscripcion', label: 'Planes', summary: 'Catálogo de planes de suscripción: nombre, periodo de vigencia y precio. Solo el master.' },
   { id: 'menu-roles', label: 'Menú Roles', summary: 'Opciones del menú habilitadas para cada rol.' },
   { id: 'funcionalidades-roles', label: 'Funcionalidades por rol', summary: 'Acciones de cada opción de menú habilitadas para cada rol.' },
   { id: 'cambio-clave', label: 'Cambio de clave', summary: 'Cambia la clave de la sesión comprobando la actual y la complejidad exigida.' },
@@ -162,7 +164,7 @@ const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
   { label: 'Fixture', ids: ['grupos', 'fases', 'clasificacion', 'calendario', 'horarios'] },
   { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador', 'sanciones-equipo'] },
   { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
-  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
+  { label: 'Seguridad', ids: ['usuarios', 'planes-suscripcion', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
 ]
 
 const ACCESOS_INICIALES: SectionId[] = ['resultados', 'horarios', 'tabla', 'goles', 'calendario']
@@ -486,7 +488,7 @@ function App() {
     if (!profile || profile.master || !leagueId || ligaOpciones !== leagueId || section === 'inicio') {
       return
     }
-    if (section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles') {
+    if (section === 'usuarios' || section === 'planes-suscripcion' || section === 'menu-roles' || section === 'funcionalidades-roles') {
       return
     }
     if (!(profile.opciones ?? []).includes(section)) {
@@ -911,7 +913,7 @@ function App() {
         <nav aria-label="Principal">
           {menuGroups.map((group) => {
             const opcionVisible = (id: SectionId) => {
-              if (id === 'usuarios' || id === 'menu-roles' || id === 'funcionalidades-roles') {
+              if (id === 'usuarios' || id === 'planes-suscripcion' || id === 'menu-roles' || id === 'funcionalidades-roles') {
                 return profile.master
               }
               if (profile.master) {
@@ -1083,7 +1085,7 @@ function App() {
             <p className="accesos-titulo"><span aria-hidden="true">★</span> Accesos directos</p>
             <div className="accesos-inicio">
             {accesosUsados(profile.username, (id) => {
-              if (id === 'usuarios' || id === 'menu-roles' || id === 'funcionalidades-roles') {
+              if (id === 'usuarios' || id === 'planes-suscripcion' || id === 'menu-roles' || id === 'funcionalidades-roles') {
                 return profile.master
               }
               if (profile.master) {
@@ -1162,6 +1164,7 @@ function App() {
           <TikTokVideosScreen key={`${leagueId}-${editionId}`} profile={profile} leagueId={leagueId} editionId={editionId} />
         )}
         {section === 'usuarios' && <UsuariosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
+        {section === 'planes-suscripcion' && <PlanesSuscripcionScreen profile={profile} />}
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'funcionalidades-roles' && <FuncionalidadesRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'cambio-clave' && <CambioClaveScreen />}
