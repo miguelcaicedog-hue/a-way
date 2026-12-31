@@ -28,6 +28,7 @@ public class SuscripcionService {
     private final PlanSuscripcionRepository planes;
     private final SuscripcionPendienteRepository pendientes;
     private final SuscripcionRepository suscripciones;
+    private final PagoSuscripcionRepository pagos;
     private final AppUserRepository users;
     private final LeagueMembershipRepository memberships;
     private final UsuarioLeagueRepository leagues;
@@ -40,6 +41,7 @@ public class SuscripcionService {
     public SuscripcionService(PlanSuscripcionRepository planes,
                               SuscripcionPendienteRepository pendientes,
                               SuscripcionRepository suscripciones,
+                              PagoSuscripcionRepository pagos,
                               AppUserRepository users,
                               LeagueMembershipRepository memberships,
                               UsuarioLeagueRepository leagues,
@@ -50,6 +52,7 @@ public class SuscripcionService {
         this.planes = planes;
         this.pendientes = pendientes;
         this.suscripciones = suscripciones;
+        this.pagos = pagos;
         this.users = users;
         this.memberships = memberships;
         this.leagues = leagues;
@@ -188,19 +191,33 @@ public class SuscripcionService {
         suscripcion.setMetodoPago(pendiente.getMetodoPago());
         suscripcion.setPrecio(pendiente.getPrecio());
         suscripcion.setPeriodoVigencia(pendiente.getPeriodoVigencia());
-        suscripcion.setRecibo(pendiente.getRecibo());
-        suscripcion.setReciboTipo(pendiente.getReciboTipo());
-        suscripcion.setReciboNombre(pendiente.getReciboNombre());
         suscripcion.setIdUsuario(user.getId());
         suscripcion.setIdLiga(league.getId());
-        suscripcion.setReciboValidado(false);
-        suscripcion.setVigenciaAmpliada(false);
         suscripcion.setFechaCreacion(ahora);
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioCreacion(actor);
         suscripcion.setUsuarioModificacion(actor);
         suscripcion.setEstado("PENDIENTE");
         suscripciones.save(suscripcion);
+
+        PagoSuscripcion pago = new PagoSuscripcion();
+        pago.setId(UUID.randomUUID());
+        pago.setIdSuscripcion(suscripcion.getId());
+        pago.setIdPlanSuscripcion(pendiente.getIdPlanSuscripcion());
+        pago.setMetodoPago(pendiente.getMetodoPago());
+        pago.setPrecio(pendiente.getPrecio());
+        pago.setPeriodoVigencia(pendiente.getPeriodoVigencia());
+        pago.setRecibo(pendiente.getRecibo());
+        pago.setReciboTipo(pendiente.getReciboTipo());
+        pago.setReciboNombre(pendiente.getReciboNombre());
+        pago.setReciboValidado(false);
+        pago.setVigenciaAmpliada(false);
+        pago.setFechaCreacion(ahora);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioCreacion(actor);
+        pago.setUsuarioModificacion(actor);
+        pago.setEstado("ACTIVO");
+        pagos.save(pago);
 
         pendiente.setEstado("ELIMINADO");
         pendiente.setFechaModificacion(ahora);
@@ -257,25 +274,42 @@ public class SuscripcionService {
     @Transactional(readOnly = true)
     public SuscripcionViews.ReciboView recibo(UUID id) {
         exigirMaster();
-        Suscripcion suscripcion = suscripcion(id);
-        return new SuscripcionViews.ReciboView(suscripcion.getRecibo(), suscripcion.getReciboTipo(),
-                suscripcion.getReciboNombre());
+        suscripcion(id);
+        PagoSuscripcion pago = pagoActual(id);
+        return new SuscripcionViews.ReciboView(pago.getRecibo(), pago.getReciboTipo(), pago.getReciboNombre());
+    }
+
+    @Transactional(readOnly = true)
+    public SuscripcionViews.ReciboView reciboPago(UUID id, UUID idPago) {
+        exigirMaster();
+        suscripcion(id);
+        PagoSuscripcion pago = pagos.buscarDeSuscripcion(id, idPago)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El pago no existe"));
+        return new SuscripcionViews.ReciboView(pago.getRecibo(), pago.getReciboTipo(), pago.getReciboNombre());
     }
 
     @Transactional
     public SuscripcionViews.SuscripcionView validar(UUID id) {
         String actor = exigirMaster();
         Suscripcion suscripcion = suscripcion(id);
-        if (suscripcion.isReciboValidado()) {
+        PagoSuscripcion pago = pagoPendiente(id);
+        if (pago == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El recibo ya está validado");
         }
         if (!"PENDIENTE".equals(suscripcion.getEstado()) && !"ACTIVO".equals(suscripcion.getEstado())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no está pendiente de validación");
         }
         OffsetDateTime ahora = OffsetDateTime.now();
-        suscripcion.setReciboValidado(true);
-        suscripcion.setFechaValidacion(ahora);
-        suscripcion.setUsuarioValidacion(actor);
+        pago.setReciboValidado(true);
+        pago.setFechaValidacion(ahora);
+        pago.setUsuarioValidacion(actor);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioModificacion(actor);
+        pagos.save(pago);
+        suscripcion.setIdPlanSuscripcion(pago.getIdPlanSuscripcion());
+        suscripcion.setMetodoPago(pago.getMetodoPago());
+        suscripcion.setPrecio(pago.getPrecio());
+        suscripcion.setPeriodoVigencia(pago.getPeriodoVigencia());
         suscripcion.setEstado("ACTIVO");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
@@ -286,19 +320,23 @@ public class SuscripcionService {
     public SuscripcionViews.SuscripcionView ampliar(UUID id) {
         String actor = exigirMaster();
         Suscripcion suscripcion = suscripcion(id);
-        if (!suscripcion.isReciboValidado()) {
+        PagoSuscripcion pago = pagoActual(id);
+        if (!pago.isReciboValidado()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Primero valida el recibo");
         }
-        if (suscripcion.isVigenciaAmpliada()) {
+        if (pago.isVigenciaAmpliada()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La vigencia ya fue ampliada");
         }
         League league = leagues.findById(suscripcion.getIdLiga())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La liga no existe"));
-        league.setValidUntil(sumarPeriodo(league.getValidUntil(), suscripcion.getPeriodoVigencia()));
+        league.setValidUntil(sumarPeriodo(league.getValidUntil(), pago.getPeriodoVigencia()));
         leagues.save(league);
         OffsetDateTime ahora = OffsetDateTime.now();
-        suscripcion.setVigenciaAmpliada(true);
-        suscripcion.setFechaAmpliacion(ahora);
+        pago.setVigenciaAmpliada(true);
+        pago.setFechaAmpliacion(ahora);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioModificacion(actor);
+        pagos.save(pago);
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
         return vista(suscripciones.save(suscripcion));
@@ -340,7 +378,7 @@ public class SuscripcionService {
         restaurarVigencia(league, ultima);
         leagues.save(league);
         OffsetDateTime ahora = OffsetDateTime.now();
-        suscripcion.setEstado(suscripcion.isReciboValidado() ? "ACTIVO" : "PENDIENTE");
+        suscripcion.setEstado(pagoPendiente(suscripcion.getId()) == null ? "ACTIVO" : "PENDIENTE");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
         return vista(suscripciones.save(suscripcion));
@@ -350,10 +388,11 @@ public class SuscripcionService {
         if (ultima.getFechaCreacion() == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La suscripción no tiene fecha de confirmación");
         }
+        PagoSuscripcion pago = pagoActual(ultima.getId());
         LocalDate inicio = ultima.getFechaCreacion().toLocalDate();
         LocalDate pruebaHasta = inicio.plusDays(14);
-        LocalDate hasta = ultima.isVigenciaAmpliada()
-                ? sumarPeriodo(pruebaHasta, ultima.getPeriodoVigencia())
+        LocalDate hasta = pago.isVigenciaAmpliada()
+                ? sumarPeriodo(pruebaHasta, pago.getPeriodoVigencia())
                 : pruebaHasta;
         league.setValidFrom(inicio);
         league.setValidUntil(hasta);
@@ -516,7 +555,61 @@ public class SuscripcionService {
         return suscripcion;
     }
 
+    private PagoSuscripcion pagoActual(UUID idSuscripcion) {
+        List<PagoSuscripcion> lista = pagos.buscarPorSuscripcion(idSuscripcion);
+        if (lista.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La suscripción no tiene pagos");
+        }
+        for (PagoSuscripcion pago : lista) {
+            if (!pago.isReciboValidado()) {
+                return pago;
+            }
+        }
+        return lista.get(0);
+    }
+
+    private PagoSuscripcion pagoPendiente(UUID idSuscripcion) {
+        for (PagoSuscripcion pago : pagos.buscarPorSuscripcion(idSuscripcion)) {
+            if (!pago.isReciboValidado()) {
+                return pago;
+            }
+        }
+        return null;
+    }
+
+    private SuscripcionViews.PagoView vistaPago(PagoSuscripcion pago) {
+        return new SuscripcionViews.PagoView(
+                pago.getId(),
+                pago.getIdPlanSuscripcion(),
+                pago.getMetodoPago(),
+                pago.getPrecio(),
+                pago.getPeriodoVigencia(),
+                pago.getReciboTipo(),
+                pago.getReciboNombre(),
+                pago.isReciboValidado(),
+                pago.getFechaValidacion(),
+                pago.getUsuarioValidacion(),
+                pago.isVigenciaAmpliada(),
+                pago.getFechaAmpliacion(),
+                pago.getFechaCreacion(),
+                pago.getEstado());
+    }
+
     private SuscripcionViews.SuscripcionView vista(Suscripcion suscripcion) {
+        List<PagoSuscripcion> lista = pagos.buscarPorSuscripcion(suscripcion.getId());
+        PagoSuscripcion actual = null;
+        for (PagoSuscripcion pago : lista) {
+            if (!pago.isReciboValidado()) {
+                actual = pago;
+                break;
+            }
+        }
+        if (actual == null && !lista.isEmpty()) {
+            actual = lista.get(0);
+        }
+        List<SuscripcionViews.PagoView> pagosVista = lista.stream()
+                .map(this::vistaPago)
+                .collect(Collectors.toList());
         return new SuscripcionViews.SuscripcionView(
                 suscripcion.getId(),
                 suscripcion.getIdPlanSuscripcion(),
@@ -525,23 +618,24 @@ public class SuscripcionService {
                 suscripcion.getCorreo(),
                 suscripcion.getNombreLiga(),
                 suscripcion.getNombreUsuario(),
-                suscripcion.getMetodoPago(),
-                suscripcion.getPrecio(),
-                suscripcion.getPeriodoVigencia(),
-                suscripcion.getReciboTipo(),
-                suscripcion.getReciboNombre(),
+                actual == null ? suscripcion.getMetodoPago() : actual.getMetodoPago(),
+                actual == null ? suscripcion.getPrecio() : actual.getPrecio(),
+                actual == null ? suscripcion.getPeriodoVigencia() : actual.getPeriodoVigencia(),
+                actual == null ? null : actual.getReciboTipo(),
+                actual == null ? null : actual.getReciboNombre(),
                 suscripcion.getIdUsuario(),
                 suscripcion.getIdLiga(),
-                suscripcion.isReciboValidado(),
-                suscripcion.getFechaValidacion(),
-                suscripcion.getUsuarioValidacion(),
-                suscripcion.isVigenciaAmpliada(),
-                suscripcion.getFechaAmpliacion(),
+                actual != null && actual.isReciboValidado(),
+                actual == null ? null : actual.getFechaValidacion(),
+                actual == null ? null : actual.getUsuarioValidacion(),
+                actual != null && actual.isVigenciaAmpliada(),
+                actual == null ? null : actual.getFechaAmpliacion(),
                 suscripcion.getFechaCreacion(),
                 suscripcion.getFechaModificacion(),
                 suscripcion.getUsuarioCreacion(),
                 suscripcion.getUsuarioModificacion(),
-                suscripcion.getEstado());
+                suscripcion.getEstado(),
+                pagosVista);
     }
 
     private String like(String valor) {

@@ -2390,6 +2390,16 @@ button.silbato.boton-penales:disabled {
   font-weight: 600;
 }
 
+.pagos-suscripcion h3 {
+  margin: 0 0 0.55rem;
+  color: #163a5f;
+  font-size: 0.95rem;
+}
+
+.pagos-suscripcion table {
+  width: 100%;
+}
+
 .cierre-jornada {
   display: flex;
   gap: 0.75rem;

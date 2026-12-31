@@ -40,10 +40,12 @@ class SuscripcionServiceTest {
     private static final UUID PENDIENTE_ID = UUID.fromString("33333333-3333-3333-3333-333333333331");
     private static final UUID SUSCRIPCION_ID = UUID.fromString("44444444-4444-4444-4444-444444444441");
     private static final UUID LIGA_ID = UUID.fromString("55555555-5555-5555-5555-555555555551");
+    private static final UUID PAGO_ID = UUID.fromString("66666666-6666-6666-6666-666666666661");
 
     private PlanSuscripcionRepository planes;
     private SuscripcionPendienteRepository pendientes;
     private SuscripcionRepository suscripciones;
+    private PagoSuscripcionRepository pagos;
     private AppUserRepository users;
     private LeagueMembershipRepository memberships;
     private UsuarioLeagueRepository leagues;
@@ -60,6 +62,7 @@ class SuscripcionServiceTest {
         planes = mock(PlanSuscripcionRepository.class);
         pendientes = mock(SuscripcionPendienteRepository.class);
         suscripciones = mock(SuscripcionRepository.class);
+        pagos = mock(PagoSuscripcionRepository.class);
         users = mock(AppUserRepository.class);
         memberships = mock(LeagueMembershipRepository.class);
         leagues = mock(UsuarioLeagueRepository.class);
@@ -67,7 +70,7 @@ class SuscripcionServiceTest {
         claves = mock(ClaveService.class);
         correo = mock(CorreoService.class);
         passwords = mock(PasswordEncoder.class);
-        service = new SuscripcionService(planes, pendientes, suscripciones, users, memberships, leagues,
+        service = new SuscripcionService(planes, pendientes, suscripciones, pagos, users, memberships, leagues,
                 competition, claves, correo, passwords);
         master = new AppUser();
         master.setUsername("master");
@@ -82,6 +85,8 @@ class SuscripcionServiceTest {
         when(planes.findById(PLAN_ID)).thenReturn(Optional.of(plan));
         when(pendientes.save(any(SuscripcionPendiente.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(suscripciones.save(any(Suscripcion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(pagos.save(any(PagoSuscripcion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(pagos.buscarPorSuscripcion(any())).thenReturn(Collections.emptyList());
         when(users.save(any(AppUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(memberships.save(any(LeagueMembership.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(leagues.save(any(League.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -299,14 +304,21 @@ class SuscripcionServiceTest {
         ArgumentCaptor<Suscripcion> guardada = ArgumentCaptor.forClass(Suscripcion.class);
         verify(suscripciones).save(guardada.capture());
         assertEquals("PENDIENTE", guardada.getValue().getEstado());
-        assertFalse(guardada.getValue().isReciboValidado());
+        ArgumentCaptor<PagoSuscripcion> pago = ArgumentCaptor.forClass(PagoSuscripcion.class);
+        verify(pagos).save(pago.capture());
+        assertEquals(guardada.getValue().getId(), pago.getValue().getIdSuscripcion());
+        assertEquals("recibo.pdf", pago.getValue().getReciboNombre());
+        assertFalse(pago.getValue().isReciboValidado());
+        assertEquals("ACTIVO", pago.getValue().getEstado());
     }
 
     @Test
     void validarActivaLaSuscripcion() {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionConfirmada();
+        PagoSuscripcion pago = pagoPendiente();
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
 
         SuscripcionViews.SuscripcionView vista = service.validar(SUSCRIPCION_ID);
 
@@ -319,6 +331,7 @@ class SuscripcionServiceTest {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionConfirmada();
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.ampliar(SUSCRIPCION_ID));
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
@@ -329,9 +342,11 @@ class SuscripcionServiceTest {
     void noAmpliaDosVeces() {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionConfirmada();
-        suscripcion.setReciboValidado(true);
-        suscripcion.setVigenciaAmpliada(true);
+        PagoSuscripcion pago = pagoPendiente();
+        pago.setReciboValidado(true);
+        pago.setVigenciaAmpliada(true);
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.ampliar(SUSCRIPCION_ID));
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
@@ -342,9 +357,11 @@ class SuscripcionServiceTest {
     void ampliarSumaElPeriodoDelPlan() {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionConfirmada();
-        suscripcion.setReciboValidado(true);
         suscripcion.setEstado("ACTIVO");
+        PagoSuscripcion pago = pagoPendiente();
+        pago.setReciboValidado(true);
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
         League liga = new League();
         liga.setId(LIGA_ID);
         LocalDate hasta = LocalDate.now().plusDays(14);
@@ -365,8 +382,8 @@ class SuscripcionServiceTest {
         pendiente.setNombreLiga("Liga Norte");
         pendiente.setCedula("1710000001");
         pendiente.setCorreo("ana@correo.com");
-        pendiente.setReciboValidado(false);
         pendiente.setEstado("PENDIENTE");
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
         OffsetDateTime creacion = OffsetDateTime.parse("2026-12-30T15:00:00Z");
         pendiente.setFechaCreacion(creacion);
         pendiente.setFechaModificacion(creacion);
@@ -410,6 +427,7 @@ class SuscripcionServiceTest {
         autenticarMaster();
         Suscripcion suscripcion = suscripcionConfirmada();
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
         League liga = new League();
         liga.setId(LIGA_ID);
         LocalDate hoy = LocalDate.now();
@@ -434,9 +452,9 @@ class SuscripcionServiceTest {
         suscripcion.setEstado("INACTIVO");
         LocalDate confirmacion = LocalDate.now().minusDays(20);
         suscripcion.setFechaCreacion(confirmacion.atStartOfDay().atOffset(ZoneOffset.UTC));
-        suscripcion.setVigenciaAmpliada(false);
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
         when(suscripciones.buscarPorLiga(LIGA_ID)).thenReturn(Collections.singletonList(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
         League liga = new League();
         liga.setId(LIGA_ID);
         liga.setValidFrom(LocalDate.now().minusDays(1));
@@ -457,16 +475,17 @@ class SuscripcionServiceTest {
         Suscripcion anterior = suscripcionConfirmada();
         anterior.setId(UUID.fromString("44444444-4444-4444-4444-444444444440"));
         anterior.setFechaCreacion(LocalDate.now().minusDays(40).atStartOfDay().atOffset(ZoneOffset.UTC));
-        anterior.setVigenciaAmpliada(false);
         Suscripcion ultima = suscripcionConfirmada();
         ultima.setEstado("INACTIVO");
         LocalDate confirmacion = LocalDate.now().minusDays(10);
         ultima.setFechaCreacion(confirmacion.atStartOfDay().atOffset(ZoneOffset.UTC));
         ultima.setPeriodoVigencia("MENSUAL");
-        ultima.setReciboValidado(true);
-        ultima.setVigenciaAmpliada(true);
+        PagoSuscripcion pago = pagoPendiente();
+        pago.setReciboValidado(true);
+        pago.setVigenciaAmpliada(true);
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(ultima));
         when(suscripciones.buscarPorLiga(LIGA_ID)).thenReturn(Arrays.asList(ultima, anterior));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
         League liga = new League();
         liga.setId(LIGA_ID);
         liga.setValidFrom(LocalDate.now().minusDays(1));
@@ -490,6 +509,7 @@ class SuscripcionServiceTest {
         suscripcion.setUsuarioModificacion("ana");
         suscripcion.setCorreo("ana@correo.com");
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
 
         SuscripcionViews.SuscripcionView vista = service.detalle(SUSCRIPCION_ID);
 
@@ -497,6 +517,8 @@ class SuscripcionServiceTest {
         assertEquals(creacion, vista.getFechaCreacion());
         assertEquals("ana@correo.com", vista.getCorreo());
         assertEquals("ana", vista.getUsuarioCreacion());
+        assertEquals(1, vista.getPagos().size());
+        assertEquals(PAGO_ID, vista.getPagos().get(0).getId());
     }
 
     @Test
@@ -532,9 +554,24 @@ class SuscripcionServiceTest {
         suscripcion.setIdLiga(LIGA_ID);
         suscripcion.setPeriodoVigencia("MENSUAL");
         suscripcion.setEstado("PENDIENTE");
-        suscripcion.setReciboValidado(false);
-        suscripcion.setVigenciaAmpliada(false);
         return suscripcion;
+    }
+
+    private PagoSuscripcion pagoPendiente() {
+        PagoSuscripcion pago = new PagoSuscripcion();
+        pago.setId(PAGO_ID);
+        pago.setIdSuscripcion(SUSCRIPCION_ID);
+        pago.setIdPlanSuscripcion(PLAN_ID);
+        pago.setMetodoPago("TRANSFERENCIA");
+        pago.setPrecio(new BigDecimal("15.50"));
+        pago.setPeriodoVigencia("MENSUAL");
+        pago.setRecibo("%PDF".getBytes());
+        pago.setReciboTipo("application/pdf");
+        pago.setReciboNombre("recibo.pdf");
+        pago.setReciboValidado(false);
+        pago.setVigenciaAmpliada(false);
+        pago.setEstado("ACTIVO");
+        return pago;
     }
 
     private void autenticarMaster() {

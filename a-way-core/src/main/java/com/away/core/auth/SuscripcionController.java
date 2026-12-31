@@ -74,7 +74,15 @@ public class SuscripcionController {
 
     @GetMapping("/{id}/recibo")
     public ResponseEntity<byte[]> recibo(@PathVariable UUID id) {
-        SuscripcionViews.ReciboView recibo = suscripciones.recibo(id);
+        return archivoRecibo(suscripciones.recibo(id));
+    }
+
+    @GetMapping("/{id}/pagos/{idPago}/recibo")
+    public ResponseEntity<byte[]> reciboPago(@PathVariable UUID id, @PathVariable UUID idPago) {
+        return archivoRecibo(suscripciones.reciboPago(id, idPago));
+    }
+
+    private ResponseEntity<byte[]> archivoRecibo(SuscripcionViews.ReciboView recibo) {
         if (recibo.getContenido() == null || recibo.getTipo() == null) {
             return ResponseEntity.notFound().build();
         }

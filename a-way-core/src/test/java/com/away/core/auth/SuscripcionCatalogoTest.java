@@ -77,6 +77,10 @@ class SuscripcionCatalogoTest {
         assertEquals(List.of("validar-suscripciones:recibo"),
                 FuncionalidadCatalog.funcionalidadesDeRuta("GET",
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221/recibo", null));
+        assertEquals(List.of("validar-suscripciones:recibo"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("GET",
+                        "/api/suscripciones/22222222-2222-2222-2222-222222222221/pagos/66666666-6666-6666-6666-666666666661/recibo",
+                        null));
         assertEquals(List.of("validar-suscripciones:detalle"),
                 FuncionalidadCatalog.funcionalidadesDeRuta("GET",
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221", null));
