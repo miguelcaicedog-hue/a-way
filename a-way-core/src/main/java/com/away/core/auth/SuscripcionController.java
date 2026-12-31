@@ -45,9 +45,11 @@ public class SuscripcionController {
                                                @RequestParam String nombreUsuario,
                                                @RequestParam String password,
                                                @RequestParam String metodoPago,
+                                               @RequestParam String numeroComprobante,
+                                               @RequestParam String montoDeclarado,
                                                @RequestParam("recibo") MultipartFile recibo) {
         return suscripciones.iniciar(idPlanSuscripcion, nombres, cedula, correo, nombreLiga, nombreUsuario,
-                password, metodoPago, recibo);
+                password, metodoPago, numeroComprobante, montoDeclarado, recibo);
     }
 
     @PostMapping("/confirmar")
@@ -65,21 +67,39 @@ public class SuscripcionController {
         return suscripciones.mia();
     }
 
+    @GetMapping("/mia/pagos")
+    public List<SuscripcionViews.HistorialPagoView> historialPagos() {
+        return suscripciones.historialPagos();
+    }
+
     @PostMapping(value = "/mia/pagos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public SuscripcionViews.MiaView pagar(@RequestParam UUID idPlanSuscripcion,
+                                          @RequestParam String numeroComprobante,
+                                          @RequestParam String montoDeclarado,
                                           @RequestParam("recibo") MultipartFile recibo) {
-        return suscripciones.registrarPago(idPlanSuscripcion, recibo);
+        return suscripciones.registrarPago(idPlanSuscripcion, numeroComprobante, montoDeclarado, recibo);
     }
 
     @PutMapping(value = "/mia/pagos/recibo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public SuscripcionViews.MiaView reemplazarRecibo(@RequestParam("recibo") MultipartFile recibo) {
-        return suscripciones.reemplazarRecibo(recibo);
+    public SuscripcionViews.MiaView reemplazarRecibo(@RequestParam String numeroComprobante,
+                                                    @RequestParam String montoDeclarado,
+                                                    @RequestParam("recibo") MultipartFile recibo) {
+        return suscripciones.reemplazarRecibo(numeroComprobante, montoDeclarado, recibo);
     }
 
     @GetMapping("/pagos-pendientes")
     public List<SuscripcionViews.PagoPendienteView> pagosPendientes() {
         return suscripciones.pagosPendientes();
+    }
+
+    @GetMapping("/reporte-pagos")
+    public SuscripcionViews.ReportePagosView reportePagos(@RequestParam(required = false) String desde,
+                                                         @RequestParam(required = false) String hasta,
+                                                         @RequestParam(required = false) String nombreLiga,
+                                                         @RequestParam(required = false) String estado,
+                                                         @RequestParam(required = false) String periodo) {
+        return suscripciones.reportePagos(desde, hasta, nombreLiga, estado, periodo);
     }
 
     @GetMapping

@@ -359,7 +359,8 @@ public final class FuncionalidadCatalog {
         if ("GET".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+")
                 && !path.equals("/api/suscripciones/planes")
                 && !path.equals("/api/suscripciones/mia")
-                && !path.equals("/api/suscripciones/pagos-pendientes")) {
+                && !path.equals("/api/suscripciones/pagos-pendientes")
+                && !path.equals("/api/suscripciones/reporte-pagos")) {
             return uno("validar-suscripciones:detalle");
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/validar")) {

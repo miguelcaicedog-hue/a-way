@@ -22,4 +22,9 @@ public interface PagoSuscripcionRepository extends JpaRepository<PagoSuscripcion
             + "and s.estado <> 'ELIMINADO' "
             + "order by p.fechaCreacion asc")
     List<PagoSuscripcion> buscarPendientes();
+
+    @Query("select p from PagoSuscripcion p, Suscripcion s where p.idSuscripcion = s.id "
+            + "and p.estado <> 'ELIMINADO' and s.estado <> 'ELIMINADO' "
+            + "order by p.fechaCreacion desc")
+    List<PagoSuscripcion> buscarTodos();
 }

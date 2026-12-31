@@ -138,4 +138,15 @@ class SuscripcionCatalogoTest {
                 MenuRolCatalog.opcionDeRuta("GET", "/api/suscripciones/pagos-pendientes"));
         assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET", "/api/suscripciones/pagos-pendientes", null).isEmpty());
     }
+
+    @Test
+    void historialYReporteQuedanEnSuOpcion() {
+        assertEquals("pago-suscripcion", MenuRolCatalog.opcionDeRuta("GET", "/api/suscripciones/mia/pagos"));
+        assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET", "/api/suscripciones/mia/pagos", null).isEmpty());
+        assertEquals("reporte-pagos", MenuRolCatalog.opcionDeRuta("GET", "/api/suscripciones/reporte-pagos"));
+        assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("GET", "/api/suscripciones/reporte-pagos", null).isEmpty());
+        assertFalse(MenuRolCatalog.opciones().contains("reporte-pagos"));
+        assertNull(MenuRolCatalog.buscar("opcion:reporte-pagos"));
+        assertFalse(FuncionalidadCatalog.codigos().contains("reporte-pagos:consultar"));
+    }
 }

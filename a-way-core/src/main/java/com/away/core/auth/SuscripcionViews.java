@@ -152,6 +152,8 @@ public class SuscripcionViews {
         private final String periodoVigencia;
         private final String reciboTipo;
         private final String reciboNombre;
+        private final String numeroComprobante;
+        private final BigDecimal montoDeclarado;
         private final UUID idUsuario;
         private final UUID idLiga;
         private final boolean reciboValidado;
@@ -172,7 +174,8 @@ public class SuscripcionViews {
 
         public SuscripcionView(UUID id, UUID idPlanSuscripcion, String nombres, String cedula, String correo,
                                String nombreLiga, String nombreUsuario, String metodoPago, BigDecimal precio,
-                               String periodoVigencia, String reciboTipo, String reciboNombre, UUID idUsuario,
+                               String periodoVigencia, String reciboTipo, String reciboNombre,
+                               String numeroComprobante, BigDecimal montoDeclarado, UUID idUsuario,
                                UUID idLiga, boolean reciboValidado, OffsetDateTime fechaValidacion,
                                String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
                                boolean reciboRechazado, String motivoRechazo, OffsetDateTime fechaRechazo,
@@ -191,6 +194,8 @@ public class SuscripcionViews {
             this.periodoVigencia = periodoVigencia;
             this.reciboTipo = reciboTipo;
             this.reciboNombre = reciboNombre;
+            this.numeroComprobante = numeroComprobante;
+            this.montoDeclarado = montoDeclarado;
             this.idUsuario = idUsuario;
             this.idLiga = idLiga;
             this.reciboValidado = reciboValidado;
@@ -256,6 +261,14 @@ public class SuscripcionViews {
 
         public String getReciboNombre() {
             return reciboNombre;
+        }
+
+        public String getNumeroComprobante() {
+            return numeroComprobante;
+        }
+
+        public BigDecimal getMontoDeclarado() {
+            return montoDeclarado;
         }
 
         public UUID getIdUsuario() {
@@ -335,6 +348,8 @@ public class SuscripcionViews {
         private final String periodoVigencia;
         private final String reciboTipo;
         private final String reciboNombre;
+        private final String numeroComprobante;
+        private final BigDecimal montoDeclarado;
         private final boolean reciboValidado;
         private final OffsetDateTime fechaValidacion;
         private final String usuarioValidacion;
@@ -348,7 +363,8 @@ public class SuscripcionViews {
         private final String estado;
 
         public PagoView(UUID id, UUID idPlanSuscripcion, String metodoPago, BigDecimal precio, String periodoVigencia,
-                        String reciboTipo, String reciboNombre, boolean reciboValidado, OffsetDateTime fechaValidacion,
+                        String reciboTipo, String reciboNombre, String numeroComprobante, BigDecimal montoDeclarado,
+                        boolean reciboValidado, OffsetDateTime fechaValidacion,
                         String usuarioValidacion, boolean vigenciaAmpliada, OffsetDateTime fechaAmpliacion,
                         boolean reciboRechazado, String motivoRechazo, OffsetDateTime fechaRechazo, String usuarioRechazo,
                         OffsetDateTime fechaCreacion, String estado) {
@@ -359,6 +375,8 @@ public class SuscripcionViews {
             this.periodoVigencia = periodoVigencia;
             this.reciboTipo = reciboTipo;
             this.reciboNombre = reciboNombre;
+            this.numeroComprobante = numeroComprobante;
+            this.montoDeclarado = montoDeclarado;
             this.reciboValidado = reciboValidado;
             this.fechaValidacion = fechaValidacion;
             this.usuarioValidacion = usuarioValidacion;
@@ -398,6 +416,14 @@ public class SuscripcionViews {
 
         public String getReciboNombre() {
             return reciboNombre;
+        }
+
+        public String getNumeroComprobante() {
+            return numeroComprobante;
+        }
+
+        public BigDecimal getMontoDeclarado() {
+            return montoDeclarado;
         }
 
         public boolean isReciboValidado() {
@@ -583,6 +609,166 @@ public class SuscripcionViews {
 
         public String getNombre() {
             return nombre;
+        }
+    }
+
+    public static class HistorialPagoView {
+        private final UUID id;
+        private final OffsetDateTime fechaCreacion;
+        private final String nombrePlan;
+        private final String periodoVigencia;
+        private final BigDecimal precio;
+        private final String numeroComprobante;
+        private final BigDecimal montoDeclarado;
+        private final String estadoPago;
+        private final String motivoRechazo;
+
+        public HistorialPagoView(UUID id, OffsetDateTime fechaCreacion, String nombrePlan, String periodoVigencia,
+                                 BigDecimal precio, String numeroComprobante, BigDecimal montoDeclarado,
+                                 String estadoPago, String motivoRechazo) {
+            this.id = id;
+            this.fechaCreacion = fechaCreacion;
+            this.nombrePlan = nombrePlan;
+            this.periodoVigencia = periodoVigencia;
+            this.precio = precio;
+            this.numeroComprobante = numeroComprobante;
+            this.montoDeclarado = montoDeclarado;
+            this.estadoPago = estadoPago;
+            this.motivoRechazo = motivoRechazo;
+        }
+
+        public UUID getId() {
+            return id;
+        }
+
+        public OffsetDateTime getFechaCreacion() {
+            return fechaCreacion;
+        }
+
+        public String getNombrePlan() {
+            return nombrePlan;
+        }
+
+        public String getPeriodoVigencia() {
+            return periodoVigencia;
+        }
+
+        public BigDecimal getPrecio() {
+            return precio;
+        }
+
+        public String getNumeroComprobante() {
+            return numeroComprobante;
+        }
+
+        public BigDecimal getMontoDeclarado() {
+            return montoDeclarado;
+        }
+
+        public String getEstadoPago() {
+            return estadoPago;
+        }
+
+        public String getMotivoRechazo() {
+            return motivoRechazo;
+        }
+    }
+
+    public static class ReportePagoFilaView {
+        private final UUID idPago;
+        private final UUID idSuscripcion;
+        private final OffsetDateTime fechaCreacion;
+        private final String nombreLiga;
+        private final String nombrePlan;
+        private final String periodoVigencia;
+        private final BigDecimal precio;
+        private final BigDecimal montoDeclarado;
+        private final String numeroComprobante;
+        private final String estadoPago;
+        private final String motivoRechazo;
+
+        public ReportePagoFilaView(UUID idPago, UUID idSuscripcion, OffsetDateTime fechaCreacion, String nombreLiga,
+                                   String nombrePlan, String periodoVigencia, BigDecimal precio, BigDecimal montoDeclarado,
+                                   String numeroComprobante, String estadoPago, String motivoRechazo) {
+            this.idPago = idPago;
+            this.idSuscripcion = idSuscripcion;
+            this.fechaCreacion = fechaCreacion;
+            this.nombreLiga = nombreLiga;
+            this.nombrePlan = nombrePlan;
+            this.periodoVigencia = periodoVigencia;
+            this.precio = precio;
+            this.montoDeclarado = montoDeclarado;
+            this.numeroComprobante = numeroComprobante;
+            this.estadoPago = estadoPago;
+            this.motivoRechazo = motivoRechazo;
+        }
+
+        public UUID getIdPago() {
+            return idPago;
+        }
+
+        public UUID getIdSuscripcion() {
+            return idSuscripcion;
+        }
+
+        public OffsetDateTime getFechaCreacion() {
+            return fechaCreacion;
+        }
+
+        public String getNombreLiga() {
+            return nombreLiga;
+        }
+
+        public String getNombrePlan() {
+            return nombrePlan;
+        }
+
+        public String getPeriodoVigencia() {
+            return periodoVigencia;
+        }
+
+        public BigDecimal getPrecio() {
+            return precio;
+        }
+
+        public BigDecimal getMontoDeclarado() {
+            return montoDeclarado;
+        }
+
+        public String getNumeroComprobante() {
+            return numeroComprobante;
+        }
+
+        public String getEstadoPago() {
+            return estadoPago;
+        }
+
+        public String getMotivoRechazo() {
+            return motivoRechazo;
+        }
+    }
+
+    public static class ReportePagosView {
+        private final List<ReportePagoFilaView> pagos;
+        private final int cantidad;
+        private final BigDecimal totalValidado;
+
+        public ReportePagosView(List<ReportePagoFilaView> pagos, int cantidad, BigDecimal totalValidado) {
+            this.pagos = pagos == null ? Collections.emptyList() : pagos;
+            this.cantidad = cantidad;
+            this.totalValidado = totalValidado;
+        }
+
+        public List<ReportePagoFilaView> getPagos() {
+            return pagos;
+        }
+
+        public int getCantidad() {
+            return cantidad;
+        }
+
+        public BigDecimal getTotalValidado() {
+            return totalValidado;
         }
     }
 }

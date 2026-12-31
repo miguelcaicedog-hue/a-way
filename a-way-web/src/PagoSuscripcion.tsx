@@ -26,6 +26,18 @@ type Mia = {
   estado: string
 }
 
+type HistorialPago = {
+  id: string
+  fechaCreacion: string
+  nombrePlan: string
+  periodoVigencia: string
+  precio: number
+  numeroComprobante: string
+  montoDeclarado: number
+  estadoPago: string
+  motivoRechazo: string
+}
+
 const PERIODOS = [
   { id: 'MENSUAL', label: 'Mensual' },
   { id: 'TRIMESTRAL', label: 'Trimestral' },
@@ -50,6 +62,26 @@ function fechaTexto(valor: string) {
   return fecha.toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' })
 }
 
+function fechaHoraTexto(valor: string) {
+  if (!valor) return ''
+  const fecha = new Date(valor)
+  if (Number.isNaN(fecha.getTime())) return valor
+  return fecha.toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })
+}
+
+function etiquetaEstadoPago(estado: string) {
+  if (estado === 'VALIDADO') return 'Validado'
+  if (estado === 'RECHAZADO') return 'Rechazado'
+  return 'Pendiente'
+}
+
+function validarTransferencia(numeroComprobante: string, montoDeclarado: string) {
+  if (!numeroComprobante.trim()) return 'El número de comprobante es obligatorio'
+  const monto = Number(montoDeclarado.replace(',', '.'))
+  if (!montoDeclarado.trim() || Number.isNaN(monto) || monto < 0) return 'El monto declarado es obligatorio'
+  return null
+}
+
 function tipoReciboValido(archivo: File) {
   const tipo = archivo.type === 'image/jpg' ? 'image/jpeg' : archivo.type
   const nombre = archivo.name.toLowerCase()
@@ -66,8 +98,11 @@ function validarRecibo(recibo: File | null) {
 export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   const [mia, setMia] = useState<Mia | null>(null)
   const [planes, setPlanes] = useState<PlanPublico[]>([])
+  const [historial, setHistorial] = useState<HistorialPago[]>([])
   const [idPlan, setIdPlan] = useState('')
   const [recibo, setRecibo] = useState<File | null>(null)
+  const [numeroComprobante, setNumeroComprobante] = useState('')
+  const [montoDeclarado, setMontoDeclarado] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
@@ -75,9 +110,11 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
     return Promise.all([
       api<Mia>('/api/suscripciones/mia'),
       api<PlanPublico[]>('/api/suscripciones/planes').catch(() => [] as PlanPublico[]),
-    ]).then(([actual, catalogo]) => {
+      api<HistorialPago[]>('/api/suscripciones/mia/pagos').catch(() => [] as HistorialPago[]),
+    ]).then(([actual, catalogo, pagos]) => {
       setMia(actual)
       setPlanes(catalogo)
+      setHistorial(pagos)
       setIdPlan((actualPlan) => actualPlan || catalogo[0]?.id || actual.idPlanSuscripcion)
     })
   }
@@ -87,7 +124,7 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   }, [])
 
   async function enviarRecibo(ruta: string, method: string, extra?: Record<string, string>) {
-    const problema = validarRecibo(recibo)
+    const problema = validarRecibo(recibo) || validarTransferencia(numeroComprobante, montoDeclarado)
     if (problema) {
       setError(problema)
       return
@@ -100,6 +137,8 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
           body.append(clave, valor)
         }
       }
+      body.append('numeroComprobante', numeroComprobante.trim())
+      body.append('montoDeclarado', montoDeclarado.trim().replace(',', '.'))
       body.append('recibo', recibo as File)
       const response = await fetch(`${apiBase}${ruta}`, {
         method,
@@ -112,6 +151,8 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
         throw new Error(typeof payload.error === 'string' ? payload.error : 'No se pudo registrar el pago')
       }
       setRecibo(null)
+      setNumeroComprobante('')
+      setMontoDeclarado('')
       await cargar()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo registrar el pago')
@@ -156,6 +197,14 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
           <form onSubmit={(event) => void reemplazar(event)}>
             <p>Si subiste el archivo equivocado, reemplaza el recibo mientras sigue pendiente.</p>
             <label>
+              Número de comprobante
+              <input value={numeroComprobante} maxLength={80} onChange={(event) => setNumeroComprobante(event.target.value)} />
+            </label>
+            <label>
+              Monto declarado
+              <input value={montoDeclarado} inputMode="decimal" onChange={(event) => setMontoDeclarado(event.target.value)} />
+            </label>
+            <label>
               Recibo
               <input
                 type="file"
@@ -166,7 +215,7 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
             {recibo && <p>{recibo.name}</p>}
             {error && <p className="down">{error}</p>}
             {puedeFuncionalidad('pago-suscripcion:reemplazar') && (
-              <button type="submit" disabled={enviando || !recibo}>Reemplazar recibo</button>
+              <button type="submit" disabled={enviando || !recibo || !numeroComprobante.trim() || !montoDeclarado.trim()}>Reemplazar recibo</button>
             )}
           </form>
         </>
@@ -198,6 +247,14 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
             <input value="TRANSFERENCIA" readOnly />
           </label>
           <label>
+            Número de comprobante
+            <input value={numeroComprobante} maxLength={80} onChange={(event) => setNumeroComprobante(event.target.value)} />
+          </label>
+          <label>
+            Monto declarado
+            <input value={montoDeclarado} inputMode="decimal" onChange={(event) => setMontoDeclarado(event.target.value)} />
+          </label>
+          <label>
             Recibo
             <input
               type="file"
@@ -208,9 +265,43 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
           {recibo && <p>{recibo.name}</p>}
           {error && <p className="down">{error}</p>}
           {puedeFuncionalidad('pago-suscripcion:pagar') && (
-            <button type="submit" disabled={enviando || !recibo || !idPlan}>Pagar</button>
+            <button type="submit" disabled={enviando || !recibo || !idPlan || !numeroComprobante.trim() || !montoDeclarado.trim()}>Pagar</button>
           )}
         </form>
+      )}
+      {mia && (
+        <section>
+          <h2>Historial de pagos</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Plan</th>
+                <th>Periodo</th>
+                <th>Precio</th>
+                <th>Comprobante</th>
+                <th>Monto</th>
+                <th>Estado</th>
+                <th>Motivo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {historial.map((pago) => (
+                <tr key={pago.id}>
+                  <td>{fechaHoraTexto(pago.fechaCreacion)}</td>
+                  <td>{pago.nombrePlan}</td>
+                  <td>{etiquetaPeriodo(pago.periodoVigencia)}</td>
+                  <td>{precioTexto(pago.precio)}</td>
+                  <td>{pago.numeroComprobante}</td>
+                  <td>{precioTexto(pago.montoDeclarado)}</td>
+                  <td>{etiquetaEstadoPago(pago.estadoPago)}</td>
+                  <td>{pago.motivoRechazo}</td>
+                </tr>
+              ))}
+              {historial.length === 0 && <tr><td colSpan={8}>No hay pagos.</td></tr>}
+            </tbody>
+          </table>
+        </section>
       )}
       {!mia && error && <p className="down">{error}</p>}
       {onSalir && (

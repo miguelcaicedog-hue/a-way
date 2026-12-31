@@ -109,6 +109,8 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
   const [password, setPassword] = useState('')
   const [verPassword, setVerPassword] = useState(false)
   const [recibo, setRecibo] = useState<File | null>(null)
+  const [numeroComprobante, setNumeroComprobante] = useState('')
+  const [montoDeclarado, setMontoDeclarado] = useState('')
   const [idSuscripcionPendiente, setIdSuscripcionPendiente] = useState('')
   const [token, setToken] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -230,6 +232,15 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
       setPaso('cuenta')
       return
     }
+    if (!numeroComprobante.trim()) {
+      setError('El número de comprobante es obligatorio')
+      return
+    }
+    const monto = Number(montoDeclarado.replace(',', '.'))
+    if (!montoDeclarado.trim() || Number.isNaN(monto) || monto < 0) {
+      setError('El monto declarado es obligatorio')
+      return
+    }
     if (!recibo) {
       setError('Adjunta el recibo de la transferencia')
       return
@@ -253,6 +264,8 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
       body.append('nombreUsuario', nombreUsuario.trim().toLocaleLowerCase('es'))
       body.append('password', password)
       body.append('metodoPago', 'TRANSFERENCIA')
+      body.append('numeroComprobante', numeroComprobante.trim())
+      body.append('montoDeclarado', montoDeclarado.trim().replace(',', '.'))
       body.append('recibo', recibo)
       const response = await fetch(`${apiBase}/api/suscripciones/iniciar`, {
         method: 'POST',
@@ -476,6 +489,14 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
             <input value="TRANSFERENCIA" readOnly />
           </label>
           <label>
+            Número de comprobante
+            <input value={numeroComprobante} maxLength={80} required onChange={(event) => setNumeroComprobante(event.target.value)} />
+          </label>
+          <label>
+            Monto declarado
+            <input value={montoDeclarado} inputMode="decimal" required onChange={(event) => setMontoDeclarado(event.target.value)} />
+          </label>
+          <label>
             Recibo
             <input
               type="file"
@@ -485,7 +506,7 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
           </label>
           {recibo && <p>{recibo.name}</p>}
           {error && <p className="down">{error}</p>}
-          <button type="submit" disabled={enviando || !recibo}>
+          <button type="submit" disabled={enviando || !recibo || !numeroComprobante.trim() || !montoDeclarado.trim()}>
             Suscribir
           </button>
           <button type="button" className="ghost" disabled={enviando} onClick={() => { setError(null); setPaso('cuenta') }}>

@@ -149,7 +149,7 @@ class SuscripcionServiceTest {
         MockMultipartFile recibo = new MockMultipartFile(
                 "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
         service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
-                "NuevoUser", "Clave1!", "TRANSFERENCIA", recibo);
+                "NuevoUser", "Clave1!", "TRANSFERENCIA", "TRX-001", "15.50", recibo);
         ArgumentCaptor<SuscripcionPendiente> captor = ArgumentCaptor.forClass(SuscripcionPendiente.class);
         verify(pendientes).save(captor.capture());
         assertEquals("LIGA NORTE", captor.getValue().getNombreLiga());
@@ -357,7 +357,7 @@ class SuscripcionServiceTest {
         League liga = ligaConVigencia(LocalDate.now().plusDays(10));
         when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
 
-        SuscripcionViews.MiaView vista = service.registrarPago(PLAN_ID, recibo());
+        SuscripcionViews.MiaView vista = service.registrarPago(PLAN_ID, "TRX-001", "15.50", recibo());
 
         ArgumentCaptor<PagoSuscripcion> guardado = ArgumentCaptor.forClass(PagoSuscripcion.class);
         verify(pagos).save(guardado.capture());
@@ -373,7 +373,7 @@ class SuscripcionServiceTest {
         when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcionMia()));
         when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.registrarPago(PLAN_ID, recibo()));
+                () -> service.registrarPago(PLAN_ID, "TRX-001", "15.50", recibo()));
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         verify(pagos, never()).save(any(PagoSuscripcion.class));
     }
@@ -382,7 +382,7 @@ class SuscripcionServiceTest {
     void asistenteNoRegistraPago() {
         autenticarAdministrativo("ASISTENTE");
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.registrarPago(PLAN_ID, recibo()));
+                () -> service.registrarPago(PLAN_ID, "TRX-001", "15.50", recibo()));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         verify(pagos, never()).save(any(PagoSuscripcion.class));
     }
@@ -713,7 +713,7 @@ class SuscripcionServiceTest {
         League liga = ligaConVigencia(LocalDate.now().plusDays(10));
         when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
 
-        SuscripcionViews.MiaView vista = service.registrarPago(PLAN_ID, recibo());
+        SuscripcionViews.MiaView vista = service.registrarPago(PLAN_ID, "TRX-001", "15.50", recibo());
 
         ArgumentCaptor<PagoSuscripcion> guardado = ArgumentCaptor.forClass(PagoSuscripcion.class);
         verify(pagos).save(guardado.capture());
@@ -733,14 +733,14 @@ class SuscripcionServiceTest {
         MockMultipartFile nuevo = new MockMultipartFile(
                 "recibo", "nuevo.pdf", "application/pdf", "%PDF-1.4 nuevo".getBytes());
 
-        service.reemplazarRecibo(nuevo);
+        service.reemplazarRecibo("TRX-002", "15.50", nuevo);
 
         assertEquals("nuevo.pdf", pendiente.getReciboNombre());
         verify(pagos).save(pendiente);
 
         pendiente.setReciboValidado(true);
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> service.reemplazarRecibo(recibo()));
+                () -> service.reemplazarRecibo("TRX-002", "15.50", recibo()));
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
     }
 
@@ -780,11 +780,81 @@ class SuscripcionServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
     }
 
+    @Test
+    void iniciarExigeComprobanteYMonto() {
+        MockMultipartFile recibo = new MockMultipartFile(
+                "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
+        ResponseStatusException sinComprobante = assertThrows(ResponseStatusException.class,
+                () -> service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+                        "nuevo", "Clave1!", "TRANSFERENCIA", " ", "15.50", recibo));
+        assertEquals(HttpStatus.BAD_REQUEST, sinComprobante.getStatus());
+        ResponseStatusException sinMonto = assertThrows(ResponseStatusException.class,
+                () -> service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+                        "nuevo", "Clave1!", "TRANSFERENCIA", "TRX-001", "", recibo));
+        assertEquals(HttpStatus.BAD_REQUEST, sinMonto.getStatus());
+    }
+
+    @Test
+    void historialPagosListaLosDeLaLiga() {
+        autenticarAdministrativo("ADMINISTRATIVO");
+        when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcionMia()));
+        PagoSuscripcion pago = pagoPendiente();
+        pago.setNumeroComprobante("TRX-001");
+        pago.setMontoDeclarado(new BigDecimal("15.50"));
+        pago.setFechaCreacion(OffsetDateTime.now());
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
+        when(planes.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        List<SuscripcionViews.HistorialPagoView> lista = service.historialPagos();
+
+        assertEquals(1, lista.size());
+        assertEquals("TRX-001", lista.get(0).getNumeroComprobante());
+        assertEquals("PENDIENTE", lista.get(0).getEstadoPago());
+        assertEquals("Plan mensual", lista.get(0).getNombrePlan());
+    }
+
+    @Test
+    void reportePagosFiltraYSumaValidados() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionMia();
+        PagoSuscripcion validado = pagoPendiente();
+        validado.setReciboValidado(true);
+        validado.setNumeroComprobante("TRX-010");
+        validado.setMontoDeclarado(new BigDecimal("15.50"));
+        validado.setFechaCreacion(OffsetDateTime.parse("2026-12-30T15:00:00Z"));
+        PagoSuscripcion rechazado = pagoPendiente();
+        rechazado.setId(PAGO_NUEVO_ID);
+        rechazado.setReciboRechazado(true);
+        rechazado.setMotivoRechazo("Monto incompleto");
+        rechazado.setNumeroComprobante("TRX-011");
+        rechazado.setMontoDeclarado(new BigDecimal("10.00"));
+        rechazado.setFechaCreacion(OffsetDateTime.parse("2026-12-31T15:00:00Z"));
+        when(pagos.buscarTodos()).thenReturn(Arrays.asList(rechazado, validado));
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(planes.findById(PLAN_ID)).thenReturn(Optional.of(plan));
+
+        SuscripcionViews.ReportePagosView reporte = service.reportePagos(
+                "2026-12-01", "2026-12-31", "Norte", "VALIDADO", "MENSUAL");
+
+        assertEquals(1, reporte.getCantidad());
+        assertEquals("TRX-010", reporte.getPagos().get(0).getNumeroComprobante());
+        assertEquals(0, new BigDecimal("15.50").compareTo(reporte.getTotalValidado()));
+    }
+
+    @Test
+    void noMasterNoConsultaReporte() {
+        master.setMaster(false);
+        autenticarMaster();
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.reportePagos(null, null, null, null, null));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+    }
+
     private SuscripcionViews.IniciarView iniciar(UUID idPlan) {
         MockMultipartFile recibo = new MockMultipartFile(
                 "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
         return service.iniciar(idPlan, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
-                "nuevo", "Clave1!", "TRANSFERENCIA", recibo);
+                "nuevo", "Clave1!", "TRANSFERENCIA", "TRX-001", "15.50", recibo);
     }
 
     private SuscripcionPendiente pendiente(String usuario, String cedula, String correo) {

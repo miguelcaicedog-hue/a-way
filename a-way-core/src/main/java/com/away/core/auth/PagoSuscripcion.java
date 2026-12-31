@@ -33,6 +33,12 @@ public class PagoSuscripcion {
     @Column(name = "periodo_vigencia", nullable = false, length = 20)
     private String periodoVigencia;
 
+    @Column(name = "numero_comprobante", nullable = false, length = 80)
+    private String numeroComprobante;
+
+    @Column(name = "monto_declarado", nullable = false, precision = 12, scale = 2)
+    private BigDecimal montoDeclarado;
+
     @Basic(fetch = FetchType.LAZY)
     @Column(nullable = false)
     private byte[] recibo;
@@ -131,6 +137,22 @@ public class PagoSuscripcion {
 
     public void setPeriodoVigencia(String periodoVigencia) {
         this.periodoVigencia = periodoVigencia;
+    }
+
+    public String getNumeroComprobante() {
+        return numeroComprobante;
+    }
+
+    public void setNumeroComprobante(String numeroComprobante) {
+        this.numeroComprobante = numeroComprobante;
+    }
+
+    public BigDecimal getMontoDeclarado() {
+        return montoDeclarado;
+    }
+
+    public void setMontoDeclarado(BigDecimal montoDeclarado) {
+        this.montoDeclarado = montoDeclarado;
     }
 
     public byte[] getRecibo() {

@@ -138,6 +138,9 @@ public final class MenuRolCatalog {
         if (path.equals("/api/suscripciones/mia") || path.startsWith("/api/suscripciones/mia/")) {
             return "pago-suscripcion";
         }
+        if (path.equals("/api/suscripciones/reporte-pagos")) {
+            return "reporte-pagos";
+        }
         if (path.equals("/api/suscripciones") || path.startsWith("/api/suscripciones/")) {
             return "validar-suscripciones";
         }
