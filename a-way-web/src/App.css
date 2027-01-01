@@ -2465,6 +2465,17 @@ button.silbato.boton-penales:disabled {
   margin-top: 0.7rem;
 }
 
+.nuevo-pago-historial-item.seleccionado {
+  border-color: #163a5f;
+  box-shadow: 0 0 0 1px #163a5f;
+}
+
+.pago-seleccion {
+  margin: 0 0 0.55rem;
+  color: #163a5f;
+  font-size: 0.9rem;
+}
+
 .detalle-suscripcion dl {
   display: flex;
   flex-direction: column;

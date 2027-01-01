@@ -66,6 +66,9 @@ function FotoUsuario({ id, hasFoto, stamp }: { id?: string; hasFoto: boolean; st
 
 export function UsuariosScreen({ profile, leagueId }: { profile: Profile; leagueId: string }) {
   const [rows, setRows] = useState<Usuario[]>([])
+  const [filtroUsuario, setFiltroUsuario] = useState('')
+  const [filtroCorreo, setFiltroCorreo] = useState('')
+  const [filtroLiga, setFiltroLiga] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('ACTIVO')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -86,14 +89,17 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
   const [guardandoLigas, setGuardandoLigas] = useState(false)
   const [desactivandoId, setDesactivandoId] = useState<string | null>(null)
 
-  function url(estadoFiltro: string) {
+  function url(usuario: string, correo: string, liga: string, estadoFiltro: string) {
     const params = new URLSearchParams({ leagueId })
+    if (usuario.trim()) params.set('usuario', usuario.trim())
+    if (correo.trim()) params.set('correo', correo.trim())
+    if (liga.trim()) params.set('liga', liga.trim())
     if (estadoFiltro) params.set('estado', estadoFiltro)
     return `/api/usuarios?${params.toString()}`
   }
 
-  function cargar(estadoFiltro: string) {
-    return api<Usuario[]>(url(estadoFiltro)).then(setRows)
+  function cargar(usuario = filtroUsuario, correo = filtroCorreo, liga = filtroLiga, estadoFiltro = filtroEstado) {
+    return api<Usuario[]>(url(usuario, correo, liga, estadoFiltro)).then(setRows)
   }
 
   useEffect(() => {
@@ -101,7 +107,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
       setRows([])
       return
     }
-    cargar(filtroEstado).catch((reason: Error) => setError(reason.message))
+    cargar(filtroUsuario, filtroCorreo, filtroLiga, filtroEstado).catch((reason: Error) => setError(reason.message))
   }, [leagueId])
 
   function abrirLigas(row: Usuario) {
@@ -141,7 +147,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
       })
       setAsignacion(null)
       setAsignacionId(null)
-      await cargar(filtroEstado)
+      await cargar()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudieron guardar las ligas')
     } finally {
@@ -152,7 +158,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
   function consultar(event: FormEvent) {
     event.preventDefault()
     setError(null)
-    cargar(filtroEstado).catch((reason: Error) => setError(reason.message))
+    cargar().catch((reason: Error) => setError(reason.message))
   }
 
   async function desactivarSegundoFactor(row: Usuario) {
@@ -163,7 +169,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
     setError(null)
     try {
       await api(`/api/usuarios/${row.id}/segundo-factor/desactivar`, { method: 'POST' })
-      await cargar(filtroEstado)
+      await cargar()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo desactivar el segundo factor')
     } finally {
@@ -242,7 +248,7 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
       }
       reset()
       setFotoStamp((value) => value + 1)
-      await cargar(filtroEstado)
+      await cargar()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo guardar el usuario')
     }
@@ -258,6 +264,18 @@ export function UsuariosScreen({ profile, leagueId }: { profile: Profile; league
       {error && <p className="down">{error}</p>}
       {leagueId && (
         <form className="filtros" onSubmit={consultar}>
+          <label>
+            Usuario
+            <input value={filtroUsuario} onChange={(event) => setFiltroUsuario(event.target.value)} />
+          </label>
+          <label>
+            Correo
+            <input value={filtroCorreo} onChange={(event) => setFiltroCorreo(event.target.value)} />
+          </label>
+          <label>
+            Liga
+            <input value={filtroLiga} onChange={(event) => setFiltroLiga(event.target.value)} />
+          </label>
           <label>
             Estado
             <select value={filtroEstado} onChange={(event) => setFiltroEstado(event.target.value)}>

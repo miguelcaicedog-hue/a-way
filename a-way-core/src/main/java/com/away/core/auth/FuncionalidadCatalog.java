@@ -363,10 +363,12 @@ public final class FuncionalidadCatalog {
                 && !path.equals("/api/suscripciones/reporte-pagos")) {
             return uno("validar-suscripciones:detalle");
         }
-        if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/validar")) {
+        if ("POST".equalsIgnoreCase(method) && (path.matches("/api/suscripciones/[^/]+/validar")
+                || path.matches("/api/suscripciones/[^/]+/pagos/[^/]+/validar"))) {
             return uno("validar-suscripciones:validar");
         }
-        if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/rechazar")) {
+        if ("POST".equalsIgnoreCase(method) && (path.matches("/api/suscripciones/[^/]+/rechazar")
+                || path.matches("/api/suscripciones/[^/]+/pagos/[^/]+/rechazar"))) {
             return uno("validar-suscripciones:rechazar");
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/ampliar")) {

@@ -41,11 +41,22 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public List<UsuarioViews.UsuarioView> listar(UUID leagueId, String estado) {
+        return listar(leagueId, estado, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UsuarioViews.UsuarioView> listar(UUID leagueId, String estado, String usuario, String correo, String liga) {
         exigirMaster();
         League league = liga(leagueId);
         String filtro = estado == null ? "" : estado.trim().toUpperCase(Locale.ROOT);
+        String filtroUsuario = textoFiltro(usuario);
+        String filtroCorreo = textoFiltro(correo);
+        String filtroLiga = textoFiltro(liga);
         return users.listarConMembresias().stream()
                 .filter(user -> filtro.isEmpty() || filtro.equals(user.getEstado()))
+                .filter(user -> coincide(user.getUsername(), filtroUsuario))
+                .filter(user -> coincide(user.getEmail(), filtroCorreo))
+                .filter(user -> filtroLiga.isEmpty() || perteneceALiga(user, filtroLiga))
                 .map(user -> vista(user, league.getId()))
                 .collect(Collectors.toList());
     }
@@ -231,6 +242,29 @@ public class UsuarioService {
         }
         membership.setRole(role);
         memberships.save(membership);
+    }
+
+    private boolean perteneceALiga(AppUser user, String filtroLiga) {
+        if (user.getMemberships() == null) {
+            return false;
+        }
+        for (LeagueMembership membership : user.getMemberships()) {
+            if (membership.getLeague() != null && coincide(membership.getLeague().getName(), filtroLiga)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean coincide(String valor, String filtro) {
+        if (filtro.isEmpty()) {
+            return true;
+        }
+        return valor != null && valor.toLowerCase(Locale.ROOT).contains(filtro);
+    }
+
+    private String textoFiltro(String valor) {
+        return valor == null ? "" : valor.trim().toLowerCase(Locale.ROOT);
     }
 
     private UsuarioViews.UsuarioView vista(AppUser user, UUID leagueId) {

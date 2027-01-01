@@ -29,8 +29,11 @@ public class UsuarioController {
 
     @GetMapping
     public List<UsuarioViews.UsuarioView> listar(@RequestParam UUID leagueId,
-                                                  @RequestParam(required = false) String estado) {
-        return usuarios.listar(leagueId, estado);
+                                                  @RequestParam(required = false) String estado,
+                                                  @RequestParam(required = false) String usuario,
+                                                  @RequestParam(required = false) String correo,
+                                                  @RequestParam(required = false) String liga) {
+        return usuarios.listar(leagueId, estado, usuario, correo, liga);
     }
 
     @PostMapping

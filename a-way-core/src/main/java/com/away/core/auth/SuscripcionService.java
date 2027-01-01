@@ -333,9 +333,14 @@ public class SuscripcionService {
 
     @Transactional
     public SuscripcionViews.SuscripcionView validar(UUID id) {
+        return validar(id, null);
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView validar(UUID id, UUID idPago) {
         String actor = exigirMaster();
         Suscripcion suscripcion = suscripcion(id);
-        PagoSuscripcion pago = pagoPendiente(id);
+        PagoSuscripcion pago = pagoParaRevision(id, idPago);
         if (pago == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El recibo ya está validado");
         }
@@ -364,9 +369,14 @@ public class SuscripcionService {
 
     @Transactional
     public SuscripcionViews.SuscripcionView rechazar(UUID id, String motivo) {
+        return rechazar(id, null, motivo);
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView rechazar(UUID id, UUID idPago, String motivo) {
         String actor = exigirMaster();
         Suscripcion suscripcion = suscripcion(id);
-        PagoSuscripcion pago = pagoPendiente(id);
+        PagoSuscripcion pago = pagoParaRevision(id, idPago);
         if (pago == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay un recibo pendiente de validación");
         }
@@ -977,6 +987,18 @@ public class SuscripcionService {
             }
         }
         return null;
+    }
+
+    private PagoSuscripcion pagoParaRevision(UUID idSuscripcion, UUID idPago) {
+        if (idPago == null) {
+            return pagoPendiente(idSuscripcion);
+        }
+        PagoSuscripcion pago = pagos.buscarDeSuscripcion(idSuscripcion, idPago)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El pago no existe"));
+        if (!esPendiente(pago)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El recibo ya está validado o rechazado");
+        }
+        return pago;
     }
 
     private boolean esPendiente(PagoSuscripcion pago) {
