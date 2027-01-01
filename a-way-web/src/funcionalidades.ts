@@ -51,6 +51,8 @@ export const FUNCIONALIDADES: Funcionalidad[] = [
   item('validar-suscripciones:activar', 'validar-suscripciones', 'Mantenimiento', 'Activar'),
   item('pago-suscripcion:pagar', 'pago-suscripcion', 'Proceso', 'Pagar'),
   item('pago-suscripcion:reemplazar', 'pago-suscripcion', 'Proceso', 'Reemplazar recibo'),
+  item('usuarios-liga:guardar', 'usuarios-liga', 'Mantenimiento', 'Guardar'),
+  item('usuarios-liga:reenviar', 'usuarios-liga', 'Proceso', 'Reenviar token'),
   ...mantenimiento('ligas'),
   item('ligas:tiktok-conectar', 'ligas', 'TikTok', 'Conectar/Cambiar cuenta'),
   item('ligas:tiktok-desconectar', 'ligas', 'TikTok', 'Desconectar'),

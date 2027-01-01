@@ -27,6 +27,7 @@ export const sections = [
   { id: 'publicaciones', label: 'Gráficos', summary: 'Estilo del gráfico de la liga y descarga de goleadores, resultados, horarios y tabla de posiciones.' },
   { id: 'tiktok-videos', label: 'Videos TikTok', summary: 'Escanea una carpeta, estampa el logo y envía videos a borradores de TikTok.' },
   { id: 'usuarios', label: 'Usuario', summary: 'Usuarios del sistema: estado, rol de la liga y foto.' },
+  { id: 'usuarios-liga', label: 'Usuarios de la liga', summary: 'Invita asistentes de tu liga con el correo y reenvía el token.' },
   { id: 'planes-suscripcion', label: 'Planes', summary: 'Catálogo de planes de suscripción: nombre, periodo de vigencia y precio. Solo el master.' },
   { id: 'validar-suscripciones', label: 'Validar suscripciones', summary: 'Suscripciones confirmadas: ver el recibo, validarlo y ampliar la vigencia de la liga. Solo el master.' },
   { id: 'pago-suscripcion', label: 'Nuevo pago', summary: 'Registra un nuevo pago de la suscripción de tu liga. El recibo queda pendiente de validación.' },
@@ -50,7 +51,7 @@ export const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
   { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador', 'sanciones-equipo'] },
   { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
   { label: 'Suscripción', ids: ['planes-suscripcion', 'validar-suscripciones', 'reporte-pagos', 'pago-suscripcion'] },
-  { label: 'Seguridad', ids: ['usuarios', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
+  { label: 'Seguridad', ids: ['usuarios', 'usuarios-liga', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
 ]
 
 const ACCESOS_INICIALES: SectionId[] = ['resultados', 'horarios', 'tabla', 'goles', 'calendario']

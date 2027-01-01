@@ -86,6 +86,11 @@ function desafioSegundoFactorVencido(mensaje: string) {
 export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso) => void }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [paso, setPaso] = useState<'usuario' | 'clave' | 'token' | 'perfil'>('usuario')
+  const [token, setToken] = useState('')
+  const [nombre, setNombre] = useState('')
+  const [alias, setAlias] = useState('')
+  const [claveNueva, setClaveNueva] = useState('')
   const [loginError, setLoginError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [olvide, setOlvide] = useState(false)
@@ -109,6 +114,93 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
     setCodigoSegundoFactor('')
     setRespaldoSegundoFactor(false)
     onIngreso(siguiente)
+  }
+
+  async function onSiguiente(event: FormEvent) {
+    event.preventDefault()
+    setSubmitting(true)
+    setLoginError(null)
+    try {
+      const response = await fetch(`${apiBase}/api/auth/identificar`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identificador: username.trim() }),
+      })
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+      if (!response.ok) {
+        setLoginError(mensajeLogin(response.status, body))
+        return
+      }
+      setPassword('')
+      setToken('')
+      setPaso(body.siguiente === 'TOKEN' ? 'token' : 'clave')
+    } catch {
+      setLoginError('No se pudo contactar la API')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function onToken(event: FormEvent) {
+    event.preventDefault()
+    setSubmitting(true)
+    setLoginError(null)
+    try {
+      const response = await fetch(`${apiBase}/api/auth/invitacion`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correo: username.trim(), token: token.trim() }),
+      })
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+      if (!response.ok) {
+        setLoginError(mensajeLogin(response.status, body))
+        return
+      }
+      setPaso('perfil')
+      setNombre('')
+      setAlias('')
+      setClaveNueva('')
+    } catch {
+      setLoginError('No se pudo contactar la API')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function onCompletar(event: FormEvent) {
+    event.preventDefault()
+    setSubmitting(true)
+    setLoginError(null)
+    try {
+      const response = await fetch(`${apiBase}/api/auth/invitacion/completar`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: nombre.trim(), alias: alias.trim(), clave: claveNueva }),
+      })
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+      if (!response.ok) {
+        setLoginError(mensajeLogin(response.status, body))
+        return
+      }
+      aplicarPerfilIngreso(body as unknown as ProfileIngreso)
+    } catch {
+      setLoginError('No se pudo contactar la API')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function volverAlUsuario() {
+    setPaso('usuario')
+    setPassword('')
+    setToken('')
+    setNombre('')
+    setAlias('')
+    setClaveNueva('')
+    setLoginError(null)
   }
 
   async function onLogin(event: FormEvent) {
@@ -339,8 +431,8 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
               Volver al ingreso
             </button>
           </form>
-        ) : (
-          <form onSubmit={onLogin}>
+        ) : paso === 'usuario' ? (
+          <form onSubmit={onSiguiente}>
             <label>
               Usuario o correo
               <input
@@ -349,6 +441,23 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
               />
+            </label>
+            {loginError && <p className="down">{loginError}</p>}
+            <button type="submit" disabled={submitting || username.trim() === ''}>
+              Siguiente
+            </button>
+            <button type="button" className="ghost" onClick={() => { setOlvide(true); setLoginError(null) }}>
+              Olvidé mi clave
+            </button>
+            <button type="button" className="ghost" onClick={() => { setSuscripcion(true); setLoginError(null) }}>
+              Suscripción
+            </button>
+          </form>
+        ) : paso === 'clave' ? (
+          <form onSubmit={onLogin}>
+            <label>
+              Usuario o correo
+              <input name="username" autoComplete="username" value={username} readOnly />
             </label>
             <label>
               Clave
@@ -361,14 +470,71 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
               />
             </label>
             {loginError && <p className="down">{loginError}</p>}
-            <button type="submit" disabled={submitting}>
+            <button type="submit" disabled={submitting || password === ''}>
               Entrar
             </button>
-            <button type="button" className="ghost" onClick={() => { setOlvide(true); setLoginError(null) }}>
-              Olvidé mi clave
+            <button type="button" className="ghost" onClick={volverAlUsuario}>
+              Volver
             </button>
-            <button type="button" className="ghost" onClick={() => { setSuscripcion(true); setLoginError(null) }}>
-              Suscripción
+          </form>
+        ) : paso === 'token' ? (
+          <form onSubmit={onToken}>
+            <label>
+              Usuario o correo
+              <input name="username" autoComplete="username" value={username} readOnly />
+            </label>
+            <label>
+              Token de invitación
+              <input
+                name="token"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={4}
+                value={token}
+                onChange={(event) => setToken(event.target.value.replace(/\D/g, '').slice(0, 4))}
+              />
+            </label>
+            {loginError && <p className="down">{loginError}</p>}
+            <button type="submit" disabled={submitting || token.trim().length !== 4}>
+              Continuar
+            </button>
+            <button type="button" className="ghost" onClick={volverAlUsuario}>
+              Volver
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={onCompletar}>
+            <label>
+              Nombre
+              <input
+                name="nombre"
+                autoComplete="name"
+                value={nombre}
+                onChange={(event) => setNombre(event.target.value)}
+              />
+            </label>
+            <label>
+              Alias de usuario
+              <input
+                name="alias"
+                autoComplete="username"
+                value={alias}
+                onChange={(event) => setAlias(event.target.value)}
+              />
+            </label>
+            <label>
+              Clave
+              <input
+                name="clave"
+                type="password"
+                autoComplete="new-password"
+                value={claveNueva}
+                onChange={(event) => setClaveNueva(event.target.value)}
+              />
+            </label>
+            {loginError && <p className="down">{loginError}</p>}
+            <button type="submit" disabled={submitting || nombre.trim() === '' || alias.trim() === '' || claveNueva === ''}>
+              Guardar
             </button>
           </form>
         )}

@@ -110,6 +110,9 @@
     case 'Usuario':
       dibujo = <><circle {...trazo} cx="12" cy="8" r="3" /><path {...trazo} d="M5 19c1.2-3 3.6-4.5 7-4.5s5.8 1.5 7 4.5" /></>
       break
+    case 'Usuarios de la liga':
+      dibujo = <><circle {...trazo} cx="9" cy="8" r="2.5" /><path {...trazo} d="M4 18c.8-2.4 2.6-3.6 5-3.6s4.2 1.2 5 3.6" /><circle {...trazo} cx="16.5" cy="9" r="2" /><path {...trazo} d="M15 18c.5-1.6 1.6-2.5 3.2-2.5 1.2 0 2.1.5 2.8 1.4" /></>
+      break
     case 'Planes':
       dibujo = <><rect {...trazo} x="4" y="5" width="16" height="14" rx="1.5" /><path {...trazo} d="M8 9h8M8 12h8M8 15h5" /></>
       break

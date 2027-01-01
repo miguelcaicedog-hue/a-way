@@ -71,6 +71,7 @@ public final class MenuRolCatalog {
             nodo("opcion:publicaciones", "OPCION", "menu:publicaciones"),
             nodo("opcion:tiktok-videos", "OPCION", "menu:publicaciones"),
             nodo("menu:seguridad", "MENU", null),
+            nodo("opcion:usuarios-liga", "OPCION", "menu:seguridad"),
             nodo("opcion:segundo-factor", "OPCION", "menu:seguridad"),
             nodo("opcion:cambio-clave", "OPCION", "menu:seguridad"),
             nodo("menu:suscripcion", "MENU", null),
@@ -121,6 +122,9 @@ public final class MenuRolCatalog {
         if (path.equals("/api/health")
                 || path.equals("/api/version")
                 || path.equals("/api/auth/login")
+                || path.equals("/api/auth/identificar")
+                || path.equals("/api/auth/invitacion")
+                || path.equals("/api/auth/invitacion/completar")
                 || path.equals("/api/auth/olvide-clave")
                 || path.equals("/api/auth/politica-clave")
                 || path.equals("/api/auth/logout")
@@ -199,6 +203,9 @@ public final class MenuRolCatalog {
         }
         if (path.startsWith("/api/arbitros")) {
             return "arbitros";
+        }
+        if (path.startsWith("/api/usuarios-liga")) {
+            return "usuarios-liga";
         }
         if (path.startsWith("/api/planes-suscripcion")) {
             return "planes-suscripcion";

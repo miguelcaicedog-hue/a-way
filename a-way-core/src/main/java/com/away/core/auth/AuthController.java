@@ -46,6 +46,7 @@ public class AuthController {
     private final OlvideClaveService olvideClave;
     private final SegundoFactorService segundoFactor;
     private final LoginIntentoService loginIntentos;
+    private final InvitacionUsuarioService invitaciones;
     private final int sessionTimeoutMinutes;
 
     public AuthController(UserDetailsService userDetailsService,
@@ -56,6 +57,7 @@ public class AuthController {
                           OlvideClaveService olvideClave,
                           SegundoFactorService segundoFactor,
                           LoginIntentoService loginIntentos,
+                          InvitacionUsuarioService invitaciones,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
         this.userDetailsService = userDetailsService;
         this.passwords = passwords;
@@ -65,7 +67,29 @@ public class AuthController {
         this.olvideClave = olvideClave;
         this.segundoFactor = segundoFactor;
         this.loginIntentos = loginIntentos;
+        this.invitaciones = invitaciones;
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
+    }
+
+    @PostMapping("/identificar")
+    public InvitacionViews.IdentificarView identificar(@RequestBody InvitacionViews.IdentificarRequest request) {
+        String identificador = request == null ? null : request.getIdentificador();
+        return invitaciones.identificar(identificador);
+    }
+
+    @PostMapping("/invitacion")
+    public InvitacionViews.PerfilPendienteView invitacion(@RequestBody InvitacionViews.InvitacionRequest request,
+                                                          HttpServletRequest httpRequest) {
+        InvitacionViews.InvitacionRequest body = request == null ? new InvitacionViews.InvitacionRequest() : request;
+        return invitaciones.ingresar(body.getCorreo(), body.getToken(), httpRequest);
+    }
+
+    @PostMapping("/invitacion/completar")
+    public UserProfile completarInvitacion(@RequestBody InvitacionViews.CompletarRequest request,
+                                           HttpServletRequest httpRequest) {
+        InvitacionViews.CompletarRequest body = request == null ? new InvitacionViews.CompletarRequest() : request;
+        AppUser creado = invitaciones.completar(body.getNombre(), body.getAlias(), body.getClave(), httpRequest);
+        return abrirSesion(creado, body.getClave(), false, httpRequest);
     }
 
     @PostMapping("/login")
