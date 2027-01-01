@@ -106,6 +106,22 @@ function etiquetaEstado(estado: string) {
   return estado ? 'Activo' : ''
 }
 
+function claseEstado(estado: string) {
+  if (estado === 'PENDIENTE') return 'pago-estado pendiente'
+  if (estado === 'INACTIVO' || estado === 'ELIMINADO') return 'pago-estado rechazado'
+  return 'pago-estado validado'
+}
+
+function estadoPago(pago: Pago) {
+  if (pago.reciboRechazado) return { texto: 'Rechazado', clase: 'pago-estado rechazado' }
+  if (pago.reciboValidado) return { texto: 'Validado', clase: 'pago-estado validado' }
+  return { texto: 'Pendiente', clase: 'pago-estado pendiente' }
+}
+
+function dato(valor: string) {
+  return valor.trim() ? valor : '—'
+}
+
 function siNo(valor: boolean) {
   return valor ? 'Sí' : 'No'
 }
@@ -286,10 +302,6 @@ export function ValidarSuscripcionesScreen({
     }
   }
 
-  async function verRecibo(row: Suscripcion) {
-    await abrirRecibo(`/api/suscripciones/${row.id}/recibo`, row.reciboTipo, row.reciboNombre)
-  }
-
   async function verReciboPago(row: Suscripcion, pago: Pago) {
     await abrirRecibo(`/api/suscripciones/${row.id}/pagos/${pago.id}/recibo`, pago.reciboTipo, pago.reciboNombre)
   }
@@ -437,9 +449,6 @@ export function ValidarSuscripcionesScreen({
               <td>{fechaTexto(row.fechaCreacion)}</td>
               <td>{etiquetaEstado(row.estado)}</td>
               <td className="actions">
-                {puedeFuncionalidad('validar-suscripciones:recibo') && (
-                  <button type="button" className="ghost" onClick={() => void verRecibo(row)}>Ver recibo</button>
-                )}
                 {puedeFuncionalidad('validar-suscripciones:detalle') && (
                   <button type="button" className="ghost" onClick={() => void verDetalle(row)}>Ver detalle</button>
                 )}
@@ -452,132 +461,138 @@ export function ValidarSuscripcionesScreen({
       {detalle && (
         <section className="detalle-suscripcion" aria-labelledby="detalle-suscripcion-titulo">
           <h2 id="detalle-suscripcion-titulo">Detalle de la suscripción</h2>
+          <section className="nuevo-pago-resumen" aria-label="Resumen de la suscripción">
+            <div>
+              <span>Liga</span>
+              <strong>{dato(detalle.nombreLiga)}</strong>
+            </div>
+            <div>
+              <span>Plan</span>
+              <strong>{nombrePlan(detalle)} · {etiquetaPeriodo(detalle.periodoVigencia)}</strong>
+            </div>
+            <div>
+              <span>Fecha de suscripción</span>
+              <strong>{fechaTexto(detalle.fechaCreacion) || '—'}</strong>
+            </div>
+            <div>
+              <span>Estado</span>
+              <strong className={claseEstado(detalle.estado)}>{etiquetaEstado(detalle.estado)}</strong>
+            </div>
+          </section>
+
+          {detalle.motivoRechazo && (
+            <p className="nuevo-pago-aviso rechazo">El recibo fue rechazado. Motivo: {detalle.motivoRechazo}</p>
+          )}
+          {detalle.montoDeclarado !== detalle.precio && (
+            <p className="nuevo-pago-aviso">El monto declarado no coincide con el precio del plan. Revisa el recibo antes de validar.</p>
+          )}
+
           <div className="detalle-suscripcion-columnas">
-            <section>
+            <section className="nuevo-pago-panel">
               <h3>Liga y titular</h3>
               <dl>
-                <div><dt>Liga</dt><dd>{detalle.nombreLiga}</dd></div>
-                <div><dt>Usuario</dt><dd>{detalle.nombreUsuario}</dd></div>
-                <div><dt>Nombres</dt><dd>{detalle.nombres}</dd></div>
-                <div><dt>Cédula</dt><dd>{detalle.cedula}</dd></div>
-                <div><dt>Correo</dt><dd>{detalle.correo}</dd></div>
+                <div><dt>Usuario</dt><dd>{dato(detalle.nombreUsuario)}</dd></div>
+                <div><dt>Nombres</dt><dd>{dato(detalle.nombres)}</dd></div>
+                <div><dt>Cédula</dt><dd>{dato(detalle.cedula)}</dd></div>
+                <div><dt>Correo</dt><dd>{dato(detalle.correo)}</dd></div>
               </dl>
             </section>
-            <section>
+            <section className="nuevo-pago-panel">
               <h3>Plan y pago</h3>
               <dl>
-                <div><dt>Plan</dt><dd>{nombrePlan(detalle)}</dd></div>
-                <div><dt>Periodo</dt><dd>{etiquetaPeriodo(detalle.periodoVigencia)}</dd></div>
                 <div><dt>Precio</dt><dd>{precioTexto(detalle.precio)}</dd></div>
-                <div><dt>Número de comprobante</dt><dd>{detalle.numeroComprobante}</dd></div>
+                <div><dt>Número de comprobante</dt><dd>{dato(detalle.numeroComprobante)}</dd></div>
                 <div><dt>Monto declarado</dt><dd>{precioTexto(detalle.montoDeclarado)}</dd></div>
-                <div><dt>Método de pago</dt><dd>{detalle.metodoPago}</dd></div>
-                <div><dt>Fecha de suscripción</dt><dd>{fechaTexto(detalle.fechaCreacion)}</dd></div>
+                <div><dt>Método de pago</dt><dd>{dato(detalle.metodoPago)}</dd></div>
               </dl>
             </section>
-            <section>
+            <section className="nuevo-pago-panel">
               <h3>Recibo y vigencia</h3>
               <dl>
-                <div><dt>Recibo</dt><dd>{detalle.reciboNombre}</dd></div>
-                <div><dt>Tipo de recibo</dt><dd>{detalle.reciboTipo}</dd></div>
-                <div><dt>Fecha de validación</dt><dd>{fechaTexto(detalle.fechaValidacion)}</dd></div>
-                <div><dt>Usuario de validación</dt><dd>{detalle.usuarioValidacion}</dd></div>
-                <div><dt>Fecha de ampliación</dt><dd>{fechaTexto(detalle.fechaAmpliacion)}</dd></div>
-                <div><dt>Motivo de rechazo</dt><dd>{detalle.motivoRechazo}</dd></div>
-              </dl>
-            </section>
-            <section>
-              <h3>Estado</h3>
-              <dl>
-                <div><dt>Estado</dt><dd>{etiquetaEstado(detalle.estado)}</dd></div>
-                <div><dt>Recibo validado</dt><dd>{siNo(detalle.reciboValidado)}</dd></div>
-                <div><dt>Recibo rechazado</dt><dd>{siNo(detalle.reciboRechazado)}</dd></div>
+                <div><dt>Recibo</dt><dd>{dato(detalle.reciboNombre)}</dd></div>
+                <div><dt>Tipo de recibo</dt><dd>{dato(detalle.reciboTipo)}</dd></div>
+                <div><dt>Validado</dt><dd>{siNo(detalle.reciboValidado)}</dd></div>
+                <div><dt>Fecha de validación</dt><dd>{fechaTexto(detalle.fechaValidacion) || '—'}</dd></div>
+                <div><dt>Usuario de validación</dt><dd>{dato(detalle.usuarioValidacion)}</dd></div>
                 <div><dt>Vigencia ampliada</dt><dd>{siNo(detalle.vigenciaAmpliada)}</dd></div>
+                <div><dt>Fecha de ampliación</dt><dd>{fechaTexto(detalle.fechaAmpliacion) || '—'}</dd></div>
               </dl>
             </section>
           </div>
-          {detalle.montoDeclarado !== detalle.precio && (
-            <p className="down">El monto declarado no coincide con el precio del plan. Revisa el recibo antes de validar.</p>
-          )}
-          <section className="pagos-suscripcion">
+
+          <section className="nuevo-pago-panel">
             <h3>Pagos</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Plan</th>
-                  <th>Periodo</th>
-                  <th>Precio</th>
-                  <th>Comprobante</th>
-                  <th>Monto</th>
-                  <th>Recibo</th>
-                  <th>Validado</th>
-                  <th>Rechazado</th>
-                  <th>Motivo</th>
-                  <th>Vigencia ampliada</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {detalle.pagos.map((pago) => (
-                  <tr key={pago.id}>
-                    <td>{fechaTexto(pago.fechaCreacion)}</td>
-                    <td>{planes[pago.idPlanSuscripcion] || pago.periodoVigencia}</td>
-                    <td>{etiquetaPeriodo(pago.periodoVigencia)}</td>
-                    <td>{precioTexto(pago.precio)}</td>
-                    <td>{pago.numeroComprobante}</td>
-                    <td>{precioTexto(pago.montoDeclarado)}</td>
-                    <td>{pago.reciboNombre}</td>
-                    <td>{siNo(pago.reciboValidado)}</td>
-                    <td>{siNo(pago.reciboRechazado)}</td>
-                    <td>{pago.motivoRechazo}</td>
-                    <td>{siNo(pago.vigenciaAmpliada)}</td>
-                    <td className="actions">
+            {detalle.pagos.length === 0 ? (
+              <p>No hay pagos registrados.</p>
+            ) : (
+              <div className="nuevo-pago-historial">
+                {detalle.pagos.map((pago) => {
+                  const estado = estadoPago(pago)
+                  return (
+                    <article key={pago.id} className="nuevo-pago-historial-item">
+                      <header>
+                        <strong>{planes[pago.idPlanSuscripcion] || pago.periodoVigencia}</strong>
+                        <span className={estado.clase}>{estado.texto}</span>
+                      </header>
+                      <dl>
+                        <div><dt>Fecha</dt><dd>{fechaTexto(pago.fechaCreacion) || '—'}</dd></div>
+                        <div><dt>Periodo</dt><dd>{etiquetaPeriodo(pago.periodoVigencia)}</dd></div>
+                        <div><dt>Precio</dt><dd>{precioTexto(pago.precio)}</dd></div>
+                        <div><dt>Comprobante</dt><dd>{dato(pago.numeroComprobante)}</dd></div>
+                        <div><dt>Monto</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>
+                        <div><dt>Recibo</dt><dd>{dato(pago.reciboNombre)}</dd></div>
+                        <div><dt>Vigencia ampliada</dt><dd>{siNo(pago.vigenciaAmpliada)}</dd></div>
+                        {pago.motivoRechazo && (
+                          <div><dt>Motivo</dt><dd>{pago.motivoRechazo}</dd></div>
+                        )}
+                      </dl>
                       {puedeFuncionalidad('validar-suscripciones:recibo') && (
                         <button type="button" className="ghost" onClick={() => void verReciboPago(detalle, pago)}>
                           Ver recibo
                         </button>
                       )}
-                    </td>
-                  </tr>
-                ))}
-                {detalle.pagos.length === 0 && <tr><td colSpan={12}>No hay pagos.</td></tr>}
-              </tbody>
-            </table>
-          </section>
-          <div className="actions">
-            {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && !detalle.reciboRechazado && puedeFuncionalidad('validar-suscripciones:validar') && (
-              <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>
-                Validar recibo
-              </button>
+                    </article>
+                  )
+                })}
+              </div>
             )}
+          </section>
+
+          <div className="detalle-suscripcion-acciones">
             {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && !detalle.reciboRechazado && puedeFuncionalidad('validar-suscripciones:rechazar') && (
-              <>
-                <label>
-                  Motivo del rechazo
-                  <input value={motivoRechazo} onChange={(event) => setMotivoRechazo(event.target.value)} maxLength={500} />
-                </label>
+              <label>
+                Motivo del rechazo
+                <input value={motivoRechazo} onChange={(event) => setMotivoRechazo(event.target.value)} maxLength={500} />
+              </label>
+            )}
+            <div className="actions">
+              {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && !detalle.reciboRechazado && puedeFuncionalidad('validar-suscripciones:validar') && (
+                <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>
+                  Validar recibo
+                </button>
+              )}
+              {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && !detalle.reciboRechazado && puedeFuncionalidad('validar-suscripciones:rechazar') && (
                 <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void rechazar(detalle)}>
                   Rechazar recibo
                 </button>
-              </>
-            )}
-            {detalle.estado === 'ACTIVO' && detalle.reciboValidado && !detalle.vigenciaAmpliada && puedeFuncionalidad('validar-suscripciones:ampliar') && (
-              <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void ampliar(detalle)}>
-                Ampliar vigencia
-              </button>
-            )}
-            {(detalle.estado === 'ACTIVO' || detalle.estado === 'PENDIENTE') && puedeFuncionalidad('validar-suscripciones:inactivar') && (
-              <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void inactivar(detalle)}>
-                Inactivar
-              </button>
-            )}
-            {detalle.estado === 'INACTIVO' && puedeFuncionalidad('validar-suscripciones:activar') && (
-              <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void activar(detalle)}>
-                Activar
-              </button>
-            )}
-            <button type="button" className="ghost" onClick={() => setDetalle(null)}>Cerrar</button>
+              )}
+              {detalle.estado === 'ACTIVO' && detalle.reciboValidado && !detalle.vigenciaAmpliada && puedeFuncionalidad('validar-suscripciones:ampliar') && (
+                <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void ampliar(detalle)}>
+                  Ampliar vigencia
+                </button>
+              )}
+              {(detalle.estado === 'ACTIVO' || detalle.estado === 'PENDIENTE') && puedeFuncionalidad('validar-suscripciones:inactivar') && (
+                <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void inactivar(detalle)}>
+                  Inactivar
+                </button>
+              )}
+              {detalle.estado === 'INACTIVO' && puedeFuncionalidad('validar-suscripciones:activar') && (
+                <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void activar(detalle)}>
+                  Activar
+                </button>
+              )}
+              <button type="button" className="ghost" onClick={() => setDetalle(null)}>Cerrar</button>
+            </div>
           </div>
         </section>
       )}
