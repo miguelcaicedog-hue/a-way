@@ -3,7 +3,7 @@ import { api } from './api'
 import { aDia, FechaCampo } from './Fecha'
 import { useFocoEdicion } from './foco'
 import { puedeFuncionalidad } from './funcionalidades'
-import { canWrite, type League, type Profile, type ScopeChange } from './catalogoComun'
+import { canWrite, LogoLiga, type League, type Profile, type ScopeChange } from './catalogoComun'
 
 type TikTokOauthEstado = {
   conectada: boolean
@@ -220,9 +220,7 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
               <td>{aDia(row.validUntil)}</td>
               <td>{row.active ? 'Activa' : 'Inactiva'}</td>
               <td>
-                {row.hasLogo && (
-                  <img className="league-logo" alt="" src={`/api/leagues/${row.id}/logo?v=${logoStamp}`} />
-                )}
+                <LogoLiga id={row.id} hasLogo={row.hasLogo} stamp={logoStamp} />
               </td>
               {writable && (
                 <td className="actions">
@@ -262,11 +260,14 @@ export function LeagueScreen({ profile, onScopeChange }: { profile: Profile; lea
             Logo
             <input key={editing?.id ?? 'nueva'} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onLogo} />
           </label>
-          {(logo || (editing?.hasLogo && !clearLogo)) && (
-            <img
+          {logo ? (
+            <img className="league-logo preview" alt="" src={logo} />
+          ) : (
+            <LogoLiga
+              id={editing?.id}
+              hasLogo={Boolean(editing?.hasLogo) && !clearLogo}
+              stamp={logoStamp}
               className="league-logo preview"
-              alt=""
-              src={logo ?? `/api/leagues/${editing?.id}/logo?v=${logoStamp}`}
             />
           )}
           {editing?.hasLogo && (

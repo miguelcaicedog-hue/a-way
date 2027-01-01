@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 export type Profile = {
   master: boolean
   memberships: { role: string }[]
@@ -75,6 +77,34 @@ export function whatsappUrl(phone: string | null) {
     number = `593${number}`
   }
   return number.length >= 11 ? `https://wa.me/${number}` : null
+}
+
+export function LogoLiga({
+  id,
+  hasLogo,
+  stamp,
+  className = 'league-logo',
+}: {
+  id?: string
+  hasLogo: boolean
+  stamp: number
+  className?: string
+}) {
+  const [falla, setFalla] = useState(false)
+  useEffect(() => {
+    setFalla(false)
+  }, [id, hasLogo, stamp])
+  const src = hasLogo && id && !falla ? `/api/leagues/${id}/logo?v=${stamp}` : '/logo-liga-default.svg'
+  return (
+    <img
+      className={className}
+      alt=""
+      src={src}
+      onError={() => {
+        if (!falla) setFalla(true)
+      }}
+    />
+  )
 }
 
 export function LogoEquipo({ id, hasLogo, stamp, grande = false }: { id?: string; hasLogo: boolean; stamp: number; grande?: boolean }) {

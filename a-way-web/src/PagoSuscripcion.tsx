@@ -75,6 +75,12 @@ function etiquetaEstadoPago(estado: string) {
   return 'Pendiente'
 }
 
+function claseEstadoPago(estado: string) {
+  if (estado === 'VALIDADO') return 'pago-estado validado'
+  if (estado === 'RECHAZADO') return 'pago-estado rechazado'
+  return 'pago-estado pendiente'
+}
+
 function validarTransferencia(numeroComprobante: string, montoDeclarado: string) {
   if (!numeroComprobante.trim()) return 'El número de comprobante es obligatorio'
   const monto = Number(montoDeclarado.replace(',', '.'))
@@ -95,6 +101,13 @@ function validarRecibo(recibo: File | null) {
   return null
 }
 
+function estadoLiga(mia: Mia) {
+  if (mia.pagoPendiente) return { texto: 'Pago en revisión', clase: 'pago-estado pendiente' }
+  if (mia.ligaVencida) return { texto: 'Liga vencida', clase: 'pago-estado rechazado' }
+  if (mia.motivoRechazo) return { texto: 'Recibo rechazado', clase: 'pago-estado rechazado' }
+  return { texto: 'Liga vigente', clase: 'pago-estado validado' }
+}
+
 export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   const [mia, setMia] = useState<Mia | null>(null)
   const [planes, setPlanes] = useState<PlanPublico[]>([])
@@ -106,7 +119,7 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
-  function cargar() {
+  function cargar(planActual = idPlan) {
     return Promise.all([
       api<Mia>('/api/suscripciones/mia'),
       api<PlanPublico[]>('/api/suscripciones/planes').catch(() => [] as PlanPublico[]),
@@ -115,13 +128,29 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
       setMia(actual)
       setPlanes(catalogo)
       setHistorial(pagos)
-      setIdPlan((actualPlan) => actualPlan || catalogo[0]?.id || actual.idPlanSuscripcion)
+      const elegido = planActual || catalogo[0]?.id || actual.idPlanSuscripcion
+      setIdPlan(elegido)
+      const pendiente = pagos.find((pago) => pago.estadoPago === 'PENDIENTE')
+      if (actual.pagoPendiente && pendiente) {
+        setNumeroComprobante((valor) => valor || pendiente.numeroComprobante)
+        setMontoDeclarado((valor) => valor || precioTexto(pendiente.montoDeclarado))
+        return
+      }
+      const plan = catalogo.find((item) => item.id === elegido)
+      if (plan) {
+        setMontoDeclarado((valor) => valor || precioTexto(plan.precio))
+      }
     })
   }
 
   useEffect(() => {
     cargar().catch((reason: Error) => setError(reason.message))
   }, [])
+
+  function elegirPlan(plan: PlanPublico) {
+    setIdPlan(plan.id)
+    setMontoDeclarado(precioTexto(plan.precio))
+  }
 
   async function enviarRecibo(ruta: string, method: string, extra?: Record<string, string>) {
     const problema = validarRecibo(recibo) || validarTransferencia(numeroComprobante, montoDeclarado)
@@ -178,131 +207,185 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   }
 
   const planElegido = planes.find((plan) => plan.id === idPlan)
+  const estado = mia ? estadoLiga(mia) : null
+  const puedeEnviar = Boolean(recibo && numeroComprobante.trim() && montoDeclarado.trim())
 
   return (
-    <section className="catalog">
-      {mia && (
-        <dl>
-          <div><dt>Liga</dt><dd>{mia.nombreLiga}</dd></div>
-          <div><dt>Plan actual</dt><dd>{mia.nombrePlan}</dd></div>
-          <div><dt>Vigencia hasta</dt><dd>{fechaTexto(mia.validUntil)}</dd></div>
-        </dl>
+    <section className="catalog nuevo-pago">
+      {mia && estado && (
+        <section className="nuevo-pago-resumen" aria-label="Estado de la suscripción">
+          <div>
+            <span>Liga</span>
+            <strong>{mia.nombreLiga}</strong>
+          </div>
+          <div>
+            <span>Plan actual</span>
+            <strong>{mia.nombrePlan}</strong>
+          </div>
+          <div>
+            <span>Vigencia hasta</span>
+            <strong>{fechaTexto(mia.validUntil) || 'Sin fecha'}</strong>
+          </div>
+          <div>
+            <span>Estado</span>
+            <strong className={estado.clase}>{estado.texto}</strong>
+          </div>
+        </section>
       )}
+
       {mia?.motivoRechazo && !mia.pagoPendiente && (
-        <p className="down">El último recibo fue rechazado. Motivo: {mia.motivoRechazo}</p>
+        <p className="nuevo-pago-aviso rechazo">
+          El último recibo fue rechazado. Motivo: {mia.motivoRechazo}. Puedes registrar un nuevo pago.
+        </p>
       )}
+
       {mia?.pagoPendiente && (
-        <>
-          <p>El pago quedó registrado. Espera a que se valide el recibo.</p>
+        <section className="nuevo-pago-panel">
+          <h2>Pago en revisión</h2>
+          <p>El recibo ya quedó registrado. El master lo revisará y te avisará por correo.</p>
           <form onSubmit={(event) => void reemplazar(event)}>
-            <p>Si subiste el archivo equivocado, reemplaza el recibo mientras sigue pendiente.</p>
-            <label>
-              Número de comprobante
-              <input value={numeroComprobante} maxLength={80} onChange={(event) => setNumeroComprobante(event.target.value)} />
-            </label>
-            <label>
-              Monto declarado
-              <input value={montoDeclarado} inputMode="decimal" onChange={(event) => setMontoDeclarado(event.target.value)} />
-            </label>
-            <label>
-              Recibo
+            <p>Si el archivo, el comprobante o el monto no son correctos, corrígelos mientras el pago sigue pendiente.</p>
+            <div className="nuevo-pago-campos">
+              <label>
+                Número de comprobante
+                <input value={numeroComprobante} maxLength={80} onChange={(event) => setNumeroComprobante(event.target.value)} />
+              </label>
+              <label>
+                Monto declarado
+                <input value={montoDeclarado} inputMode="decimal" onChange={(event) => setMontoDeclarado(event.target.value)} />
+              </label>
+            </div>
+            <label className="nuevo-pago-archivo">
+              Recibo de la transferencia
               <input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                 onChange={(event) => setRecibo(event.target.files?.[0] ?? null)}
               />
+              <span>{recibo ? recibo.name : 'PDF, JPG o PNG. Máximo 10 MB.'}</span>
             </label>
-            {recibo && <p>{recibo.name}</p>}
             {error && <p className="down">{error}</p>}
             {puedeFuncionalidad('pago-suscripcion:reemplazar') && (
-              <button type="submit" disabled={enviando || !recibo || !numeroComprobante.trim() || !montoDeclarado.trim()}>Reemplazar recibo</button>
+              <button type="submit" disabled={enviando || !puedeEnviar}>
+                {enviando ? 'Enviando…' : 'Reemplazar recibo'}
+              </button>
             )}
           </form>
-        </>
+        </section>
       )}
+
       {mia && !mia.pagoPendiente && (
-        <form onSubmit={(event) => void pagar(event)}>
-          <p>Elige un plan y adjunta el recibo de la transferencia.</p>
-          {planes.map((plan) => (
-            <label key={plan.id} className="check">
+        <form className="nuevo-pago-panel" onSubmit={(event) => void pagar(event)}>
+          <h2>Registrar transferencia</h2>
+          <p>Elige el plan, transfiere el valor y adjunta el comprobante. El pago queda pendiente hasta que el master lo valide.</p>
+
+          <fieldset className="nuevo-pago-paso">
+            <legend>1. Elige el plan</legend>
+            {planes.length === 0 && <p>No hay planes activos.</p>}
+            <div className="nuevo-pago-planes">
+              {planes.map((plan) => (
+                <label key={plan.id} className={idPlan === plan.id ? 'nuevo-pago-plan elegido' : 'nuevo-pago-plan'}>
+                  <input
+                    type="radio"
+                    name="plan"
+                    value={plan.id}
+                    checked={idPlan === plan.id}
+                    onChange={() => elegirPlan(plan)}
+                  />
+                  <span className="nuevo-pago-plan-nombre">{plan.nombre}</span>
+                  <span className="nuevo-pago-plan-periodo">{etiquetaPeriodo(plan.periodoVigencia)}</span>
+                  <strong>{precioTexto(plan.precio)}</strong>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="nuevo-pago-paso">
+            <legend>2. Datos de la transferencia</legend>
+            <p className="nuevo-pago-ayuda">Método de pago: transferencia. Declara el mismo número y monto que aparecen en el recibo.</p>
+            <div className="nuevo-pago-campos">
+              <label>
+                Número de comprobante
+                <input
+                  value={numeroComprobante}
+                  maxLength={80}
+                  placeholder="Ej. 00123456"
+                  onChange={(event) => setNumeroComprobante(event.target.value)}
+                />
+              </label>
+              <label>
+                Monto declarado
+                <input
+                  value={montoDeclarado}
+                  inputMode="decimal"
+                  placeholder={planElegido ? precioTexto(planElegido.precio) : '0.00'}
+                  onChange={(event) => setMontoDeclarado(event.target.value)}
+                />
+              </label>
+            </div>
+            {planElegido && Number(montoDeclarado.replace(',', '.')) !== Number(planElegido.precio) && montoDeclarado.trim() !== '' && (
+              <p className="nuevo-pago-aviso">El monto declarado no coincide con el precio del plan. El master lo revisará al validar.</p>
+            )}
+          </fieldset>
+
+          <fieldset className="nuevo-pago-paso">
+            <legend>3. Adjunta el recibo</legend>
+            <label className="nuevo-pago-archivo">
+              Recibo de la transferencia
               <input
-                type="radio"
-                name="plan"
-                value={plan.id}
-                checked={idPlan === plan.id}
-                onChange={() => setIdPlan(plan.id)}
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                onChange={(event) => setRecibo(event.target.files?.[0] ?? null)}
               />
-              <span>
-                {plan.nombre} · {etiquetaPeriodo(plan.periodoVigencia)} · {precioTexto(plan.precio)}
-              </span>
+              <span>{recibo ? recibo.name : 'PDF, JPG o PNG. Máximo 10 MB.'}</span>
             </label>
-          ))}
+          </fieldset>
+
           {planElegido && (
-            <p>
-              Plan: {planElegido.nombre} · {etiquetaPeriodo(planElegido.periodoVigencia)} · {precioTexto(planElegido.precio)}
+            <p className="nuevo-pago-total">
+              Vas a pagar {planElegido.nombre} · {etiquetaPeriodo(planElegido.periodoVigencia)} · {precioTexto(planElegido.precio)}
             </p>
           )}
-          <label>
-            Método de pago
-            <input value="TRANSFERENCIA" readOnly />
-          </label>
-          <label>
-            Número de comprobante
-            <input value={numeroComprobante} maxLength={80} onChange={(event) => setNumeroComprobante(event.target.value)} />
-          </label>
-          <label>
-            Monto declarado
-            <input value={montoDeclarado} inputMode="decimal" onChange={(event) => setMontoDeclarado(event.target.value)} />
-          </label>
-          <label>
-            Recibo
-            <input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-              onChange={(event) => setRecibo(event.target.files?.[0] ?? null)}
-            />
-          </label>
-          {recibo && <p>{recibo.name}</p>}
           {error && <p className="down">{error}</p>}
           {puedeFuncionalidad('pago-suscripcion:pagar') && (
-            <button type="submit" disabled={enviando || !recibo || !idPlan || !numeroComprobante.trim() || !montoDeclarado.trim()}>Pagar</button>
+            <button type="submit" disabled={enviando || !puedeEnviar || !idPlan}>
+              {enviando ? 'Enviando…' : 'Pagar'}
+            </button>
           )}
         </form>
       )}
+
       {mia && (
-        <section>
+        <section className="nuevo-pago-panel">
           <h2>Historial de pagos</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Plan</th>
-                <th>Periodo</th>
-                <th>Precio</th>
-                <th>Comprobante</th>
-                <th>Monto</th>
-                <th>Estado</th>
-                <th>Motivo</th>
-              </tr>
-            </thead>
-            <tbody>
+          {historial.length === 0 ? (
+            <p>Todavía no hay pagos registrados.</p>
+          ) : (
+            <div className="nuevo-pago-historial">
               {historial.map((pago) => (
-                <tr key={pago.id}>
-                  <td>{fechaHoraTexto(pago.fechaCreacion)}</td>
-                  <td>{pago.nombrePlan}</td>
-                  <td>{etiquetaPeriodo(pago.periodoVigencia)}</td>
-                  <td>{precioTexto(pago.precio)}</td>
-                  <td>{pago.numeroComprobante}</td>
-                  <td>{precioTexto(pago.montoDeclarado)}</td>
-                  <td>{etiquetaEstadoPago(pago.estadoPago)}</td>
-                  <td>{pago.motivoRechazo}</td>
-                </tr>
+                <article key={pago.id} className="nuevo-pago-historial-item">
+                  <header>
+                    <strong>{pago.nombrePlan}</strong>
+                    <span className={claseEstadoPago(pago.estadoPago)}>{etiquetaEstadoPago(pago.estadoPago)}</span>
+                  </header>
+                  <dl>
+                    <div><dt>Fecha</dt><dd>{fechaHoraTexto(pago.fechaCreacion)}</dd></div>
+                    <div><dt>Periodo</dt><dd>{etiquetaPeriodo(pago.periodoVigencia)}</dd></div>
+                    <div><dt>Precio</dt><dd>{precioTexto(pago.precio)}</dd></div>
+                    <div><dt>Comprobante</dt><dd>{pago.numeroComprobante || '—'}</dd></div>
+                    <div><dt>Monto</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>
+                    {pago.motivoRechazo && (
+                      <div><dt>Motivo</dt><dd>{pago.motivoRechazo}</dd></div>
+                    )}
+                  </dl>
+                </article>
               ))}
-              {historial.length === 0 && <tr><td colSpan={8}>No hay pagos.</td></tr>}
-            </tbody>
-          </table>
+            </div>
+          )}
         </section>
       )}
+
+      {!mia && !error && <p>Cargando la suscripción…</p>}
       {!mia && error && <p className="down">{error}</p>}
       {onSalir && (
         <button type="button" className="ghost" onClick={onSalir}>Salir</button>

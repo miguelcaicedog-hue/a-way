@@ -4,6 +4,7 @@ import { IconoImagen } from './DescargarImagen'
 import { aDia, FechaCampo } from './Fecha'
 import { dibujarPublicacion, type Formato } from './publicacionImagen'
 import { puedeFuncionalidad } from './funcionalidades'
+import { LogoLiga } from './catalogoComun'
 
 type Category = { id: string; name: string }
 
@@ -252,8 +253,8 @@ export function ClasificacionScreen({
                         <Tarjeta llave={llave} />
                         {indice === centro.length - 1 && (
                           <div className="cuadro-liga">
-                            {hasLogo && leagueId && (
-                              <img className="cuadro-escudo" alt="" src={`/api/leagues/${leagueId}/logo?v=${logoVersion}`} />
+                            {leagueId && (
+                              <LogoLiga id={leagueId} hasLogo={hasLogo} stamp={logoVersion} className="cuadro-escudo" />
                             )}
                             {leagueName && <p className="cuadro-liga-nombre">{leagueName}</p>}
                             {editionName && <p className="cuadro-liga-edicion">{editionName}</p>}

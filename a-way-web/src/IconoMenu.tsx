@@ -119,6 +119,9 @@
     case 'Reporte de pagos':
       dibujo = <><rect {...trazo} x="4" y="4" width="16" height="16" rx="1.5" /><path {...trazo} d="M8 9h8M8 12h8M8 15h5" /></>
       break
+    case 'Nuevo pago':
+      dibujo = <><path {...trazo} d="M7 3h8l4 4v14H7z" /><path {...trazo} d="M15 3v4h4M10 13h6M13 10v6" /></>
+      break
     case 'Menú Roles':
       dibujo = <><path {...trazo} d="M9 7h10M9 12h10M9 17h10" /><path {...trazo} d="m4 7 1.2 1.2L7.5 6M4 12l1.2 1.2L7.5 11M4 17l1.2 1.2L7.5 16" /></>
       break

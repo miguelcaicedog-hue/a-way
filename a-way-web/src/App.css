@@ -68,6 +68,19 @@ main {
   margin-bottom: 1.5rem;
 }
 
+.login-screen.pago-vencido main {
+  width: min(52rem, calc(100% - 2rem));
+  margin: 1rem auto;
+  max-height: calc(100svh - 6rem);
+  overflow-y: auto;
+}
+
+.login-screen.pago-vencido h1 {
+  margin: 0 0 0.4rem;
+  color: #163a5f;
+  font-size: 1.6rem;
+}
+
 .login-logo {
   display: flex;
   justify-content: center;
@@ -2660,6 +2673,250 @@ button.silbato.boton-penales:disabled {
 
 .workspace.estrecho .catalog form.filtros {
   max-width: none;
+}
+
+.workspace.pago-suscripcion {
+  width: min(56rem, calc(100% - 2rem));
+}
+
+.nuevo-pago-resumen {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #163a5f;
+  border-radius: 8px;
+  background: #f4f7fa;
+}
+
+.nuevo-pago-resumen span {
+  display: block;
+  color: #5c6b7a;
+  font-size: 0.85rem;
+}
+
+.nuevo-pago-resumen strong {
+  display: block;
+  margin-top: 0.15rem;
+  color: #163a5f;
+}
+
+.nuevo-pago-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid #d5dee6;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.nuevo-pago-panel h2,
+.nuevo-pago-paso legend {
+  margin: 0;
+  color: #163a5f;
+}
+
+.nuevo-pago-panel h2 {
+  font-size: 1.15rem;
+}
+
+.nuevo-pago-panel p,
+.nuevo-pago-paso p {
+  margin: 0;
+}
+
+.nuevo-pago-paso {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.9rem 0 0;
+  border: 0;
+  border-top: 1px solid #e5e4e7;
+}
+
+.nuevo-pago-paso legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.nuevo-pago-planes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.7rem;
+}
+
+.nuevo-pago-plan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid #c9d3dc;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.nuevo-pago-plan input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.nuevo-pago-panel form {
+  margin-top: 0;
+}
+
+.nuevo-pago-plan.elegido {
+  border-color: #163a5f;
+  background: #eef4f9;
+  box-shadow: inset 0 0 0 1px #163a5f;
+}
+
+.nuevo-pago-plan-nombre {
+  color: #163a5f;
+  font-weight: 700;
+}
+
+.nuevo-pago-plan-periodo {
+  color: #5c6b7a;
+  font-size: 0.9rem;
+}
+
+.nuevo-pago-plan strong {
+  margin-top: 0.25rem;
+  color: #163a5f;
+  font-size: 1.15rem;
+}
+
+.nuevo-pago-campos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+.nuevo-pago-ayuda {
+  color: #5c6b7a;
+  font-size: 0.92rem;
+}
+
+.nuevo-pago-archivo {
+  gap: 0.45rem;
+  padding: 0.9rem;
+  border: 1px dashed #163a5f;
+  border-radius: 8px;
+  background: #f7fafc;
+}
+
+.nuevo-pago-archivo span {
+  color: #5c6b7a;
+  font-size: 0.9rem;
+}
+
+.nuevo-pago-total {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: #eef4f9;
+  color: #163a5f;
+  font-weight: 600;
+}
+
+.nuevo-pago-aviso {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: #fff6e8;
+  color: #8a5a00;
+}
+
+.nuevo-pago-aviso.rechazo {
+  background: #fdecea;
+  color: #b42318;
+}
+
+.pago-estado {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.pago-estado.pendiente {
+  background: #fff4d6;
+  color: #8a5a00;
+}
+
+.pago-estado.validado {
+  background: #e5f6ea;
+  color: #1d7a3a;
+}
+
+.pago-estado.rechazado {
+  background: #fdecea;
+  color: #b42318;
+}
+
+.nuevo-pago-historial {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.nuevo-pago-historial-item {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid #e5e4e7;
+  border-radius: 8px;
+}
+
+.nuevo-pago-historial-item header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.55rem;
+}
+
+.nuevo-pago-historial-item header strong {
+  color: #163a5f;
+}
+
+.nuevo-pago-historial-item dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem 0.8rem;
+  margin: 0;
+}
+
+.nuevo-pago-historial-item dt {
+  color: #5c6b7a;
+  font-size: 0.82rem;
+}
+
+.nuevo-pago-historial-item dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .nuevo-pago-resumen,
+  .nuevo-pago-campos,
+  .nuevo-pago-historial-item dl {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .nuevo-pago-resumen,
+  .nuevo-pago-campos,
+  .nuevo-pago-historial-item dl {
+    grid-template-columns: 1fr;
+  }
 }
 
 .cuadro-fecha {
