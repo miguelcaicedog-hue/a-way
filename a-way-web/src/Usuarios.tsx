@@ -47,10 +47,21 @@ function etiquetaRol(rol: string | null) {
 }
 
 function FotoUsuario({ id, hasFoto, stamp }: { id?: string; hasFoto: boolean; stamp: number }) {
-  if (hasFoto && id) {
-    return <img className="arbitro-foto" alt="" src={`/api/usuarios/${id}/foto?v=${stamp}`} />
-  }
-  return <span className="arbitro-foto vacio" aria-label="Sin foto" />
+  const [falla, setFalla] = useState(false)
+  useEffect(() => {
+    setFalla(false)
+  }, [id, hasFoto, stamp])
+  const src = hasFoto && id && !falla ? `/api/usuarios/${id}/foto?v=${stamp}` : '/foto-usuario-default.svg'
+  return (
+    <img
+      className="arbitro-foto"
+      alt=""
+      src={src}
+      onError={() => {
+        if (!falla) setFalla(true)
+      }}
+    />
+  )
 }
 
 export function UsuariosScreen({ profile, leagueId }: { profile: Profile; leagueId: string }) {

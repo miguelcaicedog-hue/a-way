@@ -22,6 +22,7 @@ import { SuspensionesScreen } from './Suspensiones'
 import { SuspensionesJugadorScreen } from './SuspensionesJugador'
 import { SancionesEquipoScreen } from './SancionesEquipo'
 import { TarjetasCatalogoScreen } from './TarjetasCatalogo'
+import { LogoLiga } from './catalogoComun'
 import { DesempateGoleadoresScreen } from './DesempateGoleadores'
 import { DesempateEquiposScreen } from './DesempateEquipos'
 import { PublicacionesScreen } from './Publicaciones'
@@ -68,6 +69,10 @@ function FotoSesion({ hasFoto, onActualizada }: { hasFoto?: boolean; onActualiza
   const [error, setError] = useState<string | null>(null)
   const caja = useRef<HTMLSpanElement>(null)
   const archivo = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setFalla(false)
+  }, [hasFoto])
 
   useEffect(() => {
     if (!abierta) return
@@ -121,9 +126,14 @@ function FotoSesion({ hasFoto, onActualizada }: { hasFoto?: boolean; onActualiza
         aria-expanded={abierta}
         onClick={() => setAbierta((value) => !value)}
       >
-        {!hasFoto || falla
-          ? <span className="session-foto vacio" aria-hidden="true" />
-          : <img className="session-foto" alt="" src={`/api/auth/foto?v=${marca}`} onError={() => setFalla(true)} />}
+        <img
+          className="session-foto"
+          alt=""
+          src={!hasFoto || falla ? '/foto-usuario-default.svg' : `/api/auth/foto?v=${marca}`}
+          onError={() => {
+            if (!falla) setFalla(true)
+          }}
+        />
       </button>
       {abierta && (
         <span className="session-foto-opciones">
@@ -425,7 +435,7 @@ function App() {
     const administrativo = profile.memberships.some((item) => item.role === 'ADMINISTRATIVO')
     if (administrativo && pagoVencido) {
       return (
-        <div className="login-screen">
+        <div className="login-screen pago-vencido">
           <main>
             <div className="login-logo">
               <img src={logoSistema} alt="A-WAY" />
@@ -613,8 +623,12 @@ function App() {
               </select>
               <span aria-hidden="true">{leagues.reduce((mayor, league) => league.name.length > mayor.length ? league.name : mayor, 'Liga')}</span>
             </span>
-            {leagues.some((league) => league.id === leagueId && league.hasLogo) && (
-              <img className="league-logo" alt="" src={`/api/leagues/${leagueId}/logo?v=${scopeVersion}`} />
+            {leagueId && (
+              <LogoLiga
+                id={leagueId}
+                hasLogo={leagues.some((league) => league.id === leagueId && league.hasLogo)}
+                stamp={scopeVersion}
+              />
             )}
           </label>
           <label>
@@ -650,7 +664,7 @@ function App() {
           </button>
           </div>
         </header>
-        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' || section === 'segundo-factor' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' ? ' usuarios' : ''}`}>
+        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' || section === 'segundo-factor' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' ? ' usuarios' : ''}${section === 'pago-suscripcion' ? ' pago-suscripcion' : ''}`}>
         <h1>
           <IconoMenu nombre={current.label} />
           {current.label}
