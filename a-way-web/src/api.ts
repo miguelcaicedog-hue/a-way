@@ -15,7 +15,8 @@ function sesionDeIngreso(path: string, method?: string) {
     return true
   }
   const verbo = (method ?? 'GET').toUpperCase()
-  return verbo === 'POST' && (path === '/api/auth/segundo-factor' || path === '/api/auth/cancelar-segundo-factor')
+  return verbo === 'POST' && (path === '/api/auth/segundo-factor' || path === '/api/auth/cancelar-segundo-factor'
+    || path === '/api/auth/identificar' || path === '/api/auth/invitacion' || path === '/api/auth/invitacion/completar')
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {

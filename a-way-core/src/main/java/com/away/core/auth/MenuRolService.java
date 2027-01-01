@@ -173,6 +173,7 @@ public class MenuRolService {
         if ("ASISTENTE".equals(rol)) {
             marcas.put("menu:suscripcion", Boolean.FALSE);
             marcas.put("opcion:pago-suscripcion", Boolean.FALSE);
+            marcas.put("opcion:usuarios-liga", Boolean.FALSE);
         }
         for (RolMenu fila : menus.findByIdLigaAndRolAndEstado(leagueId, rol, "ACTIVO")) {
             if (MenuRolCatalog.buscar(fila.getCodigo()) != null) {

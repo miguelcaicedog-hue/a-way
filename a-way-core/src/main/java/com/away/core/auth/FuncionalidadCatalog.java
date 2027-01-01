@@ -51,6 +51,8 @@ public final class FuncionalidadCatalog {
         items.add(item("validar-suscripciones:activar", "validar-suscripciones", "Mantenimiento", "Activar"));
         items.add(item("pago-suscripcion:pagar", "pago-suscripcion", "Proceso", "Pagar"));
         items.add(item("pago-suscripcion:reemplazar", "pago-suscripcion", "Proceso", "Reemplazar recibo"));
+        items.add(item("usuarios-liga:guardar", "usuarios-liga", "Mantenimiento", "Guardar"));
+        items.add(item("usuarios-liga:reenviar", "usuarios-liga", "Proceso", "Reenviar token"));
         mantenimiento(items, "ligas", "Guardar", "Editar", "Inactivar");
         items.add(item("ligas:tiktok-conectar", "ligas", "TikTok", "Conectar/Cambiar cuenta"));
         items.add(item("ligas:tiktok-desconectar", "ligas", "TikTok", "Desconectar"));
@@ -348,6 +350,12 @@ public final class FuncionalidadCatalog {
         }
         if ("POST".equalsIgnoreCase(method) && path.equals("/api/suscripciones/mia/pagos")) {
             return uno("pago-suscripcion:pagar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.equals("/api/usuarios-liga")) {
+            return uno("usuarios-liga:guardar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.matches("/api/usuarios-liga/[^/]+/reenviar")) {
+            return uno("usuarios-liga:reenviar");
         }
         if ("PUT".equalsIgnoreCase(method) && path.equals("/api/suscripciones/mia/pagos/recibo")) {
             return uno("pago-suscripcion:reemplazar");

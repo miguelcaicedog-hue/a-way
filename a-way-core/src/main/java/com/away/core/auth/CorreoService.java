@@ -37,6 +37,15 @@ public class CorreoService {
                 "la clave temporal");
     }
 
+    public boolean enviarTokenInvitacion(String destino, String token) {
+        return enviar(destino, "A-WAY: token de invitación",
+                "Recibiste un token de 4 dígitos para activar tu usuario en A-WAY.\n\n"
+                        + "Token: " + token + "\n"
+                        + "Vence en 48 horas.\n\n"
+                        + "Entra a https://away, escribe tu correo y continúa con el token.",
+                "el token de invitación");
+    }
+
     public boolean enviarTokenSuscripcion(String destino, String nombres, String token) {
         return enviar(destino, "A-WAY: código de suscripción",
                 "Recibiste un código de 4 dígitos para confirmar tu suscripción en A-WAY.\n\n"

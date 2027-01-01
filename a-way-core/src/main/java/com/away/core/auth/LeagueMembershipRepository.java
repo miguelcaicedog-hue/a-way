@@ -14,4 +14,7 @@ public interface LeagueMembershipRepository extends JpaRepository<LeagueMembersh
 
     @Query("select m from LeagueMembership m join fetch m.league where m.user.id = :userId")
     List<LeagueMembership> listarPorUsuario(@Param("userId") UUID userId);
+
+    @Query("select m from LeagueMembership m join fetch m.user where m.league.id = :leagueId")
+    List<LeagueMembership> listarPorLiga(@Param("leagueId") UUID leagueId);
 }

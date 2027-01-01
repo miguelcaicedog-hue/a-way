@@ -32,6 +32,7 @@ import { SegundoFactorScreen } from './SegundoFactor'
 import { IconoMenu } from './IconoMenu'
 import { MenuRolesScreen } from './MenuRoles'
 import { UsuariosScreen } from './Usuarios'
+import { UsuariosLigaScreen } from './UsuariosLiga'
 import { PlanesSuscripcionScreen } from './PlanesSuscripcion'
 import { ValidarSuscripcionesScreen } from './ValidarSuscripciones'
 import { AlertaPagos } from './AlertaPagos'
@@ -490,7 +491,7 @@ function App() {
               if (opcionMaster(id)) {
                 return profile.master
               }
-              if (id === 'pago-suscripcion') {
+              if (id === 'pago-suscripcion' || id === 'usuarios-liga') {
                 return !profile.master && (profile.opciones ?? []).includes(id)
               }
               if (profile.master) {
@@ -664,7 +665,7 @@ function App() {
           </button>
           </div>
         </header>
-        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' || section === 'segundo-factor' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' ? ' usuarios' : ''}${section === 'pago-suscripcion' ? ' pago-suscripcion' : ''}`}>
+        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'usuarios-liga' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' || section === 'segundo-factor' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' || section === 'usuarios-liga' ? ' usuarios' : ''}${section === 'pago-suscripcion' ? ' pago-suscripcion' : ''}`}>
         <h1>
           <IconoMenu nombre={current.label} />
           {current.label}
@@ -678,7 +679,7 @@ function App() {
               if (opcionMaster(id)) {
                 return profile.master
               }
-              if (id === 'pago-suscripcion') {
+              if (id === 'pago-suscripcion' || id === 'usuarios-liga') {
                 return !profile.master && (profile.opciones ?? []).includes(id)
               }
               if (profile.master) {
@@ -757,6 +758,7 @@ function App() {
           <TikTokVideosScreen key={`${leagueId}-${editionId}`} profile={profile} leagueId={leagueId} editionId={editionId} />
         )}
         {section === 'usuarios' && <UsuariosScreen key={leagueId} profile={profile} leagueId={leagueId} />}
+        {section === 'usuarios-liga' && <UsuariosLigaScreen key={leagueId} leagueId={leagueId} />}
         {section === 'planes-suscripcion' && <PlanesSuscripcionScreen profile={profile} />}
         {section === 'validar-suscripciones' && (
           <ValidarSuscripcionesScreen
