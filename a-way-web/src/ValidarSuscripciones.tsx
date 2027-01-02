@@ -246,7 +246,7 @@ export function ValidarSuscripcionesScreen({
   const [filtroLiga, setFiltroLiga] = useState('')
   const [filtroCedula, setFiltroCedula] = useState('')
   const [filtroCorreo, setFiltroCorreo] = useState('')
-  const [filtroEstado, setFiltroEstado] = useState('PENDIENTE')
+  const [filtroEstado, setFiltroEstado] = useState('TODOS')
   const [error, setError] = useState<string | null>(null)
   const [ocupadoId, setOcupadoId] = useState<string | null>(null)
   const [detalle, setDetalle] = useState<Suscripcion | null>(null)
@@ -272,7 +272,7 @@ export function ValidarSuscripcionesScreen({
     if (liga.trim()) params.set('nombreLiga', liga.trim())
     if (cedula.trim()) params.set('cedula', cedula.trim())
     if (correo.trim()) params.set('correo', correo.trim())
-    params.set('estado', estado || 'PENDIENTE')
+    params.set('estado', estado || 'TODOS')
     return `/api/suscripciones?${params.toString()}`
   }
 
@@ -687,14 +687,7 @@ export function ValidarSuscripcionesScreen({
           </div>
 
           <section className="nuevo-pago-panel">
-            <div className="actions">
-              <h3>Pagos</h3>
-              {puedeFuncionalidad('validar-suscripciones:registrar-pago') && (detalle.estado === 'ACTIVO' || detalle.estado === 'PENDIENTE') && (
-                <button type="button" disabled={ocupadoId === detalle.id} onClick={abrirRegistroPago}>
-                  Registrar pago
-                </button>
-              )}
-            </div>
+            <h3>Pagos</h3>
             <div className="pagos-filtros">
               <label>
                 Número de comprobante
@@ -718,6 +711,13 @@ export function ValidarSuscripcionesScreen({
                 </select>
               </label>
             </div>
+            {puedeFuncionalidad('validar-suscripciones:registrar-pago') && (detalle.estado === 'ACTIVO' || detalle.estado === 'PENDIENTE') && (
+              <div className="actions">
+                <button type="button" disabled={ocupadoId === detalle.id} onClick={abrirRegistroPago}>
+                  Registrar pago
+                </button>
+              </div>
+            )}
             {detalle.pagos.length === 0 ? (
               <p>No hay pagos registrados.</p>
             ) : pagosVisibles.length === 0 ? (
