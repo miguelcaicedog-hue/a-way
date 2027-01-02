@@ -62,16 +62,17 @@ public class OlvideClaveService {
         if (politica == null) {
             return Collections.singletonMap("mensaje", MENSAJE);
         }
-        String temporal = generar(politica);
-        if (!correo.enviarClaveTemporal(user.getEmail(), user.getUsername(), temporal)) {
+        if (!correo.puedeEnviar(user.getEmail())) {
             return Collections.singletonMap("mensaje", MENSAJE);
         }
+        String temporal = generar(politica);
         user.setHashClaveTemporal(passwords.encode(temporal));
         user.setClaveTemporal(true);
         user.setFechaVenceClaveTemporal(OffsetDateTime.now().plusMinutes(30));
         user.setFechaModificacion(OffsetDateTime.now());
         user.setUsuarioModificacion(user.getUsername());
         users.save(user);
+        correo.enviarClaveTemporal(user.getEmail(), user.getUsername(), temporal);
         return Collections.singletonMap("mensaje", MENSAJE);
     }
 

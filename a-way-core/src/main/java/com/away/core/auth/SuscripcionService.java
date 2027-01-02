@@ -564,29 +564,24 @@ public class SuscripcionService {
                 continue;
             }
             LocalDate hasta = league.getValidUntil();
-            boolean cambio = false;
             if (diasPrevios > 0 && hoy.equals(hasta.minusDays(diasPrevios))
                     && !hasta.equals(suscripcion.getFechaHastaAvisoPrevio())) {
-                if (correo.enviarAvisoVencimientoPrevio(suscripcion.getCorreo(), suscripcion.getNombres(),
-                        suscripcion.getNombreLiga(), hasta.format(FECHA), diasPrevios)) {
-                    suscripcion.setFechaHastaAvisoPrevio(hasta);
-                    cambio = true;
-                } else {
+                UUID idSuscripcion = suscripcion.getId();
+                LocalDate hastaAviso = hasta;
+                if (!correo.enviarAvisoVencimientoPrevio(suscripcion.getCorreo(), suscripcion.getNombres(),
+                        suscripcion.getNombreLiga(), hasta.format(FECHA), diasPrevios,
+                        () -> marcarAvisoPrevio(idSuscripcion, hastaAviso))) {
                     LOG.warn("No se pudo enviar el recordatorio previo de la liga {}", suscripcion.getNombreLiga());
                 }
             }
             if (hoy.equals(hasta) && !hasta.equals(suscripcion.getFechaHastaAvisoVencimiento())) {
-                if (correo.enviarAvisoVencimiento(suscripcion.getCorreo(), suscripcion.getNombres(),
-                        suscripcion.getNombreLiga(), hasta.format(FECHA))) {
-                    suscripcion.setFechaHastaAvisoVencimiento(hasta);
-                    cambio = true;
-                } else {
+                UUID idSuscripcion = suscripcion.getId();
+                LocalDate hastaAviso = hasta;
+                if (!correo.enviarAvisoVencimiento(suscripcion.getCorreo(), suscripcion.getNombres(),
+                        suscripcion.getNombreLiga(), hasta.format(FECHA),
+                        () -> marcarAvisoVencimiento(idSuscripcion, hastaAviso))) {
                     LOG.warn("No se pudo enviar el aviso de vencimiento de la liga {}", suscripcion.getNombreLiga());
                 }
-            }
-            if (cambio) {
-                suscripcion.setFechaModificacion(OffsetDateTime.now());
-                suscripciones.save(suscripcion);
             }
         }
     }
@@ -1023,6 +1018,28 @@ public class SuscripcionService {
             return null;
         }
         return lista.get(0).getMotivoRechazo();
+    }
+
+    @Transactional
+    public void marcarAvisoPrevio(UUID idSuscripcion, LocalDate hasta) {
+        Suscripcion suscripcion = suscripciones.findById(idSuscripcion).orElse(null);
+        if (suscripcion == null) {
+            return;
+        }
+        suscripcion.setFechaHastaAvisoPrevio(hasta);
+        suscripcion.setFechaModificacion(OffsetDateTime.now());
+        suscripciones.save(suscripcion);
+    }
+
+    @Transactional
+    public void marcarAvisoVencimiento(UUID idSuscripcion, LocalDate hasta) {
+        Suscripcion suscripcion = suscripciones.findById(idSuscripcion).orElse(null);
+        if (suscripcion == null) {
+            return;
+        }
+        suscripcion.setFechaHastaAvisoVencimiento(hasta);
+        suscripcion.setFechaModificacion(OffsetDateTime.now());
+        suscripciones.save(suscripcion);
     }
 
     private void avisarAdministrativoValidado(Suscripcion suscripcion) {
