@@ -186,6 +186,14 @@ function App() {
   const [pagoVencido, setPagoVencido] = useState(false)
   const [suscripcionAlerta, setSuscripcionAlerta] = useState('')
   const [alertaVersion, setAlertaVersion] = useState(0)
+  function mostrarInicio() {
+    setSection('inicio')
+    setSuscripcionAlerta('')
+    setEquipoJugadores(null)
+    setOpenMenu(null)
+    setOpenSubmenu(null)
+  }
+
   function abrirSeccion(id: SectionId, equipo?: { categoryId: string; teamId: string }) {
     if (id === 'jugadores') {
       setEquipoJugadores(equipo ?? null)
@@ -366,6 +374,7 @@ function App() {
     }
     async function expirar() {
       await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
+      mostrarInicio()
       setProfile(null)
     }
     const eventos = ['pointerdown', 'keydown', 'mousemove', 'scroll', 'touchstart'] as const
@@ -384,6 +393,7 @@ function App() {
     await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
     fijarFuncionalidades(false, [])
     setPagoVencido(false)
+    mostrarInicio()
     setProfile(null)
   }
 
@@ -394,6 +404,7 @@ function App() {
     const timer = window.setTimeout(() => {
       void fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' })
       fijarFuncionalidades(false, [])
+      mostrarInicio()
       setProfile(null)
     }, 5000)
     return () => window.clearTimeout(timer)
@@ -416,7 +427,15 @@ function App() {
   }
 
   if (!profile) {
-    return <LoginScreen onIngreso={(siguiente) => setProfile(siguiente as Profile)} />
+    return (
+      <LoginScreen
+        onIngreso={(siguiente) => {
+          mostrarInicio()
+          setPagoVencido(false)
+          setProfile(siguiente as Profile)
+        }}
+      />
+    )
   }
 
   if (profile.claveTemporal) {
