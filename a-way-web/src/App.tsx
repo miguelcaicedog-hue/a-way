@@ -402,12 +402,14 @@ function App() {
   if (checkingSession) {
     return (
       <div className="login-screen">
+        <div className="login-cuerpo">
         <main>
           <div className="login-logo">
             <img src={logoSistema} alt="A-WAY" />
           </div>
           <p>Comprobando la sesión…</p>
         </main>
+        </div>
         <AppFooter className="login-pie" />
       </div>
     )
@@ -420,6 +422,7 @@ function App() {
   if (profile.claveTemporal) {
     return (
       <div className="login-screen">
+        <div className="login-cuerpo">
         <main>
           <div className="login-logo">
             <img src={logoSistema} alt="A-WAY" />
@@ -427,6 +430,7 @@ function App() {
           <CambioClaveScreen obligatorio onCambiada={onClaveCambiada} />
           <button type="button" className="ghost" onClick={onLogout}>Salir</button>
         </main>
+        </div>
         <AppFooter className="login-pie" />
       </div>
     )
@@ -437,6 +441,7 @@ function App() {
     if (administrativo && pagoVencido) {
       return (
         <div className="login-screen pago-vencido">
+          <div className="login-cuerpo">
           <main>
             <div className="login-logo">
               <img src={logoSistema} alt="A-WAY" />
@@ -444,12 +449,14 @@ function App() {
             <h1>Nuevo pago</h1>
             <PagoSuscripcionScreen onSalir={() => void onLogout()} />
           </main>
+          </div>
           <AppFooter className="login-pie" />
         </div>
       )
     }
     return (
       <div className="login-screen">
+        <div className="login-cuerpo">
         <main>
           <div className="login-logo">
             <img src={logoSistema} alt="A-WAY" />
@@ -471,6 +478,7 @@ function App() {
             </button>
           )}
         </main>
+        </div>
         <AppFooter className="login-pie" />
       </div>
     )

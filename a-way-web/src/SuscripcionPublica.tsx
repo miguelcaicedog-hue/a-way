@@ -365,20 +365,22 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
           <p>Elige un plan.</p>
           {cargandoPlanes && <p>Cargando planes…</p>}
           {!cargandoPlanes && planes.length === 0 && <p>No hay planes activos.</p>}
-          {planes.map((plan) => (
-            <label key={plan.id} className="check">
-              <input
-                type="radio"
-                name="plan"
-                value={plan.id}
-                checked={idPlan === plan.id}
-                onChange={() => setIdPlan(plan.id)}
-              />
-              <span>
-                {plan.nombre} · {etiquetaPeriodo(plan.periodoVigencia)} · {precioTexto(plan.precio)}
-              </span>
-            </label>
-          ))}
+          <div className="nuevo-pago-planes">
+            {planes.map((plan) => (
+              <label key={plan.id} className={idPlan === plan.id ? 'nuevo-pago-plan elegido' : 'nuevo-pago-plan'}>
+                <input
+                  type="radio"
+                  name="plan"
+                  value={plan.id}
+                  checked={idPlan === plan.id}
+                  onChange={() => setIdPlan(plan.id)}
+                />
+                <span className="nuevo-pago-plan-nombre">{plan.nombre}</span>
+                <span className="nuevo-pago-plan-periodo">{etiquetaPeriodo(plan.periodoVigencia)}</span>
+                <strong>{precioTexto(plan.precio)}</strong>
+              </label>
+            ))}
+          </div>
           {error && <p className="down">{error}</p>}
           <button type="submit" disabled={cargandoPlanes || !idPlan}>
             Continuar
