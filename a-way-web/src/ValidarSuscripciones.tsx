@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from './api'
+import { FechaCampo } from './Fecha'
 import { puedeFuncionalidad } from './funcionalidades'
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -113,9 +114,16 @@ function claseEstado(estado: string) {
 }
 
 function estadoPago(pago: Pago) {
-  if (pago.reciboRechazado) return { texto: 'Rechazado', clase: 'pago-estado rechazado' }
-  if (pago.reciboValidado) return { texto: 'Validado', clase: 'pago-estado validado' }
-  return { texto: 'Pendiente', clase: 'pago-estado pendiente' }
+  if (pago.reciboRechazado) return { texto: 'Rechazado', clase: 'pago-estado rechazado', codigo: 'RECHAZADO' }
+  if (pago.reciboValidado) return { texto: 'Validado', clase: 'pago-estado validado', codigo: 'VALIDADO' }
+  return { texto: 'Pendiente', clase: 'pago-estado pendiente', codigo: 'PENDIENTE' }
+}
+
+function fechaDia(valor: string) {
+  if (!valor) return ''
+  const fecha = new Date(valor)
+  if (Number.isNaN(fecha.getTime())) return valor.slice(0, 10)
+  return fecha.toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' })
 }
 
 function pagoPendienteRevision(pago: Pago) {
@@ -238,6 +246,9 @@ export function ValidarSuscripcionesScreen({
   const [motivoRechazo, setMotivoRechazo] = useState('')
   const [errorRechazo, setErrorRechazo] = useState<string | null>(null)
   const [idPagoSeleccionado, setIdPagoSeleccionado] = useState('')
+  const [filtroComprobantePago, setFiltroComprobantePago] = useState('')
+  const [filtroFechaDesdePago, setFiltroFechaDesdePago] = useState('')
+  const [filtroEstadoPago, setFiltroEstadoPago] = useState('')
 
   function url(liga: string, cedula: string, correo: string, estado: string) {
     const params = new URLSearchParams()
@@ -329,9 +340,14 @@ export function ValidarSuscripcionesScreen({
     await abrirRecibo(`/api/suscripciones/${row.id}/pagos/${pago.id}/recibo`, pago.reciboTipo, pago.reciboNombre)
   }
 
-  async function verDetalle(row: Suscripcion) {
+  async function verDetalle(row: Suscripcion, reiniciarFiltros = false) {
     setError(null)
     setErrorRechazo(null)
+    if (reiniciarFiltros) {
+      setFiltroComprobantePago('')
+      setFiltroFechaDesdePago('')
+      setFiltroEstadoPago('')
+    }
     try {
       const body = await api<Record<string, unknown>>(`/api/suscripciones/${row.id}`)
       const siguiente = normalizar(body ?? {})
@@ -448,6 +464,19 @@ export function ValidarSuscripcionesScreen({
 
   const nombrePlan = (row: Suscripcion) => planes[row.idPlanSuscripcion] || row.periodoVigencia
   const suscripcionRevisable = Boolean(detalle && (detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO'))
+  const pagosVisibles = (detalle?.pagos ?? []).filter((pago) => {
+    const comprobante = filtroComprobantePago.trim().toLocaleLowerCase('es')
+    if (comprobante && !pago.numeroComprobante.toLocaleLowerCase('es').includes(comprobante)) {
+      return false
+    }
+    if (filtroFechaDesdePago && fechaDia(pago.fechaCreacion) < filtroFechaDesdePago) {
+      return false
+    }
+    if (filtroEstadoPago && estadoPago(pago).codigo !== filtroEstadoPago) {
+      return false
+    }
+    return true
+  })
 
   return (
     <section className="catalog">
@@ -496,7 +525,7 @@ export function ValidarSuscripcionesScreen({
               <td>{etiquetaEstado(row.estado)}</td>
               <td className="actions">
                 {puedeFuncionalidad('validar-suscripciones:detalle') && (
-                  <button type="button" className="ghost" onClick={() => void verDetalle(row)}>Ver detalle</button>
+                  <button type="button" className="ghost" onClick={() => void verDetalle(row, true)}>Ver detalle</button>
                 )}
               </td>
             </tr>
@@ -540,21 +569,46 @@ export function ValidarSuscripcionesScreen({
           <div className="detalle-suscripcion-columnas">
             <section className="nuevo-pago-panel">
               <h3>Titular</h3>
-              <dl>
-                <div><dt>Usuario</dt><dd>{dato(detalle.nombreUsuario)}</dd></div>
-                <div><dt>Nombres</dt><dd>{dato(detalle.nombres)}</dd></div>
+              <dl className="titular-linea">
                 <div><dt>Cédula</dt><dd>{dato(detalle.cedula)}</dd></div>
+                <div><dt>Nombre</dt><dd>{dato(detalle.nombres)}</dd></div>
+                <div><dt>Usuario</dt><dd>{dato(detalle.nombreUsuario)}</dd></div>
               </dl>
             </section>
           </div>
 
           <section className="nuevo-pago-panel">
             <h3>Pagos</h3>
+            <div className="pagos-filtros">
+              <label>
+                Número de comprobante
+                <input value={filtroComprobantePago} onChange={(event) => setFiltroComprobantePago(event.target.value)} />
+              </label>
+              <label>
+                Fecha desde
+                <FechaCampo
+                  value={filtroFechaDesdePago || null}
+                  onChange={(fecha) => setFiltroFechaDesdePago(fecha ?? '')}
+                  ariaLabel="Fecha desde"
+                />
+              </label>
+              <label>
+                Estado
+                <select value={filtroEstadoPago} onChange={(event) => setFiltroEstadoPago(event.target.value)}>
+                  <option value="">Todos</option>
+                  <option value="PENDIENTE">Pendiente</option>
+                  <option value="VALIDADO">Validado</option>
+                  <option value="RECHAZADO">Rechazado</option>
+                </select>
+              </label>
+            </div>
             {detalle.pagos.length === 0 ? (
               <p>No hay pagos registrados.</p>
+            ) : pagosVisibles.length === 0 ? (
+              <p>No hay pagos con esos filtros.</p>
             ) : (
               <div className="nuevo-pago-historial">
-                {detalle.pagos.map((pago) => {
+                {pagosVisibles.map((pago) => {
                   const estado = estadoPago(pago)
                   const seleccionado = idPagoSeleccionado === pago.id
                   const pendienteValidacion = suscripcionRevisable && pagoPendienteRevision(pago)
@@ -570,10 +624,9 @@ export function ValidarSuscripcionesScreen({
                         <div><dt>Precio</dt><dd>{precioTexto(pago.precio)}</dd></div>
                         <div><dt>Comprobante</dt><dd>{dato(pago.numeroComprobante)}</dd></div>
                         <div><dt>Monto</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>
-                        <div><dt>Recibo</dt><dd>{dato(pago.reciboNombre)}</dd></div>
                         <div><dt>Vigencia ampliada</dt><dd>{siNo(pago.vigenciaAmpliada)}</dd></div>
                         {pago.motivoRechazo && (
-                          <div><dt>Motivo</dt><dd>{pago.motivoRechazo}</dd></div>
+                          <div><dt>Motivo de rechazo</dt><dd>{pago.motivoRechazo}</dd></div>
                         )}
                       </dl>
                       <div className="pago-revision">
@@ -617,7 +670,7 @@ export function ValidarSuscripcionesScreen({
                   Activar
                 </button>
               )}
-              <button type="button" className="ghost" onClick={() => { setDetalle(null); setIdPagoSeleccionado(''); cerrarRechazo() }}>Cerrar</button>
+              <button type="button" className="ghost" onClick={() => { setDetalle(null); setIdPagoSeleccionado(''); setFiltroComprobantePago(''); setFiltroFechaDesdePago(''); setFiltroEstadoPago(''); cerrarRechazo() }}>Cerrar</button>
             </div>
           </div>
         </section>
