@@ -2446,7 +2446,7 @@ button.silbato.boton-penales:disabled {
 
 .detalle-suscripcion-columnas {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
 }
 
@@ -2477,9 +2477,16 @@ button.silbato.boton-penales:disabled {
   margin-top: 0;
 }
 
-.pago-revision label {
-  flex: 1 1 14rem;
-  max-width: 28rem;
+.modal.rechazo-recibo label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.8rem 0;
+}
+
+.modal.rechazo-recibo .actions {
+  display: flex;
+  gap: 0.6rem;
 }
 
 .nuevo-pago-historial-item.seleccionado {
