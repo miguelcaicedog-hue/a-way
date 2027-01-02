@@ -624,6 +624,8 @@ class SuscripcionServiceTest {
         suscripcion.setCorreo("ana@correo.com");
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
         when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pagoPendiente()));
+        LocalDate vigencia = LocalDate.of(2027, 6, 30);
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(ligaConVigencia(vigencia)));
 
         SuscripcionViews.SuscripcionView vista = service.detalle(SUSCRIPCION_ID);
 
@@ -631,6 +633,7 @@ class SuscripcionServiceTest {
         assertEquals(creacion, vista.getFechaCreacion());
         assertEquals("ana@correo.com", vista.getCorreo());
         assertEquals("ana", vista.getUsuarioCreacion());
+        assertEquals(vigencia, vista.getValidUntil());
         assertEquals(1, vista.getPagos().size());
         assertEquals(PAGO_ID, vista.getPagos().get(0).getId());
         verify(pagos).buscarVistaPorSuscripcion(SUSCRIPCION_ID);

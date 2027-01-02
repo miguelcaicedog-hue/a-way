@@ -1132,6 +1132,9 @@ public class SuscripcionService {
         List<SuscripcionViews.PagoView> pagosVista = lista.stream()
                 .map(this::vistaPago)
                 .collect(Collectors.toList());
+        League liga = suscripcion.getIdLiga() == null
+                ? null
+                : leagues.findById(suscripcion.getIdLiga()).orElse(null);
         return new SuscripcionViews.SuscripcionView(
                 suscripcion.getId(),
                 suscripcion.getIdPlanSuscripcion(),
@@ -1163,6 +1166,7 @@ public class SuscripcionService {
                 suscripcion.getUsuarioCreacion(),
                 suscripcion.getUsuarioModificacion(),
                 suscripcion.getEstado(),
+                liga == null ? null : liga.getValidUntil(),
                 pagosVista);
     }
 
