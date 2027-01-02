@@ -429,6 +429,7 @@ public class SuscripcionService {
                     pago.getPeriodoVigencia(),
                     pago.getPrecio(),
                     pago.getNumeroComprobante(),
+                    pago.getReciboNombre(),
                     pago.getMontoDeclarado(),
                     estadoPago(pago),
                     pago.getMotivoRechazo()));
@@ -492,6 +493,63 @@ public class SuscripcionService {
             }
         }
         return new SuscripcionViews.ReportePagosView(filas, filas.size(), totalValidado);
+    }
+
+    @Transactional
+    public SuscripcionViews.SuscripcionView registrarPagoMaster(UUID id, UUID idPlanSuscripcion, String metodoPago,
+                                                               String numeroComprobante, String montoDeclarado,
+                                                               MultipartFile recibo) {
+        String actor = exigirMaster();
+        Suscripcion suscripcion = suscripcion(id);
+        if (!"ACTIVO".equals(suscripcion.getEstado()) && !"PENDIENTE".equals(suscripcion.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no admite un nuevo pago");
+        }
+        PlanSuscripcion plan = planActivo(idPlanSuscripcion);
+        String metodo = metodoMaster(metodoPago);
+        BigDecimal montoOk = montoDeclarado(montoDeclarado);
+        String comprobanteOk = "";
+        ReciboLeido archivo = null;
+        if ("TRANSFERENCIA".equals(metodo)) {
+            comprobanteOk = numeroComprobante(numeroComprobante);
+            archivo = leerRecibo(recibo);
+        }
+        OffsetDateTime ahora = OffsetDateTime.now();
+        PagoSuscripcion pago = new PagoSuscripcion();
+        pago.setId(UUID.randomUUID());
+        pago.setIdSuscripcion(suscripcion.getId());
+        pago.setIdPlanSuscripcion(plan.getId());
+        pago.setMetodoPago(metodo);
+        pago.setPrecio(plan.getPrecio());
+        pago.setPeriodoVigencia(plan.getPeriodoVigencia());
+        pago.setNumeroComprobante(comprobanteOk);
+        pago.setMontoDeclarado(montoOk);
+        if (archivo != null) {
+            pago.setRecibo(archivo.contenido);
+            pago.setReciboTipo(archivo.tipo);
+            pago.setReciboNombre(archivo.nombre);
+        }
+        pago.setReciboValidado(true);
+        pago.setFechaValidacion(ahora);
+        pago.setUsuarioValidacion(actor);
+        pago.setReciboRechazado(false);
+        pago.setVigenciaAmpliada(false);
+        pago.setFechaCreacion(ahora);
+        pago.setFechaModificacion(ahora);
+        pago.setUsuarioCreacion(actor);
+        pago.setUsuarioModificacion(actor);
+        pago.setEstado("ACTIVO");
+        pagos.save(pago);
+        suscripcion.setIdPlanSuscripcion(plan.getId());
+        suscripcion.setMetodoPago(metodo);
+        suscripcion.setPrecio(plan.getPrecio());
+        suscripcion.setPeriodoVigencia(plan.getPeriodoVigencia());
+        suscripcion.setEstado("ACTIVO");
+        suscripcion.setFechaModificacion(ahora);
+        suscripcion.setUsuarioModificacion(actor);
+        aplicarVigenciaPago(suscripcion, pago, ahora, actor);
+        Suscripcion guardada = suscripciones.save(suscripcion);
+        avisarAdministrativoValidado(guardada);
+        return vista(guardada);
     }
 
     @Transactional
@@ -808,6 +866,14 @@ public class SuscripcionService {
         String texto = valor == null ? "" : valor.trim().toUpperCase(Locale.ROOT);
         if (!"TRANSFERENCIA".equals(texto)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El método de pago debe ser transferencia");
+        }
+        return texto;
+    }
+
+    private String metodoMaster(String valor) {
+        String texto = valor == null ? "" : valor.trim().toUpperCase(Locale.ROOT);
+        if (!"TRANSFERENCIA".equals(texto) && !"EFECTIVO".equals(texto)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El método de pago debe ser efectivo o transferencia");
         }
         return texto;
     }
