@@ -91,6 +91,10 @@ class SuscripcionServiceTest {
         when(suscripciones.save(any(Suscripcion.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(pagos.save(any(PagoSuscripcion.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(pagos.buscarPorSuscripcion(any())).thenReturn(Collections.emptyList());
+        when(pagos.buscarVistaPorSuscripcion(any())).thenAnswer(invocation ->
+                pagos.buscarPorSuscripcion(invocation.getArgument(0)));
+        when(pagos.buscarPendientesVista()).thenAnswer(invocation -> pagos.buscarPendientes());
+        when(pagos.buscarTodosVista()).thenAnswer(invocation -> pagos.buscarTodos());
         when(users.save(any(AppUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(memberships.save(any(LeagueMembership.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(leagues.save(any(League.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -629,6 +633,23 @@ class SuscripcionServiceTest {
         assertEquals("ana", vista.getUsuarioCreacion());
         assertEquals(1, vista.getPagos().size());
         assertEquals(PAGO_ID, vista.getPagos().get(0).getId());
+        verify(pagos).buscarVistaPorSuscripcion(SUSCRIPCION_ID);
+        verify(pagos, never()).buscarDeSuscripcion(any(), any());
+    }
+
+    @Test
+    void verReciboConsultaElArchivoDelPago() {
+        autenticarMaster();
+        PagoSuscripcion pago = pagoPendiente();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcionConfirmada()));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pago));
+        when(pagos.buscarDeSuscripcion(SUSCRIPCION_ID, PAGO_ID)).thenReturn(Optional.of(pago));
+
+        SuscripcionViews.ReciboView recibo = service.reciboPago(SUSCRIPCION_ID, PAGO_ID);
+
+        assertEquals("recibo.pdf", recibo.getNombre());
+        assertEquals("application/pdf", recibo.getTipo());
+        verify(pagos).buscarDeSuscripcion(SUSCRIPCION_ID, PAGO_ID);
     }
 
     @Test

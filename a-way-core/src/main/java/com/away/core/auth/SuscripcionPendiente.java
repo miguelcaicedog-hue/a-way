@@ -85,6 +85,40 @@ public class SuscripcionPendiente {
     @Column(nullable = false, length = 20)
     private String estado;
 
+    public SuscripcionPendiente() {
+    }
+
+    public SuscripcionPendiente(UUID id, UUID idPlanSuscripcion, String nombres, String cedula, String correo,
+                                String nombreLiga, String nombreUsuario, String hashClave, String metodoPago,
+                                BigDecimal precio, String periodoVigencia, String numeroComprobante,
+                                BigDecimal montoDeclarado, String reciboTipo, String reciboNombre, String hashToken,
+                                OffsetDateTime fechaVenceToken, OffsetDateTime fechaCreacion,
+                                OffsetDateTime fechaModificacion, String usuarioCreacion, String usuarioModificacion,
+                                String estado) {
+        this.id = id;
+        this.idPlanSuscripcion = idPlanSuscripcion;
+        this.nombres = nombres;
+        this.cedula = cedula;
+        this.correo = correo;
+        this.nombreLiga = nombreLiga;
+        this.nombreUsuario = nombreUsuario;
+        this.hashClave = hashClave;
+        this.metodoPago = metodoPago;
+        this.precio = precio;
+        this.periodoVigencia = periodoVigencia;
+        this.numeroComprobante = numeroComprobante;
+        this.montoDeclarado = montoDeclarado;
+        this.reciboTipo = reciboTipo;
+        this.reciboNombre = reciboNombre;
+        this.hashToken = hashToken;
+        this.fechaVenceToken = fechaVenceToken;
+        this.fechaCreacion = fechaCreacion;
+        this.fechaModificacion = fechaModificacion;
+        this.usuarioCreacion = usuarioCreacion;
+        this.usuarioModificacion = usuarioModificacion;
+        this.estado = estado;
+    }
+
     public UUID getId() {
         return id;
     }

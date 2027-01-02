@@ -91,6 +91,43 @@ public class PagoSuscripcion {
     @Column(nullable = false, length = 20)
     private String estado;
 
+    public PagoSuscripcion() {
+    }
+
+    public PagoSuscripcion(UUID id, UUID idSuscripcion, UUID idPlanSuscripcion, String metodoPago, BigDecimal precio,
+                           String periodoVigencia, String numeroComprobante, BigDecimal montoDeclarado,
+                           String reciboTipo, String reciboNombre, boolean reciboValidado,
+                           OffsetDateTime fechaValidacion, String usuarioValidacion, boolean vigenciaAmpliada,
+                           OffsetDateTime fechaAmpliacion, boolean reciboRechazado, String motivoRechazo,
+                           OffsetDateTime fechaRechazo, String usuarioRechazo, OffsetDateTime fechaCreacion,
+                           OffsetDateTime fechaModificacion, String usuarioCreacion, String usuarioModificacion,
+                           String estado) {
+        this.id = id;
+        this.idSuscripcion = idSuscripcion;
+        this.idPlanSuscripcion = idPlanSuscripcion;
+        this.metodoPago = metodoPago;
+        this.precio = precio;
+        this.periodoVigencia = periodoVigencia;
+        this.numeroComprobante = numeroComprobante;
+        this.montoDeclarado = montoDeclarado;
+        this.reciboTipo = reciboTipo;
+        this.reciboNombre = reciboNombre;
+        this.reciboValidado = reciboValidado;
+        this.fechaValidacion = fechaValidacion;
+        this.usuarioValidacion = usuarioValidacion;
+        this.vigenciaAmpliada = vigenciaAmpliada;
+        this.fechaAmpliacion = fechaAmpliacion;
+        this.reciboRechazado = reciboRechazado;
+        this.motivoRechazo = motivoRechazo;
+        this.fechaRechazo = fechaRechazo;
+        this.usuarioRechazo = usuarioRechazo;
+        this.fechaCreacion = fechaCreacion;
+        this.fechaModificacion = fechaModificacion;
+        this.usuarioCreacion = usuarioCreacion;
+        this.usuarioModificacion = usuarioModificacion;
+        this.estado = estado;
+    }
+
     public UUID getId() {
         return id;
     }

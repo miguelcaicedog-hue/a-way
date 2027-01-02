@@ -293,7 +293,7 @@ public class SuscripcionService {
     public List<SuscripcionViews.PagoPendienteView> pagosPendientes() {
         exigirMaster();
         List<SuscripcionViews.PagoPendienteView> vista = new java.util.ArrayList<SuscripcionViews.PagoPendienteView>();
-        for (PagoSuscripcion pago : pagos.buscarPendientes()) {
+        for (PagoSuscripcion pago : pagos.buscarPendientesVista()) {
             Suscripcion suscripcion = suscripciones.findById(pago.getIdSuscripcion()).orElse(null);
             if (suscripcion == null || "ELIMINADO".equals(suscripcion.getEstado())) {
                 continue;
@@ -318,8 +318,8 @@ public class SuscripcionService {
     public SuscripcionViews.ReciboView recibo(UUID id) {
         exigirMaster();
         suscripcion(id);
-        PagoSuscripcion pago = pagoActual(id);
-        return new SuscripcionViews.ReciboView(pago.getRecibo(), pago.getReciboTipo(), pago.getReciboNombre());
+        PagoSuscripcion actual = pagoActualVista(id);
+        return reciboPago(id, actual.getId());
     }
 
     @Transactional(readOnly = true)
@@ -409,7 +409,7 @@ public class SuscripcionService {
     public List<SuscripcionViews.HistorialPagoView> historialPagos() {
         Suscripcion suscripcion = suscripcionMia(exigirAdministrativo());
         List<SuscripcionViews.HistorialPagoView> vista = new ArrayList<SuscripcionViews.HistorialPagoView>();
-        for (PagoSuscripcion pago : pagos.buscarPorSuscripcion(suscripcion.getId())) {
+        for (PagoSuscripcion pago : pagos.buscarVistaPorSuscripcion(suscripcion.getId())) {
             vista.add(new SuscripcionViews.HistorialPagoView(
                     pago.getId(),
                     pago.getFechaCreacion(),
@@ -438,7 +438,7 @@ public class SuscripcionService {
         String periodoOk = periodoFiltro(periodo);
         List<SuscripcionViews.ReportePagoFilaView> filas = new ArrayList<SuscripcionViews.ReportePagoFilaView>();
         BigDecimal totalValidado = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        for (PagoSuscripcion pago : pagos.buscarTodos()) {
+        for (PagoSuscripcion pago : pagos.buscarTodosVista()) {
             Suscripcion suscripcion = suscripciones.findById(pago.getIdSuscripcion()).orElse(null);
             if (suscripcion == null || "ELIMINADO".equals(suscripcion.getEstado())) {
                 continue;
@@ -490,7 +490,7 @@ public class SuscripcionService {
         if (!"ACTIVO".equals(suscripcion.getEstado()) && !"PENDIENTE".equals(suscripcion.getEstado())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La suscripción no admite un nuevo pago");
         }
-        if (pagoPendiente(suscripcion.getId()) != null) {
+        if (pagoPendienteVista(suscripcion.getId()) != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya hay un pago pendiente de validación");
         }
         PlanSuscripcion plan = planActivo(idPlanSuscripcion);
@@ -648,7 +648,7 @@ public class SuscripcionService {
         restaurarVigencia(league, ultima);
         leagues.save(league);
         OffsetDateTime ahora = OffsetDateTime.now();
-        suscripcion.setEstado(pagoPendiente(suscripcion.getId()) == null && tienePagoValidado(suscripcion.getId())
+        suscripcion.setEstado(pagoPendienteVista(suscripcion.getId()) == null && tienePagoValidado(suscripcion.getId())
                 ? "ACTIVO" : "PENDIENTE");
         suscripcion.setFechaModificacion(ahora);
         suscripcion.setUsuarioModificacion(actor);
@@ -715,7 +715,7 @@ public class SuscripcionService {
                 league.getValidFrom(),
                 league.getValidUntil(),
                 vencida,
-                pagoPendiente(suscripcion.getId()) != null,
+                pagoPendienteVista(suscripcion.getId()) != null,
                 motivoRechazoVisible(suscripcion.getId()),
                 suscripcion.getEstado());
     }
@@ -963,7 +963,14 @@ public class SuscripcionService {
     }
 
     private PagoSuscripcion pagoActual(UUID idSuscripcion) {
-        List<PagoSuscripcion> lista = pagos.buscarPorSuscripcion(idSuscripcion);
+        return elegirPagoActual(pagos.buscarPorSuscripcion(idSuscripcion));
+    }
+
+    private PagoSuscripcion pagoActualVista(UUID idSuscripcion) {
+        return elegirPagoActual(pagos.buscarVistaPorSuscripcion(idSuscripcion));
+    }
+
+    private PagoSuscripcion elegirPagoActual(List<PagoSuscripcion> lista) {
         if (lista.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La suscripción no tiene pagos");
         }
@@ -976,7 +983,15 @@ public class SuscripcionService {
     }
 
     private PagoSuscripcion pagoPendiente(UUID idSuscripcion) {
-        for (PagoSuscripcion pago : pagos.buscarPorSuscripcion(idSuscripcion)) {
+        return pagoPendienteEn(pagos.buscarPorSuscripcion(idSuscripcion));
+    }
+
+    private PagoSuscripcion pagoPendienteVista(UUID idSuscripcion) {
+        return pagoPendienteEn(pagos.buscarVistaPorSuscripcion(idSuscripcion));
+    }
+
+    private PagoSuscripcion pagoPendienteEn(List<PagoSuscripcion> lista) {
+        for (PagoSuscripcion pago : lista) {
             if (esPendiente(pago)) {
                 return pago;
             }
@@ -1001,7 +1016,7 @@ public class SuscripcionService {
     }
 
     private boolean tienePagoValidado(UUID idSuscripcion) {
-        for (PagoSuscripcion pago : pagos.buscarPorSuscripcion(idSuscripcion)) {
+        for (PagoSuscripcion pago : pagos.buscarVistaPorSuscripcion(idSuscripcion)) {
             if (pago.isReciboValidado()) {
                 return true;
             }
@@ -1010,10 +1025,10 @@ public class SuscripcionService {
     }
 
     private String motivoRechazoVisible(UUID idSuscripcion) {
-        if (pagoPendiente(idSuscripcion) != null) {
+        if (pagoPendienteVista(idSuscripcion) != null) {
             return null;
         }
-        List<PagoSuscripcion> lista = pagos.buscarPorSuscripcion(idSuscripcion);
+        List<PagoSuscripcion> lista = pagos.buscarVistaPorSuscripcion(idSuscripcion);
         if (lista.isEmpty() || !lista.get(0).isReciboRechazado()) {
             return null;
         }
@@ -1095,7 +1110,7 @@ public class SuscripcionService {
     }
 
     private SuscripcionViews.SuscripcionView vista(Suscripcion suscripcion) {
-        List<PagoSuscripcion> lista = pagos.buscarPorSuscripcion(suscripcion.getId());
+        List<PagoSuscripcion> lista = pagos.buscarVistaPorSuscripcion(suscripcion.getId());
         PagoSuscripcion actual = null;
         for (PagoSuscripcion pago : lista) {
             if (esPendiente(pago)) {
