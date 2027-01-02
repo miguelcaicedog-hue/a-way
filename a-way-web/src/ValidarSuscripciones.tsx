@@ -525,12 +525,11 @@ export function ValidarSuscripcionesScreen({
 
           <div className="detalle-suscripcion-columnas">
             <section className="nuevo-pago-panel">
-              <h3>Liga y titular</h3>
+              <h3>Titular</h3>
               <dl>
                 <div><dt>Usuario</dt><dd>{dato(detalle.nombreUsuario)}</dd></div>
                 <div><dt>Nombres</dt><dd>{dato(detalle.nombres)}</dd></div>
                 <div><dt>Cédula</dt><dd>{dato(detalle.cedula)}</dd></div>
-                <div><dt>Correo</dt><dd>{dato(detalle.correo)}</dd></div>
               </dl>
             </section>
           </div>
