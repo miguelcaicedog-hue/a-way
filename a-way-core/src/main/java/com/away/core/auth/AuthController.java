@@ -45,6 +45,7 @@ public class AuthController {
     private final MenuRolService menuRoles;
     private final OlvideClaveService olvideClave;
     private final SegundoFactorService segundoFactor;
+    private final FuncionalidadSegundoFactorService asignacionesSegundoFactor;
     private final LoginIntentoService loginIntentos;
     private final InvitacionUsuarioService invitaciones;
     private final int sessionTimeoutMinutes;
@@ -56,6 +57,7 @@ public class AuthController {
                           MenuRolService menuRoles,
                           OlvideClaveService olvideClave,
                           SegundoFactorService segundoFactor,
+                          FuncionalidadSegundoFactorService asignacionesSegundoFactor,
                           LoginIntentoService loginIntentos,
                           InvitacionUsuarioService invitaciones,
                           @Value("${app.session.timeout-minutes:45}") int sessionTimeoutMinutes) {
@@ -66,6 +68,7 @@ public class AuthController {
         this.menuRoles = menuRoles;
         this.olvideClave = olvideClave;
         this.segundoFactor = segundoFactor;
+        this.asignacionesSegundoFactor = asignacionesSegundoFactor;
         this.loginIntentos = loginIntentos;
         this.invitaciones = invitaciones;
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
@@ -153,6 +156,17 @@ public class AuthController {
     @PostMapping("/cancelar-segundo-factor")
     public void cancelarSegundoFactor(HttpServletRequest httpRequest) {
         segundoFactor.cancelarPendiente(httpRequest);
+    }
+
+    @PostMapping("/segundo-factor/autorizar")
+    public void autorizarSegundoFactor(@RequestBody AutorizarRequest request, HttpServletRequest httpRequest,
+                                       Principal principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        String codigo = request == null ? null : request.getCodigo();
+        String funcionalidad = request == null ? null : request.getFuncionalidad();
+        asignacionesSegundoFactor.autorizar(httpRequest, principal.getName(), funcionalidad, codigo);
     }
 
     @PostMapping("/logout")
@@ -361,6 +375,27 @@ public class AuthController {
 
         public boolean isTieneLigaVigente() {
             return tieneLigaVigente;
+        }
+    }
+
+    public static class AutorizarRequest {
+        private String codigo;
+        private String funcionalidad;
+
+        public String getCodigo() {
+            return codigo;
+        }
+
+        public void setCodigo(String codigo) {
+            this.codigo = codigo;
+        }
+
+        public String getFuncionalidad() {
+            return funcionalidad;
+        }
+
+        public void setFuncionalidad(String funcionalidad) {
+            this.funcionalidad = funcionalidad;
         }
     }
 

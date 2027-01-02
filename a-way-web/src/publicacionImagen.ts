@@ -1,3 +1,5 @@
+import { fetchAutorizado } from './api'
+
 export const MARCO_ANCHO = 1024
 export const MARCO_ALTO = 818
 
@@ -149,7 +151,9 @@ export function fechaLarga(iso: string | null) {
 
 async function cargar(url: string) {
   try {
-    const respuesta = await fetch(url, { credentials: 'include' })
+    const respuesta = url.startsWith('/api/')
+      ? await fetchAutorizado(url, { credentials: 'include' })
+      : await fetch(url, { credentials: 'include' })
     if (!respuesta.ok) {
       return null
     }

@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from 'react'
-import { api, encabezadoLiga } from './api'
+import { api, encabezadoLiga, fetchAutorizado } from './api'
 import { IconoPdf } from './DescargarImagen'
 import { useFocoEdicion } from './foco'
 import { puedeFuncionalidad } from './funcionalidades'
@@ -209,7 +209,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
           if (!found.hasPhoto) {
             return
           }
-          const response = await fetch(`/api/players/${found.id}/photo`, { credentials: 'include' })
+          const response = await fetchAutorizado(`/api/players/${found.id}/photo`, { credentials: 'include' })
           if (!response.ok || cancelled) {
             return
           }
@@ -349,7 +349,7 @@ export function PlayerScreen({ profile, leagueId, editionId, equipoInicial = nul
     setError(null)
     try {
       const params = new URLSearchParams({ editionId, categoryId })
-      const response = await fetch(`/api/reportes/jugadores-por-equipo?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
+      const response = await fetchAutorizado(`/api/reportes/jugadores-por-equipo?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')

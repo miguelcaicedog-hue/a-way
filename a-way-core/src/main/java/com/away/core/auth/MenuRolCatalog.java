@@ -132,6 +132,7 @@ public final class MenuRolCatalog {
                 || path.equals("/api/auth/foto")
                 || path.startsWith("/api/menu-roles")
                 || path.startsWith("/api/funcionalidades-roles")
+                || path.startsWith("/api/funcionalidades-segundo-factor")
                 || path.equals("/api/tiktok/oauth/callback")
                 || path.equals("/api/suscripciones/planes")
                 || path.equals("/api/suscripciones/iniciar")
@@ -156,6 +157,9 @@ public final class MenuRolCatalog {
                 || path.equals("/api/auth/segundo-factor/desactivar")
                 || path.equals("/api/auth/segundo-factor/codigos-respaldo"))) {
             return "segundo-factor";
+        }
+        if ("POST".equalsIgnoreCase(method) && path.equals("/api/auth/segundo-factor/autorizar")) {
+            return null;
         }
         if (path.startsWith("/api/reportes/horarios")) {
             return "horarios";

@@ -34,6 +34,7 @@ export const sections = [
   { id: 'reporte-pagos', label: 'Reporte de pagos', summary: 'Consulta los pagos de suscripción con filtros de fecha, liga, estado y periodo. Solo el master.' },
   { id: 'menu-roles', label: 'Menú Roles', summary: 'Opciones del menú habilitadas para cada rol.' },
   { id: 'funcionalidades-roles', label: 'Funcionalidades por rol', summary: 'Acciones de cada opción de menú habilitadas para cada rol.' },
+  { id: 'asignar-segundo-factor', label: 'Asignar Segundo Factor a funcionalidades', summary: 'Funcionalidades que piden el código de segundo factor antes de ejecutarse.' },
   { id: 'cambio-clave', label: 'Cambio de clave', summary: 'Cambia la clave de la sesión comprobando la actual y la complejidad exigida.' },
   { id: 'segundo-factor', label: 'Segundo factor', summary: 'Activa o desactiva Google Authenticator y administra los códigos de respaldo.' },
 ] as const
@@ -51,7 +52,7 @@ export const menuGroups: { label: string; ids: readonly MenuNodo[] }[] = [
   { label: 'Jornada', ids: ['resultados', 'goles', 'tabla', 'suspensiones-jugador', 'sanciones-equipo'] },
   { label: 'Administración', ids: [{ label: 'General', ids: ['canchas', 'arbitros'] }, { label: 'Disciplina', ids: ['sanciones-jugador', 'catalogo-tarjetas', 'suspensiones'] }, { label: 'Criterio de desempate', ids: ['desempate-goleadores', 'desempate-equipos'] }, { label: 'Publicaciones', ids: ['publicaciones', 'tiktok-videos'] }] },
   { label: 'Suscripción', ids: ['planes-suscripcion', 'validar-suscripciones', 'reporte-pagos', 'pago-suscripcion'] },
-  { label: 'Seguridad', ids: ['usuarios', 'usuarios-liga', 'menu-roles', 'funcionalidades-roles', 'cambio-clave', 'segundo-factor'] },
+  { label: 'Seguridad', ids: ['usuarios', 'usuarios-liga', 'menu-roles', 'funcionalidades-roles', 'asignar-segundo-factor', 'cambio-clave', 'segundo-factor'] },
 ]
 
 const ACCESOS_INICIALES: SectionId[] = ['resultados', 'horarios', 'tabla', 'goles', 'calendario']
@@ -107,5 +108,5 @@ export function accesosUsados(usuario: string, permitida: (id: SectionId) => boo
 }
 
 export function opcionMaster(id: SectionId) {
-  return id === 'usuarios' || id === 'planes-suscripcion' || id === 'validar-suscripciones' || id === 'reporte-pagos' || id === 'menu-roles' || id === 'funcionalidades-roles'
+  return id === 'usuarios' || id === 'planes-suscripcion' || id === 'validar-suscripciones' || id === 'reporte-pagos' || id === 'menu-roles' || id === 'funcionalidades-roles' || id === 'asignar-segundo-factor'
 }

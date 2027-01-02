@@ -13,15 +13,18 @@ public class MenuRolInterceptor implements HandlerInterceptor {
 
     private final MenuRolService menus;
     private final FuncionalidadRolService funcionalidades;
+    private final FuncionalidadSegundoFactorService segundoFactorFuncionalidades;
     private final AppUserRepository users;
     private final OlvideClaveService olvideClave;
 
     public MenuRolInterceptor(MenuRolService menus,
                               FuncionalidadRolService funcionalidades,
+                              FuncionalidadSegundoFactorService segundoFactorFuncionalidades,
                               AppUserRepository users,
                               OlvideClaveService olvideClave) {
         this.menus = menus;
         this.funcionalidades = funcionalidades;
+        this.segundoFactorFuncionalidades = segundoFactorFuncionalidades;
         this.users = users;
         this.olvideClave = olvideClave;
     }
@@ -59,6 +62,15 @@ public class MenuRolInterceptor implements HandlerInterceptor {
                 request.getMethod(), path, request.getParameter("orden"));
         if (!codigos.isEmpty() && !funcionalidades.permite(principal.getName(), codigos, liga)) {
             prohibido(response, "No tienes permiso para esta funcionalidad");
+            return false;
+        }
+        String exigido = segundoFactorFuncionalidades.codigoExigido(
+                principal.getName(), codigos, request.getHeader("X-Funcionalidad"), liga);
+        if (exigido != null && !segundoFactorFuncionalidades.consumirAutorizacion(request, exigido)) {
+            response.setStatus(428);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter().write("{\"error\":\"SEGUNDO_FACTOR_REQUERIDO\",\"funcionalidad\":\"" + exigido + "\"}");
             return false;
         }
         return true;
