@@ -118,6 +118,14 @@ function estadoPago(pago: Pago) {
   return { texto: 'Pendiente', clase: 'pago-estado pendiente' }
 }
 
+function pagoPendienteRevision(pago: Pago) {
+  return !pago.reciboValidado && !pago.reciboRechazado
+}
+
+function idPagoInicial(pagos: Pago[]) {
+  return pagos.find(pagoPendienteRevision)?.id ?? ''
+}
+
 function dato(valor: string) {
   return valor.trim() ? valor : '—'
 }
@@ -217,6 +225,8 @@ export function ValidarSuscripcionesScreen({
   const [detalle, setDetalle] = useState<Suscripcion | null>(null)
   const [recibo, setRecibo] = useState<ReciboVista | null>(null)
   const [motivoRechazo, setMotivoRechazo] = useState('')
+  const [errorRechazo, setErrorRechazo] = useState<string | null>(null)
+  const [idPagoSeleccionado, setIdPagoSeleccionado] = useState('')
 
   function url(liga: string, cedula: string, correo: string, estado: string) {
     const params = new URLSearchParams()
@@ -258,7 +268,9 @@ export function ValidarSuscripcionesScreen({
           return undefined
         }
         return api<Record<string, unknown>>(`/api/suscripciones/${idSuscripcionInicial}`).then((body) => {
-          setDetalle(normalizar(body ?? {}))
+          const siguiente = normalizar(body ?? {})
+          setDetalle(siguiente)
+          setIdPagoSeleccionado(idPagoInicial(siguiente.pagos))
         })
       })
       .catch((reason: Error) => setError(reason.message))
@@ -308,9 +320,14 @@ export function ValidarSuscripcionesScreen({
 
   async function verDetalle(row: Suscripcion) {
     setError(null)
+    setErrorRechazo(null)
     try {
       const body = await api<Record<string, unknown>>(`/api/suscripciones/${row.id}`)
-      setDetalle(normalizar(body ?? {}))
+      const siguiente = normalizar(body ?? {})
+      setDetalle(siguiente)
+      setIdPagoSeleccionado((actual) => (
+        siguiente.pagos.some((pago) => pago.id === actual) ? actual : idPagoInicial(siguiente.pagos)
+      ))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo abrir el detalle')
     }
@@ -318,9 +335,13 @@ export function ValidarSuscripcionesScreen({
 
   async function validar(row: Suscripcion) {
     setError(null)
+    if (!idPagoSeleccionado) {
+      setError('Selecciona el recibo que vas a validar')
+      return
+    }
     setOcupadoId(row.id)
     try {
-      await api(`/api/suscripciones/${row.id}/validar`, { method: 'POST' })
+      await api(`/api/suscripciones/${row.id}/pagos/${idPagoSeleccionado}/validar`, { method: 'POST' })
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
       onPendientesCambio?.()
       if (detalle?.id === row.id) await verDetalle(row)
@@ -333,18 +354,24 @@ export function ValidarSuscripcionesScreen({
 
   async function rechazar(row: Suscripcion) {
     setError(null)
+    setErrorRechazo(null)
     const motivo = motivoRechazo.trim()
     if (!motivo) {
-      setError('El motivo del rechazo es obligatorio')
+      setErrorRechazo('El motivo del rechazo es obligatorio')
+      return
+    }
+    if (!idPagoSeleccionado) {
+      setError('Selecciona el recibo que vas a rechazar')
       return
     }
     setOcupadoId(row.id)
     try {
-      await api(`/api/suscripciones/${row.id}/rechazar`, {
+      await api(`/api/suscripciones/${row.id}/pagos/${idPagoSeleccionado}/rechazar`, {
         method: 'POST',
         body: JSON.stringify({ motivo }),
       })
       setMotivoRechazo('')
+      setErrorRechazo(null)
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
       onPendientesCambio?.()
       if (detalle?.id === row.id) await verDetalle(row)
@@ -402,6 +429,13 @@ export function ValidarSuscripcionesScreen({
   }
 
   const nombrePlan = (row: Suscripcion) => planes[row.idPlanSuscripcion] || row.periodoVigencia
+  const pagoSeleccionado = detalle?.pagos.find((pago) => pago.id === idPagoSeleccionado) ?? null
+  const pagoSeleccionadoPendiente = Boolean(
+    detalle
+    && pagoSeleccionado
+    && pagoPendienteRevision(pagoSeleccionado)
+    && (detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO'),
+  )
 
   return (
     <section className="catalog">
@@ -528,12 +562,24 @@ export function ValidarSuscripcionesScreen({
               <div className="nuevo-pago-historial">
                 {detalle.pagos.map((pago) => {
                   const estado = estadoPago(pago)
+                  const seleccionado = idPagoSeleccionado === pago.id
                   return (
-                    <article key={pago.id} className="nuevo-pago-historial-item">
+                    <article key={pago.id} className={seleccionado ? 'nuevo-pago-historial-item seleccionado' : 'nuevo-pago-historial-item'}>
                       <header>
                         <strong>{planes[pago.idPlanSuscripcion] || pago.periodoVigencia}</strong>
                         <span className={estado.clase}>{estado.texto}</span>
                       </header>
+                      <label className="check pago-seleccion">
+                        <input
+                          type="checkbox"
+                          checked={seleccionado}
+                          onChange={() => {
+                            setIdPagoSeleccionado(pago.id)
+                            setErrorRechazo(null)
+                          }}
+                        />
+                        Seleccionar para validar o rechazar
+                      </label>
                       <dl>
                         <div><dt>Fecha</dt><dd>{fechaTexto(pago.fechaCreacion) || '—'}</dd></div>
                         <div><dt>Periodo</dt><dd>{etiquetaPeriodo(pago.periodoVigencia)}</dd></div>
@@ -559,19 +605,27 @@ export function ValidarSuscripcionesScreen({
           </section>
 
           <div className="detalle-suscripcion-acciones">
-            {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && !detalle.reciboRechazado && puedeFuncionalidad('validar-suscripciones:rechazar') && (
+            {pagoSeleccionadoPendiente && puedeFuncionalidad('validar-suscripciones:rechazar') && (
               <label>
                 Motivo del rechazo
-                <input value={motivoRechazo} onChange={(event) => setMotivoRechazo(event.target.value)} maxLength={500} />
+                <input
+                  value={motivoRechazo}
+                  onChange={(event) => {
+                    setMotivoRechazo(event.target.value)
+                    if (event.target.value.trim()) setErrorRechazo(null)
+                  }}
+                  maxLength={500}
+                />
               </label>
             )}
+            {errorRechazo && <p className="down">{errorRechazo}</p>}
             <div className="actions">
-              {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && !detalle.reciboRechazado && puedeFuncionalidad('validar-suscripciones:validar') && (
+              {pagoSeleccionadoPendiente && puedeFuncionalidad('validar-suscripciones:validar') && (
                 <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>
                   Validar recibo
                 </button>
               )}
-              {(detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO') && !detalle.reciboValidado && !detalle.reciboRechazado && puedeFuncionalidad('validar-suscripciones:rechazar') && (
+              {pagoSeleccionadoPendiente && puedeFuncionalidad('validar-suscripciones:rechazar') && (
                 <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void rechazar(detalle)}>
                   Rechazar recibo
                 </button>
@@ -591,7 +645,7 @@ export function ValidarSuscripcionesScreen({
                   Activar
                 </button>
               )}
-              <button type="button" className="ghost" onClick={() => setDetalle(null)}>Cerrar</button>
+              <button type="button" className="ghost" onClick={() => { setDetalle(null); setIdPagoSeleccionado(''); setErrorRechazo(null) }}>Cerrar</button>
             </div>
           </div>
         </section>

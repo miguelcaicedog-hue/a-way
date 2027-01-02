@@ -690,6 +690,44 @@ class SuscripcionServiceTest {
     }
 
     @Test
+    void validarPagoSeleccionado() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionConfirmada();
+        suscripcion.setEstado("ACTIVO");
+        PagoSuscripcion validado = pagoPendiente();
+        validado.setReciboValidado(true);
+        PagoSuscripcion pendiente = pagoPendiente();
+        pendiente.setId(PAGO_NUEVO_ID);
+        pendiente.setPeriodoVigencia("MENSUAL");
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarDeSuscripcion(SUSCRIPCION_ID, PAGO_NUEVO_ID)).thenReturn(Optional.of(pendiente));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Arrays.asList(pendiente, validado));
+        League liga = ligaConVigencia(LocalDate.now().plusDays(10));
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.validar(SUSCRIPCION_ID, PAGO_NUEVO_ID);
+
+        assertTrue(pendiente.isReciboValidado());
+        assertTrue(validado.isReciboValidado());
+        assertEquals("ACTIVO", vista.getEstado());
+        verify(pagos, org.mockito.Mockito.atLeastOnce()).save(pendiente);
+    }
+
+    @Test
+    void validarPagoYaValidadoNoCambia() {
+        autenticarMaster();
+        PagoSuscripcion pago = pagoPendiente();
+        pago.setReciboValidado(true);
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcionConfirmada()));
+        when(pagos.buscarDeSuscripcion(SUSCRIPCION_ID, PAGO_ID)).thenReturn(Optional.of(pago));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.validar(SUSCRIPCION_ID, PAGO_ID));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(pagos, never()).save(any(PagoSuscripcion.class));
+    }
+
+    @Test
     void rechazarSinMotivoNoCambiaElPago() {
         autenticarMaster();
         when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcionConfirmada()));

@@ -141,10 +141,21 @@ public class SuscripcionController {
         return suscripciones.validar(id);
     }
 
+    @PostMapping("/{id}/pagos/{idPago}/validar")
+    public SuscripcionViews.SuscripcionView validarPago(@PathVariable UUID id, @PathVariable UUID idPago) {
+        return suscripciones.validar(id, idPago);
+    }
+
     @PostMapping("/{id}/rechazar")
     public SuscripcionViews.SuscripcionView rechazar(@PathVariable UUID id,
                                                      @RequestBody SuscripcionViews.RechazarRequest request) {
         return suscripciones.rechazar(id, request == null ? null : request.getMotivo());
+    }
+
+    @PostMapping("/{id}/pagos/{idPago}/rechazar")
+    public SuscripcionViews.SuscripcionView rechazarPago(@PathVariable UUID id, @PathVariable UUID idPago,
+                                                        @RequestBody SuscripcionViews.RechazarRequest request) {
+        return suscripciones.rechazar(id, idPago, request == null ? null : request.getMotivo());
     }
 
     @PostMapping("/{id}/ampliar")
