@@ -53,6 +53,7 @@ public final class FuncionalidadCatalog {
         items.add(item("pago-suscripcion:reemplazar", "pago-suscripcion", "Proceso", "Reemplazar recibo"));
         items.add(item("usuarios-liga:guardar", "usuarios-liga", "Mantenimiento", "Guardar"));
         items.add(item("usuarios-liga:reenviar", "usuarios-liga", "Proceso", "Reenviar token"));
+        items.add(item("usuarios-liga:eliminar", "usuarios-liga", "Mantenimiento", "Eliminar invitación"));
         mantenimiento(items, "ligas", "Guardar", "Editar", "Inactivar");
         items.add(item("ligas:tiktok-conectar", "ligas", "TikTok", "Conectar/Cambiar cuenta"));
         items.add(item("ligas:tiktok-desconectar", "ligas", "TikTok", "Desconectar"));
@@ -356,6 +357,9 @@ public final class FuncionalidadCatalog {
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/usuarios-liga/[^/]+/reenviar")) {
             return uno("usuarios-liga:reenviar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.matches("/api/usuarios-liga/[^/]+/eliminar")) {
+            return uno("usuarios-liga:eliminar");
         }
         if ("PUT".equalsIgnoreCase(method) && path.equals("/api/suscripciones/mia/pagos/recibo")) {
             return uno("pago-suscripcion:reemplazar");

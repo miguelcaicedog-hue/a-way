@@ -83,6 +83,21 @@ export function UsuariosLigaScreen({ leagueId }: { leagueId: string }) {
     }
   }
 
+  async function eliminar(id: string) {
+    setEnviando(true)
+    setError(null)
+    setMensaje(null)
+    try {
+      const resultado = await api<{ mensaje: string }>(`/api/usuarios-liga/${id}/eliminar`, { method: 'POST' })
+      setMensaje(resultado.mensaje)
+      await cargar()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo eliminar la invitación')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
   async function reenviar(id: string) {
     setEnviando(true)
     setError(null)
@@ -137,10 +152,15 @@ export function UsuariosLigaScreen({ leagueId }: { leagueId: string }) {
             <tr key={item.id}>
               <td>{item.correo}</td>
               <td>{fecha(item.fechaVenceToken)}</td>
-              <td>
+              <td className="actions">
                 {puedeFuncionalidad('usuarios-liga:reenviar') && (
                   <button type="button" disabled={enviando} onClick={() => { void reenviar(item.id) }}>
                     Reenviar token
+                  </button>
+                )}
+                {puedeFuncionalidad('usuarios-liga:eliminar') && (
+                  <button type="button" className="ghost" disabled={enviando} onClick={() => { void eliminar(item.id) }}>
+                    Eliminar invitación
                   </button>
                 )}
               </td>

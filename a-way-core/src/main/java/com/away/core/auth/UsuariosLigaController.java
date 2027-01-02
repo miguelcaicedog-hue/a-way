@@ -36,6 +36,11 @@ public class UsuariosLigaController {
         return invitaciones.reenviar(id, ligaHeader(request), null);
     }
 
+    @PostMapping("/{id}/eliminar")
+    public InvitacionViews.AltaView eliminar(@PathVariable UUID id, HttpServletRequest request) {
+        return invitaciones.eliminar(id, ligaHeader(request), null);
+    }
+
     private UUID ligaHeader(HttpServletRequest request) {
         String valor = request.getHeader("X-Liga-Id");
         if (valor == null || valor.trim().isEmpty()) {
