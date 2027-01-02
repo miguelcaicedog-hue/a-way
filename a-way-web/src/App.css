@@ -2774,6 +2774,10 @@ button.silbato.boton-penales:disabled {
   background: #f4f7fa;
 }
 
+.detalle-suscripcion .nuevo-pago-resumen {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
 .nuevo-pago-resumen span {
   display: block;
   color: #5c6b7a;

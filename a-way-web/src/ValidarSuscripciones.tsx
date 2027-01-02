@@ -68,6 +68,7 @@ type Suscripcion = {
   usuarioCreacion: string
   usuarioModificacion: string
   estado: string
+  validUntil: string
   pagos: Pago[]
 }
 
@@ -138,10 +139,6 @@ function dato(valor: string) {
   return valor.trim() ? valor : '—'
 }
 
-function siNo(valor: boolean) {
-  return valor ? 'Sí' : 'No'
-}
-
 function fechaUltimoPago(pagos: Pago[]) {
   return pagos.reduce((ultima, pago) => {
     if (!pago.fechaCreacion) return ultima
@@ -157,6 +154,13 @@ function fechaTexto(valor: string) {
   const fecha = new Date(valor)
   if (Number.isNaN(fecha.getTime())) return valor
   return fecha.toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })
+}
+
+function fechaVigenciaTexto(valor: string) {
+  if (!valor) return ''
+  const fecha = new Date(`${valor}T00:00:00`)
+  if (Number.isNaN(fecha.getTime())) return valor
+  return fecha.toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil' })
 }
 
 function normalizarPago(row: Record<string, unknown>): Pago {
@@ -219,6 +223,7 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
     usuarioCreacion: texto(row.usuarioCreacion),
     usuarioModificacion: texto(row.usuarioModificacion),
     estado: texto(row.estado) || 'PENDIENTE',
+    validUntil: texto(row.validUntil),
     pagos,
   }
 }
@@ -511,6 +516,7 @@ export function ValidarSuscripcionesScreen({
             <th>Correo</th>
             <th>Plan</th>
             <th>Fecha de suscripción</th>
+            <th>Fecha de vigencia</th>
             <th>Estado</th>
             <th></th>
           </tr>
@@ -522,6 +528,7 @@ export function ValidarSuscripcionesScreen({
               <td>{row.correo}</td>
               <td>{nombrePlan(row)}</td>
               <td>{fechaTexto(row.fechaCreacion)}</td>
+              <td>{fechaVigenciaTexto(row.validUntil) || '—'}</td>
               <td>{etiquetaEstado(row.estado)}</td>
               <td className="actions">
                 {puedeFuncionalidad('validar-suscripciones:detalle') && (
@@ -530,7 +537,7 @@ export function ValidarSuscripcionesScreen({
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={6}>No hay suscripciones.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={7}>No hay suscripciones.</td></tr>}
         </tbody>
       </table>
       {detalle && (
@@ -542,7 +549,7 @@ export function ValidarSuscripcionesScreen({
               <strong>{dato(detalle.nombreLiga)}</strong>
             </div>
             <div>
-              <span>Plan</span>
+              <span>Último plan</span>
               <strong>{nombrePlan(detalle)} · {etiquetaPeriodo(detalle.periodoVigencia)}</strong>
             </div>
             <div>
@@ -552,6 +559,10 @@ export function ValidarSuscripcionesScreen({
             <div>
               <span>Fecha de último pago</span>
               <strong>{fechaTexto(fechaUltimoPago(detalle.pagos)) || '—'}</strong>
+            </div>
+            <div>
+              <span>Fecha de vigencia</span>
+              <strong>{fechaVigenciaTexto(detalle.validUntil) || '—'}</strong>
             </div>
             <div>
               <span>Estado</span>
@@ -622,30 +633,39 @@ export function ValidarSuscripcionesScreen({
                         <div><dt>Fecha</dt><dd>{fechaTexto(pago.fechaCreacion) || '—'}</dd></div>
                         <div><dt>Periodo</dt><dd>{etiquetaPeriodo(pago.periodoVigencia)}</dd></div>
                         <div><dt>Precio</dt><dd>{precioTexto(pago.precio)}</dd></div>
-                        <div><dt>Comprobante</dt><dd>{dato(pago.numeroComprobante)}</dd></div>
+                        <div>
+                          <dt>Comprobante</dt>
+                          <dd className="comprobante-linea">
+                            <span>{dato(pago.numeroComprobante)}</span>
+                            {puedeFuncionalidad('validar-suscripciones:recibo') && (
+                              <button type="button" className="icono-lupa" aria-label="Ver recibo" onClick={() => void verReciboPago(detalle, pago)}>
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                  <circle cx="11" cy="11" r="6.5" />
+                                  <path d="m16 16 4.5 4.5" />
+                                </svg>
+                              </button>
+                            )}
+                          </dd>
+                        </div>
                         <div><dt>Monto</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>
-                        <div><dt>Vigencia ampliada</dt><dd>{siNo(pago.vigenciaAmpliada)}</dd></div>
                         {pago.motivoRechazo && (
                           <div><dt>Motivo de rechazo</dt><dd>{pago.motivoRechazo}</dd></div>
                         )}
                       </dl>
-                      <div className="pago-revision">
-                        {puedeFuncionalidad('validar-suscripciones:recibo') && (
-                          <button type="button" className="ghost" onClick={() => void verReciboPago(detalle, pago)}>
-                            Ver recibo
-                          </button>
-                        )}
-                        {pendienteValidacion && puedeFuncionalidad('validar-suscripciones:validar') && (
-                          <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle, pago.id)}>
-                            Validado
-                          </button>
-                        )}
-                        {pendienteValidacion && puedeFuncionalidad('validar-suscripciones:rechazar') && (
-                          <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => abrirRechazo(pago.id)}>
-                            Rechazar
-                          </button>
-                        )}
-                      </div>
+                      {pendienteValidacion && (
+                        <div className="pago-revision">
+                          {puedeFuncionalidad('validar-suscripciones:validar') && (
+                            <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle, pago.id)}>
+                              Validado
+                            </button>
+                          )}
+                          {puedeFuncionalidad('validar-suscripciones:rechazar') && (
+                            <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => abrirRechazo(pago.id)}>
+                              Rechazar
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </article>
                   )
                 })}

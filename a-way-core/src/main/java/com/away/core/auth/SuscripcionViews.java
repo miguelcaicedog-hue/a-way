@@ -3,6 +3,7 @@ package com.away.core.auth;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -170,6 +171,7 @@ public class SuscripcionViews {
         private final String usuarioCreacion;
         private final String usuarioModificacion;
         private final String estado;
+        private final LocalDate validUntil;
         private final List<PagoView> pagos;
 
         public SuscripcionView(UUID id, UUID idPlanSuscripcion, String nombres, String cedula, String correo,
@@ -181,7 +183,7 @@ public class SuscripcionViews {
                                boolean reciboRechazado, String motivoRechazo, OffsetDateTime fechaRechazo,
                                String usuarioRechazo, OffsetDateTime fechaCreacion, OffsetDateTime fechaModificacion,
                                String usuarioCreacion, String usuarioModificacion, String estado,
-                               List<PagoView> pagos) {
+                               LocalDate validUntil, List<PagoView> pagos) {
             this.id = id;
             this.idPlanSuscripcion = idPlanSuscripcion;
             this.nombres = nombres;
@@ -212,6 +214,7 @@ public class SuscripcionViews {
             this.usuarioCreacion = usuarioCreacion;
             this.usuarioModificacion = usuarioModificacion;
             this.estado = estado;
+            this.validUntil = validUntil;
             this.pagos = pagos == null ? Collections.emptyList() : pagos;
         }
 
@@ -333,6 +336,10 @@ public class SuscripcionViews {
 
         public String getEstado() {
             return estado;
+        }
+
+        public LocalDate getValidUntil() {
+            return validUntil;
         }
 
         public List<PagoView> getPagos() {
