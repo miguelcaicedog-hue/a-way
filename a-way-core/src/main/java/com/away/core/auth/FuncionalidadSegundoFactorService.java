@@ -203,6 +203,7 @@ public class FuncionalidadSegundoFactorService {
             habilitadas.put("pago-suscripcion:reemplazar", Boolean.FALSE);
             habilitadas.put("usuarios-liga:guardar", Boolean.FALSE);
             habilitadas.put("usuarios-liga:reenviar", Boolean.FALSE);
+            habilitadas.put("usuarios-liga:eliminar", Boolean.FALSE);
         }
         for (RolFuncionalidad fila : funcionalidades.findByIdLigaAndRolAndEstado(leagueId, rol, "ACTIVO")) {
             if (FuncionalidadCatalog.buscar(fila.getCodigo()) != null) {

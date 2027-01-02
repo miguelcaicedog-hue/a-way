@@ -28,6 +28,8 @@ class InvitacionCatalogoTest {
         assertEquals("usuarios-liga", MenuRolCatalog.opcionDeRuta("POST", "/api/usuarios-liga"));
         assertEquals("usuarios-liga", MenuRolCatalog.opcionDeRuta("POST",
                 "/api/usuarios-liga/22222222-2222-2222-2222-222222222221/reenviar"));
+        assertEquals("usuarios-liga", MenuRolCatalog.opcionDeRuta("POST",
+                "/api/usuarios-liga/22222222-2222-2222-2222-222222222221/eliminar"));
     }
 
     @Test
@@ -38,10 +40,14 @@ class InvitacionCatalogoTest {
         assertEquals(List.of("usuarios-liga:reenviar"),
                 FuncionalidadCatalog.funcionalidadesDeRuta("POST",
                         "/api/usuarios-liga/22222222-2222-2222-2222-222222222221/reenviar", null));
+        assertEquals(List.of("usuarios-liga:eliminar"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("POST",
+                        "/api/usuarios-liga/22222222-2222-2222-2222-222222222221/eliminar", null));
         assertEquals("Mantenimiento", FuncionalidadCatalog.buscar("usuarios-liga:guardar").getCategoria());
         assertEquals("Proceso", FuncionalidadCatalog.buscar("usuarios-liga:reenviar").getCategoria());
+        assertEquals("Mantenimiento", FuncionalidadCatalog.buscar("usuarios-liga:eliminar").getCategoria());
         assertTrue(FuncionalidadCatalog.codigos().containsAll(Arrays.asList(
-                "usuarios-liga:guardar", "usuarios-liga:reenviar")));
+                "usuarios-liga:guardar", "usuarios-liga:reenviar", "usuarios-liga:eliminar")));
         assertFalse(FuncionalidadCatalog.codigos().contains("usuarios-liga:consultar"));
         assertTrue(FuncionalidadCatalog.funcionalidadesDeRuta("POST", "/api/auth/identificar", null).isEmpty());
     }

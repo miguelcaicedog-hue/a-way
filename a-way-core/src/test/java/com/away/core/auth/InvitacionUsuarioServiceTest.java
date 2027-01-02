@@ -180,6 +180,35 @@ class InvitacionUsuarioServiceTest {
     }
 
     @Test
+    void eliminarDejaLaInvitacionEliminada() {
+        autenticarAdministrativo();
+        UsuarioPendiente pendiente = pendiente("ana@correo.com", "1111", OffsetDateTime.now().plusHours(2));
+        when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
+
+        InvitacionViews.AltaView vista = service.eliminar(PENDIENTE_ID, LIGA_ID, null);
+
+        assertEquals("ELIMINADO", pendiente.getEstado());
+        assertEquals("admin", pendiente.getUsuarioModificacion());
+        assertEquals("Se eliminó la invitación.", vista.getMensaje());
+        verify(pendientes).save(pendiente);
+    }
+
+    @Test
+    void eliminarInvitacionDeOtraLigaNoCambiaElEstado() {
+        autenticarAdministrativo();
+        UsuarioPendiente pendiente = pendiente("ana@correo.com", "1111", OffsetDateTime.now().plusHours(2));
+        pendiente.setIdLiga(OTRA_LIGA_ID);
+        when(pendientes.findById(PENDIENTE_ID)).thenReturn(Optional.of(pendiente));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.eliminar(PENDIENTE_ID, LIGA_ID, null));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("ACTIVO", pendiente.getEstado());
+        verify(pendientes, never()).save(pendiente);
+    }
+
+    @Test
     void asistenteNoPuedeInvitar() {
         autenticar("ASISTENTE");
         ResponseStatusException error = assertThrows(ResponseStatusException.class,

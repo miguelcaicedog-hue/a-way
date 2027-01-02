@@ -216,6 +216,22 @@ public class InvitacionUsuarioService {
         return new InvitacionViews.AltaView("INVITADO", "Se reenvió el token de invitación. Vence en 48 horas.");
     }
 
+    @Transactional
+    public InvitacionViews.AltaView eliminar(UUID id, UUID ligaHeader, UUID leagueIdEnviado) {
+        AppUser actor = actor();
+        League league = ligaDelAdministrador(ligaHeader, leagueIdEnviado);
+        UsuarioPendiente pendiente = pendientes.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La invitación no existe"));
+        if (!"ACTIVO".equals(pendiente.getEstado()) || !league.getId().equals(pendiente.getIdLiga())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La invitación ya no está disponible");
+        }
+        pendiente.setEstado("ELIMINADO");
+        pendiente.setFechaModificacion(OffsetDateTime.now());
+        pendiente.setUsuarioModificacion(actor.getUsername());
+        pendientes.save(pendiente);
+        return new InvitacionViews.AltaView("ELIMINADO", "Se eliminó la invitación.");
+    }
+
     private InvitacionViews.AltaView asociar(AppUser existente, League league) {
         if (existente.isMaster()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No se puede asociar al master");

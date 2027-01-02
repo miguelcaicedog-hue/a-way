@@ -139,6 +139,7 @@ public class FuncionalidadRolService {
             marcas.put("pago-suscripcion:reemplazar", Boolean.FALSE);
             marcas.put("usuarios-liga:guardar", Boolean.FALSE);
             marcas.put("usuarios-liga:reenviar", Boolean.FALSE);
+            marcas.put("usuarios-liga:eliminar", Boolean.FALSE);
         }
         for (RolFuncionalidad fila : funcionalidades.findByIdLigaAndRolAndEstado(leagueId, rol, "ACTIVO")) {
             if (FuncionalidadCatalog.buscar(fila.getCodigo()) != null) {
