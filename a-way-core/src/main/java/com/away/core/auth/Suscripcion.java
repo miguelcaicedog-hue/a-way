@@ -29,6 +29,9 @@ public class Suscripcion {
     @Column(nullable = false, length = 255)
     private String correo;
 
+    @Column(length = 30)
+    private String telefono;
+
     @Column(name = "nombre_liga", nullable = false, length = 160)
     private String nombreLiga;
 
@@ -108,6 +111,14 @@ public class Suscripcion {
 
     public String getCorreo() {
         return correo;
+    }
+
+    public String getTelefono() {
+        return telefono;
+    }
+
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
     }
 
     public void setCorreo(String correo) {

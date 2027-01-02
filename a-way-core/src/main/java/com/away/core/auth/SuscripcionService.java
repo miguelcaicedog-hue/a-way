@@ -91,6 +91,7 @@ public class SuscripcionService {
                                                String nombres,
                                                String cedula,
                                                String correoTexto,
+                                               String telefonoTexto,
                                                String nombreLiga,
                                                String nombreUsuario,
                                                String password,
@@ -102,6 +103,7 @@ public class SuscripcionService {
         String nombresOk = textoObligatorio(nombres, 160, "Los nombres son obligatorios");
         String cedulaOk = cedula(cedula);
         String correoOk = correo(correoTexto);
+        String telefonoOk = telefono(telefonoTexto);
         String ligaOk = textoObligatorio(nombreLiga, 160, "El nombre de la liga es obligatorio")
                 .toUpperCase(Locale.ROOT);
         String usuarioOk = usuario(nombreUsuario);
@@ -125,6 +127,7 @@ public class SuscripcionService {
         pendiente.setNombres(nombresOk);
         pendiente.setCedula(cedulaOk);
         pendiente.setCorreo(correoOk);
+        pendiente.setTelefono(telefonoOk);
         pendiente.setNombreLiga(ligaOk);
         pendiente.setNombreUsuario(usuarioOk);
         pendiente.setHashClave(passwords.encode(clave));
@@ -205,6 +208,7 @@ public class SuscripcionService {
         suscripcion.setNombres(pendiente.getNombres());
         suscripcion.setCedula(pendiente.getCedula());
         suscripcion.setCorreo(pendiente.getCorreo());
+        suscripcion.setTelefono(pendiente.getTelefono());
         suscripcion.setNombreLiga(pendiente.getNombreLiga());
         suscripcion.setNombreUsuario(pendiente.getNombreUsuario());
         suscripcion.setHashClave(pendiente.getHashClave());
@@ -1141,6 +1145,7 @@ public class SuscripcionService {
                 suscripcion.getNombres(),
                 suscripcion.getCedula(),
                 suscripcion.getCorreo(),
+                suscripcion.getTelefono(),
                 suscripcion.getNombreLiga(),
                 suscripcion.getNombreUsuario(),
                 actual == null ? suscripcion.getMetodoPago() : actual.getMetodoPago(),
@@ -1208,6 +1213,14 @@ public class SuscripcionService {
         String texto = valor == null ? "" : valor.trim();
         if (texto.isEmpty() || texto.length() > maximo) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensaje);
+        }
+        return texto;
+    }
+
+    private String telefono(String valor) {
+        String texto = valor == null ? "" : valor.trim();
+        if (texto.isEmpty() || texto.length() > 30 || !texto.matches("^[0-9+()\\-\\s]{7,30}$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El número de teléfono es obligatorio");
         }
         return texto;
     }

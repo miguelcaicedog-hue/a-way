@@ -152,7 +152,7 @@ class SuscripcionServiceTest {
     void iniciarGuardaUsuarioEnMinusculasYLigaEnMayusculas() {
         MockMultipartFile recibo = new MockMultipartFile(
                 "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
-        service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+        service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "0991234567", "Liga Norte",
                 "NuevoUser", "Clave1!", "TRANSFERENCIA", "TRX-001", "15.50", recibo);
         ArgumentCaptor<SuscripcionPendiente> captor = ArgumentCaptor.forClass(SuscripcionPendiente.class);
         verify(pendientes).save(captor.capture());
@@ -847,11 +847,11 @@ class SuscripcionServiceTest {
         MockMultipartFile recibo = new MockMultipartFile(
                 "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
         ResponseStatusException sinComprobante = assertThrows(ResponseStatusException.class,
-                () -> service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+                () -> service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "0991234567", "Liga Norte",
                         "nuevo", "Clave1!", "TRANSFERENCIA", " ", "15.50", recibo));
         assertEquals(HttpStatus.BAD_REQUEST, sinComprobante.getStatus());
         ResponseStatusException sinMonto = assertThrows(ResponseStatusException.class,
-                () -> service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+                () -> service.iniciar(PLAN_ID, "Ana Pérez", "1710000001", "ana@correo.com", "0991234567", "Liga Norte",
                         "nuevo", "Clave1!", "TRANSFERENCIA", "TRX-001", "", recibo));
         assertEquals(HttpStatus.BAD_REQUEST, sinMonto.getStatus());
     }
@@ -929,7 +929,7 @@ class SuscripcionServiceTest {
     private SuscripcionViews.IniciarView iniciar(UUID idPlan) {
         MockMultipartFile recibo = new MockMultipartFile(
                 "recibo", "recibo.pdf", "application/pdf", "%PDF-1.4 contenido".getBytes());
-        return service.iniciar(idPlan, "Ana Pérez", "1710000001", "ana@correo.com", "Liga Norte",
+        return service.iniciar(idPlan, "Ana Pérez", "1710000001", "ana@correo.com", "0991234567", "Liga Norte",
                 "nuevo", "Clave1!", "TRANSFERENCIA", "TRX-001", "15.50", recibo);
     }
 
