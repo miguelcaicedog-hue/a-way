@@ -367,6 +367,7 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
 
   return (
     <div className={suscripcion ? 'login-screen suscripcion' : 'login-screen'}>
+      <div className="login-cuerpo">
       <main>
         <div className="login-logo">
           <img src={logoSistema} alt="A-WAY" />
@@ -547,6 +548,7 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
           </form>
         )}
       </main>
+      </div>
       <AppFooter className="login-pie" />
     </div>
   )
