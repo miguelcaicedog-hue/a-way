@@ -803,7 +803,7 @@ export function ValidarSuscripcionesScreen({
       {registrandoPago && detalle && (
         <div className="modal-fondo" role="presentation" onClick={cerrarRegistroPago}>
           <form
-            className="modal"
+            className="modal registrar-pago"
             role="dialog"
             aria-modal="true"
             aria-labelledby="registrar-pago-titulo"
