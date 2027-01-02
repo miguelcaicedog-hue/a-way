@@ -39,13 +39,14 @@ public class FuncionalidadSegundoFactorController {
 
     @PutMapping
     public List<FuncionalidadSegundoFactorService.ItemView> guardar(@RequestBody GuardarRequest request) {
-        return asignaciones.guardar(request.getLeagueId(), request.getRol(), request.getExigidos());
+        return asignaciones.guardar(request.getLeagueId(), request.getRol(), request.getExigidos(), request.getClave());
     }
 
     public static class GuardarRequest {
         private UUID leagueId;
         private String rol;
         private List<String> exigidos;
+        private String clave;
 
         public UUID getLeagueId() {
             return leagueId;
@@ -69,6 +70,14 @@ public class FuncionalidadSegundoFactorController {
 
         public void setExigidos(List<String> exigidos) {
             this.exigidos = exigidos;
+        }
+
+        public String getClave() {
+            return clave;
+        }
+
+        public void setClave(String clave) {
+            this.clave = clave;
         }
     }
 }
