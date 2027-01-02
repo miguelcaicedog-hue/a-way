@@ -651,7 +651,7 @@ export function ValidarSuscripcionesScreen({
                             )}
                           </dd>
                         </div>
-                        <div><dt>Monto</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>
+                        <div><dt>Monto declarado en pago</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>
                         {pago.motivoRechazo && (
                           <div><dt>Motivo de rechazo</dt><dd>{pago.motivoRechazo}</dd></div>
                         )}
