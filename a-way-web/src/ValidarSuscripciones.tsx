@@ -134,6 +134,16 @@ function siNo(valor: boolean) {
   return valor ? 'Sí' : 'No'
 }
 
+function fechaUltimoPago(pagos: Pago[]) {
+  return pagos.reduce((ultima, pago) => {
+    if (!pago.fechaCreacion) return ultima
+    if (!ultima) return pago.fechaCreacion
+    return new Date(pago.fechaCreacion).getTime() > new Date(ultima).getTime()
+      ? pago.fechaCreacion
+      : ultima
+  }, '')
+}
+
 function fechaTexto(valor: string) {
   if (!valor) return ''
   const fecha = new Date(valor)
@@ -511,6 +521,10 @@ export function ValidarSuscripcionesScreen({
               <strong>{fechaTexto(detalle.fechaCreacion) || '—'}</strong>
             </div>
             <div>
+              <span>Fecha de último pago</span>
+              <strong>{fechaTexto(fechaUltimoPago(detalle.pagos)) || '—'}</strong>
+            </div>
+            <div>
               <span>Estado</span>
               <strong className={claseEstado(detalle.estado)}>{etiquetaEstado(detalle.estado)}</strong>
             </div>
@@ -550,17 +564,6 @@ export function ValidarSuscripcionesScreen({
                         <strong>{planes[pago.idPlanSuscripcion] || pago.periodoVigencia}</strong>
                         <span className={estado.clase}>{estado.texto}</span>
                       </header>
-                      <label className="check pago-seleccion">
-                        <input
-                          type="checkbox"
-                          checked={seleccionado}
-                          onChange={() => {
-                            setIdPagoSeleccionado(pago.id)
-                            setErrorRechazo(null)
-                          }}
-                        />
-                        Seleccionar para validar o rechazar
-                      </label>
                       <dl>
                         <div><dt>Fecha</dt><dd>{fechaTexto(pago.fechaCreacion) || '—'}</dd></div>
                         <div><dt>Periodo</dt><dd>{etiquetaPeriodo(pago.periodoVigencia)}</dd></div>
