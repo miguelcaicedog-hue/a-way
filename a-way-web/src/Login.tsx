@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import logoSistema from './assets/logo-sistema.png'
 import { AppFooter } from './AppFooter'
 import { SegundoFactorLogin } from './SegundoFactorLogin'
@@ -102,6 +102,13 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
   const [pendienteSegundoFactor, setPendienteSegundoFactor] = useState(false)
   const [codigoSegundoFactor, setCodigoSegundoFactor] = useState('')
   const [respaldoSegundoFactor, setRespaldoSegundoFactor] = useState(false)
+  const claveRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (paso === 'clave' && !pendienteSegundoFactor && !olvide && !suscripcion) {
+      claveRef.current?.focus()
+    }
+  }, [paso, pendienteSegundoFactor, olvide, suscripcion])
 
   function aplicarPerfilIngreso(siguiente: ProfileIngreso) {
     setPassword('')
@@ -462,6 +469,7 @@ export function LoginScreen({ onIngreso }: { onIngreso: (profile: ProfileIngreso
             <label>
               Clave
               <input
+                ref={claveRef}
                 name="password"
                 type="password"
                 autoComplete="current-password"
