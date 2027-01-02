@@ -29,6 +29,16 @@ public class ClaveService {
         return vista(vigente());
     }
 
+    @Transactional(readOnly = true)
+    public void exigirActual(String clave) {
+        String username = SecurityContextHolder.getContext().getAuthentication().getName();
+        AppUser user = users.findWithMembershipsByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (!coincide(user, clave)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave actual no es correcta");
+        }
+    }
+
     @Transactional
     public void cambiar(ClaveViews.CambioRequest request) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -36,13 +46,7 @@ public class ClaveService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         String actual = request.getActual() == null ? "" : request.getActual();
         String nueva = request.getNueva() == null ? "" : request.getNueva();
-        boolean claveNormal = user.getPasswordHash() != null && passwords.matches(actual, user.getPasswordHash());
-        boolean claveTemporal = user.isClaveTemporal()
-                && user.getHashClaveTemporal() != null
-                && user.getFechaVenceClaveTemporal() != null
-                && user.getFechaVenceClaveTemporal().isAfter(OffsetDateTime.now())
-                && passwords.matches(actual, user.getHashClaveTemporal());
-        if (!claveNormal && !claveTemporal) {
+        if (!coincide(user, actual)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave actual no es correcta");
         }
         List<String> faltan = faltantes(nueva, vigente());
@@ -64,6 +68,17 @@ public class ClaveService {
         if (!faltan.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(" ", faltan));
         }
+    }
+
+    private boolean coincide(AppUser user, String clave) {
+        String actual = clave == null ? "" : clave;
+        boolean claveNormal = user.getPasswordHash() != null && passwords.matches(actual, user.getPasswordHash());
+        boolean claveTemporal = user.isClaveTemporal()
+                && user.getHashClaveTemporal() != null
+                && user.getFechaVenceClaveTemporal() != null
+                && user.getFechaVenceClaveTemporal().isAfter(OffsetDateTime.now())
+                && passwords.matches(actual, user.getHashClaveTemporal());
+        return claveNormal || claveTemporal;
     }
 
     public List<String> faltantes(String clave, PoliticaClave politica) {

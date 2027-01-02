@@ -3,6 +3,7 @@ package com.away.core.auth;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -29,6 +31,7 @@ class FuncionalidadSegundoFactorServiceTest {
     private AppUserRepository users;
     private UsuarioLeagueRepository leagues;
     private SegundoFactorService segundoFactor;
+    private ClaveService claves;
     private FuncionalidadSegundoFactorService service;
     private final java.util.ArrayList<RolFuncionalidadSegundoFactor> guardadas = new java.util.ArrayList<RolFuncionalidadSegundoFactor>();
 
@@ -39,7 +42,8 @@ class FuncionalidadSegundoFactorServiceTest {
         users = mock(AppUserRepository.class);
         leagues = mock(UsuarioLeagueRepository.class);
         segundoFactor = mock(SegundoFactorService.class);
-        service = new FuncionalidadSegundoFactorService(asignaciones, funcionalidades, users, leagues, segundoFactor);
+        claves = mock(ClaveService.class);
+        service = new FuncionalidadSegundoFactorService(asignaciones, funcionalidades, users, leagues, segundoFactor, claves);
         AppUser master = new AppUser();
         master.setUsername("master");
         master.setMaster(true);
@@ -63,7 +67,7 @@ class FuncionalidadSegundoFactorServiceTest {
     @Test
     void masterSeGuardaSinLiga() {
         List<FuncionalidadSegundoFactorService.ItemView> vista = service.guardar(
-                null, "MASTER", Collections.singletonList("canchas:guardar"));
+                null, "MASTER", Collections.singletonList("canchas:guardar"), "clave-correcta");
 
         assertFalse(vista.isEmpty());
         FuncionalidadSegundoFactorService.ItemView guardar = vista.stream()
@@ -71,6 +75,19 @@ class FuncionalidadSegundoFactorServiceTest {
                 .findFirst()
                 .orElseThrow(AssertionError::new);
         assertTrue(guardar.isExigido());
+    }
+
+    @Test
+    void claveIncorrectaNoGuarda() {
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave actual no es correcta"))
+                .when(claves).exigirActual("mala");
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.guardar(null, "MASTER", Collections.singletonList("canchas:guardar"), "mala"));
+
+        assertEquals(400, error.getStatus().value());
+        assertEquals("La clave actual no es correcta", error.getReason());
+        assertTrue(guardadas.isEmpty());
     }
 
     @Test

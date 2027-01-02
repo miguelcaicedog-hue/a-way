@@ -30,17 +30,20 @@ public class FuncionalidadSegundoFactorService {
     private final AppUserRepository users;
     private final UsuarioLeagueRepository leagues;
     private final SegundoFactorService segundoFactor;
+    private final ClaveService claves;
 
     public FuncionalidadSegundoFactorService(RolFuncionalidadSegundoFactorRepository asignaciones,
                                              RolFuncionalidadRepository funcionalidades,
                                              AppUserRepository users,
                                              UsuarioLeagueRepository leagues,
-                                             SegundoFactorService segundoFactor) {
+                                             SegundoFactorService segundoFactor,
+                                             ClaveService claves) {
         this.asignaciones = asignaciones;
         this.funcionalidades = funcionalidades;
         this.users = users;
         this.leagues = leagues;
         this.segundoFactor = segundoFactor;
+        this.claves = claves;
     }
 
     @Transactional(readOnly = true)
@@ -61,8 +64,9 @@ public class FuncionalidadSegundoFactorService {
     }
 
     @Transactional
-    public List<ItemView> guardar(UUID leagueId, String rol, List<String> exigidos) {
+    public List<ItemView> guardar(UUID leagueId, String rol, List<String> exigidos, String clave) {
         String actor = exigirMaster();
+        claves.exigirActual(clave);
         String normalizado = rol(rol);
         UUID liga = ligaDeRol(normalizado, leagueId);
         Set<String> activos = new HashSet<String>();

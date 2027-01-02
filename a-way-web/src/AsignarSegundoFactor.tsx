@@ -234,6 +234,9 @@ export function AsignarSegundoFactorScreen({ profile, leagueId }: { profile: Pro
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [pidiendoClave, setPidiendoClave] = useState(false)
+  const [clave, setClave] = useState('')
+  const [errorClave, setErrorClave] = useState<string | null>(null)
 
   useEffect(() => {
     if (!profile.master) {
@@ -304,7 +307,7 @@ export function AsignarSegundoFactorScreen({ profile, leagueId }: { profile: Pro
     setAviso(null)
   }
 
-  async function guardar(event: FormEvent) {
+  function guardar(event: FormEvent) {
     event.preventDefault()
     if (rol !== 'MASTER' && !leagueId) {
       setError('Selecciona una liga.')
@@ -312,19 +315,42 @@ export function AsignarSegundoFactorScreen({ profile, leagueId }: { profile: Pro
     }
     setError(null)
     setAviso(null)
+    setClave('')
+    setErrorClave(null)
+    setPidiendoClave(true)
+  }
+
+  async function confirmarClave(event: FormEvent) {
+    event.preventDefault()
+    if (!clave) {
+      setErrorClave('La clave es obligatoria')
+      return
+    }
+    setErrorClave(null)
     setGuardando(true)
     try {
       const items = await api<ItemApi[]>('/api/funcionalidades-segundo-factor', {
         method: 'PUT',
-        body: JSON.stringify({ leagueId: rol === 'MASTER' ? null : leagueId, rol, exigidos: [...exigidas] }),
+        body: JSON.stringify({ leagueId: rol === 'MASTER' ? null : leagueId, rol, exigidos: [...exigidas], clave }),
       })
       setExigidas(new Set(items.filter((item) => item.exigido).map((item) => item.codigo)))
+      setClave('')
+      setPidiendoClave(false)
       setAviso('Segundo factor guardado')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo guardar el segundo factor')
+      setErrorClave(reason instanceof Error ? reason.message : 'No se pudo guardar el segundo factor')
     } finally {
       setGuardando(false)
     }
+  }
+
+  function cancelarClave() {
+    if (guardando) {
+      return
+    }
+    setClave('')
+    setErrorClave(null)
+    setPidiendoClave(false)
   }
 
   if (!profile.master) {
@@ -384,6 +410,23 @@ export function AsignarSegundoFactorScreen({ profile, leagueId }: { profile: Pro
         </div>
         <button type="submit" disabled={guardando}>Guardar</button>
       </form>
+      {pidiendoClave && (
+        <div className="modal-fondo" role="presentation">
+          <form className="modal" role="dialog" aria-modal="true" aria-labelledby="clave-segundo-factor-titulo" onSubmit={confirmarClave}>
+            <h2 id="clave-segundo-factor-titulo">Confirmar clave</h2>
+            <p>Ingresa tu clave para guardar el cambio.</p>
+            <label>
+              Clave
+              <input type="password" value={clave} autoFocus autoComplete="current-password" onChange={(event) => setClave(event.target.value)} />
+            </label>
+            {errorClave && <p className="down">{errorClave}</p>}
+            <div className="actions">
+              <button type="submit" disabled={guardando || clave === ''}>Continuar</button>
+              <button type="button" className="ghost" disabled={guardando} onClick={cancelarClave}>Cancelar</button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   )
 }
