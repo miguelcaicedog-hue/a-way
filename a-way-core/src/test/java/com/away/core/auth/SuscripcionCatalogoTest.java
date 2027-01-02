@@ -51,12 +51,12 @@ class SuscripcionCatalogoTest {
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221/pagos/66666666-6666-6666-6666-666666666661/rechazar",
                         null));
         assertEquals("Proceso", FuncionalidadCatalog.buscar("validar-suscripciones:rechazar").getCategoria());
-        assertEquals("Rechazar recibo", FuncionalidadCatalog.buscar("validar-suscripciones:rechazar").getEtiqueta());
+        assertEquals("Rechazar", FuncionalidadCatalog.buscar("validar-suscripciones:rechazar").getEtiqueta());
         assertEquals(List.of("validar-suscripciones:ampliar"),
                 FuncionalidadCatalog.funcionalidadesDeRuta("POST",
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221/ampliar", null));
         assertEquals("Proceso", FuncionalidadCatalog.buscar("validar-suscripciones:validar").getCategoria());
-        assertEquals("Validar recibo", FuncionalidadCatalog.buscar("validar-suscripciones:validar").getEtiqueta());
+        assertEquals("Validado", FuncionalidadCatalog.buscar("validar-suscripciones:validar").getEtiqueta());
         assertEquals("validar-suscripciones", FuncionalidadCatalog.buscar("validar-suscripciones:validar").getOpcion());
         assertEquals("Proceso", FuncionalidadCatalog.buscar("validar-suscripciones:ampliar").getCategoria());
         assertEquals("Ampliar vigencia", FuncionalidadCatalog.buscar("validar-suscripciones:ampliar").getEtiqueta());
@@ -71,7 +71,7 @@ class SuscripcionCatalogoTest {
                 FuncionalidadCatalog.funcionalidadesDeRuta("POST",
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221/activar", null));
         assertEquals("Mantenimiento", FuncionalidadCatalog.buscar("validar-suscripciones:inactivar").getCategoria());
-        assertEquals("Inactivar", FuncionalidadCatalog.buscar("validar-suscripciones:inactivar").getEtiqueta());
+        assertEquals("Inactivar suscripción", FuncionalidadCatalog.buscar("validar-suscripciones:inactivar").getEtiqueta());
         assertEquals("Mantenimiento", FuncionalidadCatalog.buscar("validar-suscripciones:activar").getCategoria());
         assertEquals("Activar", FuncionalidadCatalog.buscar("validar-suscripciones:activar").getEtiqueta());
         assertEquals("validar-suscripciones",

@@ -44,10 +44,10 @@ public final class FuncionalidadCatalog {
         mantenimiento(items, "planes-suscripcion", "Guardar", "Editar", "Inactivar");
         items.add(item("validar-suscripciones:recibo", "validar-suscripciones", "Modal", "Ver recibo"));
         items.add(item("validar-suscripciones:detalle", "validar-suscripciones", "Modal", "Ver detalle"));
-        items.add(item("validar-suscripciones:validar", "validar-suscripciones", "Proceso", "Validar recibo"));
-        items.add(item("validar-suscripciones:rechazar", "validar-suscripciones", "Proceso", "Rechazar recibo"));
+        items.add(item("validar-suscripciones:validar", "validar-suscripciones", "Proceso", "Validado"));
+        items.add(item("validar-suscripciones:rechazar", "validar-suscripciones", "Proceso", "Rechazar"));
         items.add(item("validar-suscripciones:ampliar", "validar-suscripciones", "Proceso", "Ampliar vigencia"));
-        items.add(item("validar-suscripciones:inactivar", "validar-suscripciones", "Mantenimiento", "Inactivar"));
+        items.add(item("validar-suscripciones:inactivar", "validar-suscripciones", "Mantenimiento", "Inactivar suscripción"));
         items.add(item("validar-suscripciones:activar", "validar-suscripciones", "Mantenimiento", "Activar"));
         items.add(item("pago-suscripcion:pagar", "pago-suscripcion", "Proceso", "Pagar"));
         items.add(item("pago-suscripcion:reemplazar", "pago-suscripcion", "Proceso", "Reemplazar recibo"));
