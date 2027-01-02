@@ -146,6 +146,7 @@ public class SuscripcionViews {
         private final String nombres;
         private final String cedula;
         private final String correo;
+        private final String telefono;
         private final String nombreLiga;
         private final String nombreUsuario;
         private final String metodoPago;
@@ -175,7 +176,7 @@ public class SuscripcionViews {
         private final List<PagoView> pagos;
 
         public SuscripcionView(UUID id, UUID idPlanSuscripcion, String nombres, String cedula, String correo,
-                               String nombreLiga, String nombreUsuario, String metodoPago, BigDecimal precio,
+                               String telefono, String nombreLiga, String nombreUsuario, String metodoPago, BigDecimal precio,
                                String periodoVigencia, String reciboTipo, String reciboNombre,
                                String numeroComprobante, BigDecimal montoDeclarado, UUID idUsuario,
                                UUID idLiga, boolean reciboValidado, OffsetDateTime fechaValidacion,
@@ -189,6 +190,7 @@ public class SuscripcionViews {
             this.nombres = nombres;
             this.cedula = cedula;
             this.correo = correo;
+            this.telefono = telefono;
             this.nombreLiga = nombreLiga;
             this.nombreUsuario = nombreUsuario;
             this.metodoPago = metodoPago;
@@ -236,6 +238,10 @@ public class SuscripcionViews {
 
         public String getCorreo() {
             return correo;
+        }
+
+        public String getTelefono() {
+            return telefono;
         }
 
         public String getNombreLiga() {

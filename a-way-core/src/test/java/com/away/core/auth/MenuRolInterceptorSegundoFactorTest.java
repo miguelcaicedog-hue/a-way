@@ -33,7 +33,7 @@ class MenuRolInterceptorSegundoFactorTest {
         funcionalidades = mock(FuncionalidadRolService.class);
         users = mock(AppUserRepository.class);
         olvideClave = mock(OlvideClaveService.class);
-        interceptor = new MenuRolInterceptor(menus, funcionalidades, users, olvideClave);
+        interceptor = new MenuRolInterceptor(menus, funcionalidades, mock(FuncionalidadSegundoFactorService.class), users, olvideClave);
 
         user = new AppUser();
         user.setId(UUID.fromString("22222222-2222-2222-2222-222222222223"));

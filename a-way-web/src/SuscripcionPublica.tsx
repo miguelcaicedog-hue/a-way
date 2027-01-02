@@ -104,6 +104,7 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
   const [nombres, setNombres] = useState('')
   const [cedula, setCedula] = useState('')
   const [correo, setCorreo] = useState('')
+  const [telefono, setTelefono] = useState('')
   const [nombreLiga, setNombreLiga] = useState('')
   const [nombreUsuario, setNombreUsuario] = useState('')
   const [password, setPassword] = useState('')
@@ -192,8 +193,8 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
   function continuarDatos(event: FormEvent) {
     event.preventDefault()
     setError(null)
-    if (!nombres.trim() || !cedula.trim() || !correo.trim()) {
-      setError('Nombres, cédula y correo son obligatorios')
+    if (!nombres.trim() || !cedula.trim() || !correo.trim() || !telefono.trim()) {
+      setError('Nombres, cédula, correo y teléfono son obligatorios')
       return
     }
     setPaso('liga')
@@ -260,6 +261,7 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
       body.append('nombres', nombres.trim())
       body.append('cedula', cedula.trim())
       body.append('correo', correo.trim())
+      body.append('telefono', telefono.trim())
       body.append('nombreLiga', nombreLiga.trim().toLocaleUpperCase('es'))
       body.append('nombreUsuario', nombreUsuario.trim().toLocaleLowerCase('es'))
       body.append('password', password)
@@ -403,6 +405,10 @@ export function SuscripcionPublica({ onVolver }: { onVolver: () => void }) {
           <label>
             Correo
             <input type="email" value={correo} maxLength={255} required onChange={(event) => setCorreo(event.target.value)} />
+          </label>
+          <label>
+            Número de teléfono
+            <input value={telefono} maxLength={30} required onChange={(event) => setTelefono(event.target.value)} />
           </label>
           {error && <p className="down">{error}</p>}
           <button type="submit">Continuar</button>

@@ -41,6 +41,7 @@ public class SuscripcionController {
                                                @RequestParam String nombres,
                                                @RequestParam String cedula,
                                                @RequestParam String correo,
+                                               @RequestParam String telefono,
                                                @RequestParam String nombreLiga,
                                                @RequestParam String nombreUsuario,
                                                @RequestParam String password,
@@ -48,7 +49,7 @@ public class SuscripcionController {
                                                @RequestParam String numeroComprobante,
                                                @RequestParam String montoDeclarado,
                                                @RequestParam("recibo") MultipartFile recibo) {
-        return suscripciones.iniciar(idPlanSuscripcion, nombres, cedula, correo, nombreLiga, nombreUsuario,
+        return suscripciones.iniciar(idPlanSuscripcion, nombres, cedula, correo, telefono, nombreLiga, nombreUsuario,
                 password, metodoPago, numeroComprobante, montoDeclarado, recibo);
     }
 

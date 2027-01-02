@@ -4,6 +4,8 @@ import './App.css'
 import { api, fijarLigaSeleccionada } from './api'
 import { fijarFuncionalidades, puedeFuncionalidad } from './funcionalidades'
 import { FuncionalidadesRolesScreen } from './FuncionalidadesRoles'
+import { AsignarSegundoFactorScreen } from './AsignarSegundoFactor'
+import { DialogoSegundoFactor } from './DialogoSegundoFactor'
 import { ArbitrosScreen } from './Arbitros'
 import { CategoryScreen, EditionScreen, LeagueScreen, PlayerScreen, TeamScreen } from './Catalog'
 import { CalendarioScreen } from './Calendario'
@@ -308,12 +310,14 @@ function App() {
     if (profile.master) {
       fijarFuncionalidades(true)
       setLigaOpciones(leagueId)
+      void api<string[]>('/api/funcionalidades-segundo-factor/mias').catch(() => undefined)
       return
     }
     let cancelled = false
     Promise.all([
       api<string[]>(`/api/menu-roles/opciones?leagueId=${leagueId}`),
       api<string[]>(`/api/funcionalidades-roles/mias?leagueId=${leagueId}`),
+      api<string[]>(`/api/funcionalidades-segundo-factor/mias?leagueId=${leagueId}`),
     ])
       .then(([opciones, funcionalidades]) => {
         if (cancelled) {
@@ -692,7 +696,7 @@ function App() {
           </button>
           </div>
         </header>
-        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'usuarios-liga' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'cambio-clave' || section === 'segundo-factor' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' || section === 'usuarios-liga' ? ' usuarios' : ''}${section === 'pago-suscripcion' ? ' pago-suscripcion' : ''}`}>
+        <main className={`workspace${section === 'ligas' || section === 'ediciones' || section === 'categorias' || section === 'calendario' || section === 'horarios' || section === 'resultados' || section === 'goles' || section === 'tabla' || section === 'suspensiones' || section === 'usuarios' || section === 'usuarios-liga' || section === 'menu-roles' || section === 'funcionalidades-roles' || section === 'asignar-segundo-factor' || section === 'cambio-clave' || section === 'segundo-factor' ? ' estrecho' : ''}${section === 'inicio' ? ' inicio' : ''}${section === 'resultados' ? ' resultados' : ''}${section === 'usuarios' || section === 'usuarios-liga' ? ' usuarios' : ''}${section === 'pago-suscripcion' ? ' pago-suscripcion' : ''}`}>
         <h1>
           <IconoMenu nombre={current.label} />
           {current.label}
@@ -799,11 +803,13 @@ function App() {
         {section === 'pago-suscripcion' && <PagoSuscripcionScreen />}
         {section === 'menu-roles' && <MenuRolesScreen profile={profile} leagueId={leagueId} />}
         {section === 'funcionalidades-roles' && <FuncionalidadesRolesScreen profile={profile} leagueId={leagueId} />}
+        {section === 'asignar-segundo-factor' && <AsignarSegundoFactorScreen profile={profile} leagueId={leagueId} />}
         {section === 'cambio-clave' && <CambioClaveScreen />}
         {section === 'segundo-factor' && <SegundoFactorScreen />}
       </main>
       </div>
     </div>
+    <DialogoSegundoFactor />
     <AppFooter className="pie" />
     </div>
   )

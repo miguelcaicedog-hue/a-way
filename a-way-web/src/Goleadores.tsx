@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, encabezadoLiga } from './api'
+import { api, encabezadoLiga, fetchAutorizado } from './api'
 import { puedeFuncionalidad } from './funcionalidades'
 import { aDia, FechaCampo } from './Fecha'
 import { BotonDescargarImagen, IconoPdf } from './DescargarImagen'
@@ -177,7 +177,7 @@ export function GoleadoresScreen({ editionId, leagueId }: { editionId: string; l
       if (filtroCamisa.trim()) params.set('numero', filtroCamisa.trim())
       if (filtroNombre.trim()) params.set('nombre', filtroNombre.trim())
       const ruta = detalle ? '/api/reportes/goleadores/detalle' : '/api/reportes/goleadores'
-      const response = await fetch(`${ruta}?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
+      const response = await fetchAutorizado(`${ruta}?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')

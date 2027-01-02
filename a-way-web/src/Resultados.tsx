@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, encabezadoLiga } from './api'
+import { api, encabezadoLiga, fetchAutorizado } from './api'
 import { puedeFuncionalidad } from './funcionalidades'
 import { FechaCampo } from './Fecha'
 import { PartidoModal } from './PartidoModal'
@@ -203,7 +203,7 @@ export function ResultadosScreen({ editionId, leagueId }: { editionId: string; l
     try {
       const params = new URLSearchParams({ editionId, fecha })
       if (categoryId) params.set('categoryId', categoryId)
-      const response = await fetch(`/api/reportes/tarjetas-suspensiones?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
+      const response = await fetchAutorizado(`/api/reportes/tarjetas-suspensiones?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -229,7 +229,7 @@ export function ResultadosScreen({ editionId, leagueId }: { editionId: string; l
     try {
       const params = new URLSearchParams({ editionId, fecha })
       if (categoryId) params.set('categoryId', categoryId)
-      const response = await fetch(`/api/reportes/cobros?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
+      const response = await fetchAutorizado(`/api/reportes/cobros?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')
@@ -270,7 +270,7 @@ export function ResultadosScreen({ editionId, leagueId }: { editionId: string; l
     try {
       const params = new URLSearchParams({ editionId, fecha })
       if (categoryId) params.set('categoryId', categoryId)
-      const response = await fetch(`/api/reportes/pago-arbitros?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
+      const response = await fetchAutorizado(`/api/reportes/pago-arbitros?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')

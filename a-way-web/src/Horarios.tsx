@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, encabezadoLiga } from './api'
+import { api, encabezadoLiga, fetchAutorizado } from './api'
 import { FechaCampo } from './Fecha'
 import { BotonDescargarImagen, IconoPdf } from './DescargarImagen'
 import { puedeFuncionalidad } from './funcionalidades'
@@ -187,7 +187,7 @@ export function HorariosScreen({ profile, editionId, leagueId }: { profile: Prof
       const params = new URLSearchParams({ editionId, orden })
       if (categoryId) params.set('categoryId', categoryId)
       if (fecha) params.set('fecha', fecha)
-      const response = await fetch(`/api/reportes/horarios?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
+      const response = await fetchAutorizado(`/api/reportes/horarios?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')

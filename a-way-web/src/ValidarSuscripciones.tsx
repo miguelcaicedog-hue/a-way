@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api } from './api'
+import { api, fetchAutorizado } from './api'
 import { FechaCampo } from './Fecha'
 import { puedeFuncionalidad } from './funcionalidades'
 
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
 
 type Profile = {
   master: boolean
@@ -43,6 +42,7 @@ type Suscripcion = {
   nombres: string
   cedula: string
   correo: string
+  telefono: string
   nombreLiga: string
   nombreUsuario: string
   periodoVigencia: string
@@ -197,6 +197,7 @@ function normalizar(row: Record<string, unknown>): Suscripcion {
     nombres: texto(row.nombres ?? row.displayName),
     cedula: texto(row.cedula),
     correo: texto(row.correo ?? row.email),
+    telefono: texto(row.telefono),
     nombreLiga: texto(row.nombreLiga ?? row.liga),
     idPlanSuscripcion: texto(row.idPlanSuscripcion),
     nombreUsuario: texto(row.nombreUsuario ?? row.username),
@@ -325,7 +326,7 @@ export function ValidarSuscripcionesScreen({
   async function abrirRecibo(ruta: string, tipo: string, nombre: string) {
     setError(null)
     try {
-      const response = await fetch(`${apiBase}${ruta}`, { credentials: 'include' })
+      const response = await fetchAutorizado(ruta, { credentials: 'include' })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo abrir el recibo' }))
         throw new Error(typeof body.error === 'string' ? body.error : 'No se pudo abrir el recibo')
@@ -514,6 +515,7 @@ export function ValidarSuscripcionesScreen({
           <tr>
             <th>Liga</th>
             <th>Correo</th>
+            <th>Teléfono</th>
             <th>Plan</th>
             <th>Fecha de suscripción</th>
             <th>Fecha de vigencia</th>
@@ -526,6 +528,7 @@ export function ValidarSuscripcionesScreen({
             <tr key={row.id}>
               <td>{row.nombreLiga}</td>
               <td>{row.correo}</td>
+              <td>{row.telefono || '—'}</td>
               <td>{nombrePlan(row)}</td>
               <td>{fechaTexto(row.fechaCreacion)}</td>
               <td>{fechaVigenciaTexto(row.validUntil) || '—'}</td>
@@ -537,7 +540,7 @@ export function ValidarSuscripcionesScreen({
               </td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={7}>No hay suscripciones.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={8}>No hay suscripciones.</td></tr>}
         </tbody>
       </table>
       {detalle && (
@@ -549,12 +552,12 @@ export function ValidarSuscripcionesScreen({
               <strong>{dato(detalle.nombreLiga)}</strong>
             </div>
             <div>
-              <span>Último plan</span>
-              <strong>{nombrePlan(detalle)} · {etiquetaPeriodo(detalle.periodoVigencia)}</strong>
-            </div>
-            <div>
               <span>Fecha de suscripción</span>
               <strong>{fechaTexto(detalle.fechaCreacion) || '—'}</strong>
+            </div>
+            <div>
+              <span>Último plan</span>
+              <strong>{nombrePlan(detalle)}</strong>
             </div>
             <div>
               <span>Fecha de último pago</span>
@@ -584,6 +587,7 @@ export function ValidarSuscripcionesScreen({
                 <div><dt>Cédula</dt><dd>{dato(detalle.cedula)}</dd></div>
                 <div><dt>Nombre</dt><dd>{dato(detalle.nombres)}</dd></div>
                 <div><dt>Usuario</dt><dd>{dato(detalle.nombreUsuario)}</dd></div>
+                <div><dt>Teléfono</dt><dd>{dato(detalle.telefono)}</dd></div>
               </dl>
             </section>
           </div>

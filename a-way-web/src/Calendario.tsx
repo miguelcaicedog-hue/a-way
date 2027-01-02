@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { api, encabezadoLiga } from './api'
+import { api, encabezadoLiga, fetchAutorizado } from './api'
 import { FechaCampo } from './Fecha'
 import { IconoPdf } from './DescargarImagen'
 import { puedeFuncionalidad } from './funcionalidades'
@@ -175,7 +175,7 @@ export function CalendarioScreen({
     const body = new FormData()
     body.append('archivo', file)
     try {
-      const response = await fetch(`/api/calendario/cargar?categoryId=${categoryId}&groupId=${grupoActual}`, {
+      const response = await fetchAutorizado(`/api/calendario/cargar?categoryId=${categoryId}&groupId=${grupoActual}`, {
         method: 'POST',
         credentials: 'include',
         headers: encabezadoLiga(),
@@ -201,7 +201,7 @@ export function CalendarioScreen({
       if (verTodos) params.set('todos', 'true')
       else if (grupoActual) params.set('groupId', grupoActual)
       if (fechaDesde) params.set('desde', fechaDesde)
-      const response = await fetch(`/api/reportes/calendario?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
+      const response = await fetchAutorizado(`/api/reportes/calendario?${params.toString()}`, { credentials: 'include', headers: encabezadoLiga() })
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'No se pudo descargar el PDF' }))
         throw new Error(body.error ?? 'No se pudo descargar el PDF')

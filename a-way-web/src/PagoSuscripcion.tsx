@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, encabezadoLiga } from './api'
+import { api, encabezadoLiga, fetchAutorizado } from './api'
 import { FechaCampo } from './Fecha'
 import { puedeFuncionalidad } from './funcionalidades'
 
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
 
 type PlanPublico = {
   id: string
@@ -175,7 +174,7 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   async function verRecibo(pago: HistorialPago) {
     setError(null)
     try {
-      const response = await fetch(`${apiBase}/api/suscripciones/mia/pagos/${pago.id}/recibo`, {
+      const response = await fetchAutorizado(`/api/suscripciones/mia/pagos/${pago.id}/recibo`, {
         credentials: 'include',
         headers: encabezadoLiga(),
       })
@@ -216,7 +215,7 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
       body.append('numeroComprobante', numeroComprobante.trim())
       body.append('montoDeclarado', montoDeclarado.trim().replace(',', '.'))
       body.append('recibo', recibo as File)
-      const response = await fetch(`${apiBase}${ruta}`, {
+      const response = await fetchAutorizado(ruta, {
         method,
         credentials: 'include',
         headers: encabezadoLiga(),

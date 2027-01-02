@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { api, encabezadoLiga } from './api'
+import { api, encabezadoLiga, fetchAutorizado } from './api'
 import { useFocoEdicion } from './foco'
 import { puedeFuncionalidad } from './funcionalidades'
 
@@ -182,7 +182,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
     const body = new FormData()
     body.append('archivo', file)
     try {
-      const response = await fetch(`/api/inscripciones?leagueId=${leagueId}&editionId=${editionId}`, {
+      const response = await fetchAutorizado(`/api/inscripciones?leagueId=${leagueId}&editionId=${editionId}`, {
         method: 'POST',
         credentials: 'include',
         headers: encabezadoLiga(),
@@ -265,7 +265,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
       body.append('foto', fotoJugador)
     }
     try {
-      const response = await fetch(`/api/inscripciones/jugadores/${editor.id}`, {
+      const response = await fetchAutorizado(`/api/inscripciones/jugadores/${editor.id}`, {
         method: 'PUT',
         credentials: 'include',
         headers: encabezadoLiga(),
@@ -305,6 +305,7 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
       try {
         const acceso = await api<{ acceso: boolean; mensaje: string | null }>(`/api/inscripciones/${detalle.id}/acceso-fotos`, {
           method: 'POST',
+          headers: { 'X-Funcionalidad': 'inscripciones:procesar' },
           body: JSON.stringify({ equipoIds: pendientes.map((equipo) => equipo.id) }),
         })
         if (!acceso.acceso) {
@@ -326,7 +327,10 @@ export function InscripcionScreen({ profile, leagueId, editionId }: { profile: P
       for (let index = 0; index < pendientes.length; index += 1) {
         const equipo = pendientes[index]
         setProgreso({ hecho: index, total: pendientes.length, nombre: equipo.nombreEquipo })
-        const saved = await api<Equipo>(`/api/inscripciones/equipos/${equipo.id}/procesar`, { method: 'POST' })
+        const saved = await api<Equipo>(`/api/inscripciones/equipos/${equipo.id}/procesar`, {
+          method: 'POST',
+          headers: { 'X-Funcionalidad': forzar ? 'inscripciones:procesar-forzado' : 'inscripciones:procesar' },
+        })
         setDetalle((current) => current && ({
           ...current,
           equipos: current.equipos.map((item) => item.id === saved.id ? saved : item),
