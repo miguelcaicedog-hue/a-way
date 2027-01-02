@@ -72,6 +72,11 @@ public class SuscripcionController {
         return suscripciones.historialPagos();
     }
 
+    @GetMapping("/mia/pagos/{idPago}/recibo")
+    public ResponseEntity<byte[]> reciboPagoMio(@PathVariable UUID idPago) {
+        return archivoRecibo(suscripciones.reciboPagoMio(idPago));
+    }
+
     @PostMapping(value = "/mia/pagos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public SuscripcionViews.MiaView pagar(@RequestParam UUID idPlanSuscripcion,
