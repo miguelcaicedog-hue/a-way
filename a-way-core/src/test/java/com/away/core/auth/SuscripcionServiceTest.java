@@ -24,6 +24,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -438,6 +439,50 @@ class SuscripcionServiceTest {
         assertEquals(hoy, liga.getValidFrom());
         assertEquals(hoy.plusMonths(1), liga.getValidUntil());
         assertTrue(nuevo.isVigenciaAmpliada());
+    }
+
+    @Test
+    void masterRegistraPagoEfectivoValidadoYAmpliaVigencia() {
+        autenticarMaster();
+        Suscripcion suscripcion = suscripcionMia();
+        suscripcion.setCorreo("ana@correo.com");
+        suscripcion.setNombres("Ana Pérez");
+        suscripcion.setNombreLiga("Liga Norte");
+        PagoSuscripcion pendiente = pagoPendiente();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcion));
+        when(pagos.buscarPorSuscripcion(SUSCRIPCION_ID)).thenReturn(Collections.singletonList(pendiente));
+        LocalDate hasta = LocalDate.now().plusDays(10);
+        League liga = ligaConVigencia(hasta);
+        when(leagues.findById(LIGA_ID)).thenReturn(Optional.of(liga));
+
+        SuscripcionViews.SuscripcionView vista = service.registrarPagoMaster(
+                SUSCRIPCION_ID, PLAN_ID, "EFECTIVO", null, "15.50", null);
+
+        ArgumentCaptor<PagoSuscripcion> guardado = ArgumentCaptor.forClass(PagoSuscripcion.class);
+        verify(pagos, org.mockito.Mockito.atLeastOnce()).save(guardado.capture());
+        PagoSuscripcion pago = guardado.getAllValues().get(0);
+        assertEquals("EFECTIVO", pago.getMetodoPago());
+        assertTrue(pago.isReciboValidado());
+        assertTrue(pago.isVigenciaAmpliada());
+        assertEquals("", pago.getNumeroComprobante());
+        assertNull(pago.getRecibo());
+        assertEquals("ACTIVO", suscripcion.getEstado());
+        assertEquals("EFECTIVO", suscripcion.getMetodoPago());
+        assertEquals(hasta.plusMonths(1), liga.getValidUntil());
+        assertEquals("ACTIVO", vista.getEstado());
+        verify(leagues).save(liga);
+        verify(correo).enviarPagoValidado(eq("ana@correo.com"), eq("Ana Pérez"), eq("Liga Norte"), anyString());
+    }
+
+    @Test
+    void masterRechazaTransferenciaSinRecibo() {
+        autenticarMaster();
+        when(suscripciones.findById(SUSCRIPCION_ID)).thenReturn(Optional.of(suscripcionMia()));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.registrarPagoMaster(SUSCRIPCION_ID, PLAN_ID, "TRANSFERENCIA", "TRX-001", "15.50", null));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        verify(pagos, never()).save(any(PagoSuscripcion.class));
+        verify(leagues, never()).save(any(League.class));
     }
 
     @Test

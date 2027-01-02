@@ -632,19 +632,21 @@ public class SuscripcionViews {
         private final String periodoVigencia;
         private final BigDecimal precio;
         private final String numeroComprobante;
+        private final String reciboNombre;
         private final BigDecimal montoDeclarado;
         private final String estadoPago;
         private final String motivoRechazo;
 
         public HistorialPagoView(UUID id, OffsetDateTime fechaCreacion, String nombrePlan, String periodoVigencia,
-                                 BigDecimal precio, String numeroComprobante, BigDecimal montoDeclarado,
-                                 String estadoPago, String motivoRechazo) {
+                                 BigDecimal precio, String numeroComprobante, String reciboNombre,
+                                 BigDecimal montoDeclarado, String estadoPago, String motivoRechazo) {
             this.id = id;
             this.fechaCreacion = fechaCreacion;
             this.nombrePlan = nombrePlan;
             this.periodoVigencia = periodoVigencia;
             this.precio = precio;
             this.numeroComprobante = numeroComprobante;
+            this.reciboNombre = reciboNombre;
             this.montoDeclarado = montoDeclarado;
             this.estadoPago = estadoPago;
             this.motivoRechazo = motivoRechazo;
@@ -672,6 +674,10 @@ public class SuscripcionViews {
 
         public String getNumeroComprobante() {
             return numeroComprobante;
+        }
+
+        public String getReciboNombre() {
+            return reciboNombre;
         }
 
         public BigDecimal getMontoDeclarado() {

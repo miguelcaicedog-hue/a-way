@@ -11,6 +11,9 @@ type Profile = {
 type Plan = {
   id: string
   nombre: string
+  periodoVigencia: string
+  precio: number
+  estado: string
 }
 
 type Pago = {
@@ -255,6 +258,14 @@ export function ValidarSuscripcionesScreen({
   const [filtroComprobantePago, setFiltroComprobantePago] = useState('')
   const [filtroFechaDesdePago, setFiltroFechaDesdePago] = useState('')
   const [filtroEstadoPago, setFiltroEstadoPago] = useState('')
+  const [catalogoPlanes, setCatalogoPlanes] = useState<Plan[]>([])
+  const [registrandoPago, setRegistrandoPago] = useState(false)
+  const [metodoPago, setMetodoPago] = useState('EFECTIVO')
+  const [idPlanPago, setIdPlanPago] = useState('')
+  const [montoPago, setMontoPago] = useState('')
+  const [comprobantePago, setComprobantePago] = useState('')
+  const [reciboPago, setReciboPago] = useState<File | null>(null)
+  const [errorPago, setErrorPago] = useState<string | null>(null)
 
   function url(liga: string, cedula: string, correo: string, estado: string) {
     const params = new URLSearchParams()
@@ -268,16 +279,32 @@ export function ValidarSuscripcionesScreen({
   function cargar(liga = filtroLiga, cedula = filtroCedula, correo = filtroCorreo, estado = filtroEstado) {
     return Promise.all([
       api<unknown>(url(liga, cedula, correo, estado)),
-      api<Plan[]>('/api/planes-suscripcion').catch(() => [] as Plan[]),
+      api<unknown>('/api/planes-suscripcion').catch(() => []),
     ]).then(([body, catalogo]) => {
       const lista = Array.isArray(body) ? body : []
       const siguientes = lista.map((item) => normalizar((item ?? {}) as Record<string, unknown>))
       setRows(siguientes)
+      const planesCatalogo = Array.isArray(catalogo) ? catalogo : []
       const nombres: Record<string, string> = {}
-      for (const plan of catalogo) {
-        nombres[plan.id] = plan.nombre
+      const activos: Plan[] = []
+      for (const item of planesCatalogo) {
+        const plan = (item ?? {}) as Record<string, unknown>
+        const id = texto(plan.id)
+        const nombre = texto(plan.nombre)
+        nombres[id] = nombre
+        const estado = texto(plan.estado)
+        if (!estado || estado === 'ACTIVO') {
+          activos.push({
+            id,
+            nombre,
+            periodoVigencia: texto(plan.periodoVigencia),
+            precio: Number(plan.precio ?? 0),
+            estado: estado || 'ACTIVO',
+          })
+        }
       }
       setPlanes(nombres)
+      setCatalogoPlanes(activos)
       setDetalle((actual) => {
         if (!actual) return actual
         return siguientes.find((item) => item.id === actual.id) ?? actual
@@ -377,6 +404,73 @@ export function ValidarSuscripcionesScreen({
       if (detalle?.id === row.id) await verDetalle(row)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'No se pudo validar el recibo')
+    } finally {
+      setOcupadoId(null)
+    }
+  }
+
+  function abrirRegistroPago() {
+    setMetodoPago('EFECTIVO')
+    setIdPlanPago('')
+    setMontoPago('')
+    setComprobantePago('')
+    setReciboPago(null)
+    setErrorPago(null)
+    setRegistrandoPago(true)
+  }
+
+  function cerrarRegistroPago() {
+    if (ocupadoId) {
+      return
+    }
+    setRegistrandoPago(false)
+    setErrorPago(null)
+  }
+
+  async function registrarPago(event: FormEvent) {
+    event.preventDefault()
+    if (!detalle) {
+      return
+    }
+    if (!idPlanPago) {
+      setErrorPago('Selecciona un plan')
+      return
+    }
+    if (!montoPago.trim()) {
+      setErrorPago('El monto declarado es obligatorio')
+      return
+    }
+    if (metodoPago === 'TRANSFERENCIA' && (!comprobantePago.trim() || !reciboPago)) {
+      setErrorPago('El número de comprobante y el recibo son obligatorios')
+      return
+    }
+    setErrorPago(null)
+    setOcupadoId(detalle.id)
+    try {
+      const body = new FormData()
+      body.append('idPlanSuscripcion', idPlanPago)
+      body.append('metodoPago', metodoPago)
+      body.append('montoDeclarado', montoPago.trim().replace(',', '.'))
+      if (metodoPago === 'TRANSFERENCIA') {
+        body.append('numeroComprobante', comprobantePago.trim())
+        if (reciboPago) {
+          body.append('recibo', reciboPago)
+        }
+      }
+      const response = await fetchAutorizado(`/api/suscripciones/${detalle.id}/pagos`, {
+        method: 'POST',
+        body,
+      })
+      const payload = await response.json().catch(() => ({})) as { error?: string }
+      if (!response.ok) {
+        throw new Error(typeof payload.error === 'string' ? payload.error : 'No se pudo registrar el pago')
+      }
+      setRegistrandoPago(false)
+      await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
+      onPendientesCambio?.()
+      await verDetalle(detalle)
+    } catch (reason) {
+      setErrorPago(reason instanceof Error ? reason.message : 'No se pudo registrar el pago')
     } finally {
       setOcupadoId(null)
     }
@@ -593,7 +687,14 @@ export function ValidarSuscripcionesScreen({
           </div>
 
           <section className="nuevo-pago-panel">
-            <h3>Pagos</h3>
+            <div className="actions">
+              <h3>Pagos</h3>
+              {puedeFuncionalidad('validar-suscripciones:registrar-pago') && (detalle.estado === 'ACTIVO' || detalle.estado === 'PENDIENTE') && (
+                <button type="button" disabled={ocupadoId === detalle.id} onClick={abrirRegistroPago}>
+                  Registrar pago
+                </button>
+              )}
+            </div>
             <div className="pagos-filtros">
               <label>
                 Número de comprobante
@@ -641,7 +742,7 @@ export function ValidarSuscripcionesScreen({
                           <dt>Comprobante</dt>
                           <dd className="comprobante-linea">
                             <span>{dato(pago.numeroComprobante)}</span>
-                            {puedeFuncionalidad('validar-suscripciones:recibo') && (
+                            {pago.reciboNombre && puedeFuncionalidad('validar-suscripciones:recibo') && (
                               <button type="button" className="icono-lupa" aria-label="Ver recibo" onClick={() => void verReciboPago(detalle, pago)}>
                                 <svg viewBox="0 0 24 24" aria-hidden="true">
                                   <circle cx="11" cy="11" r="6.5" />
@@ -698,6 +799,73 @@ export function ValidarSuscripcionesScreen({
             </div>
           </div>
         </section>
+      )}
+      {registrandoPago && detalle && (
+        <div className="modal-fondo" role="presentation" onClick={cerrarRegistroPago}>
+          <form
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="registrar-pago-titulo"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => void registrarPago(event)}
+          >
+            <h2 id="registrar-pago-titulo">Registrar pago</h2>
+            <label>
+              Método de pago
+              <select value={metodoPago} onChange={(event) => setMetodoPago(event.target.value)}>
+                <option value="EFECTIVO">Efectivo</option>
+                <option value="TRANSFERENCIA">Transferencia</option>
+              </select>
+            </label>
+            <fieldset className="nuevo-pago-paso">
+              <legend>Plan</legend>
+              {catalogoPlanes.length === 0 && <p>No hay planes activos.</p>}
+              <div className="nuevo-pago-planes">
+                {catalogoPlanes.map((plan) => (
+                  <label key={plan.id} className={idPlanPago === plan.id ? 'nuevo-pago-plan elegido' : 'nuevo-pago-plan'}>
+                    <input
+                      type="radio"
+                      name="plan-pago"
+                      value={plan.id}
+                      checked={idPlanPago === plan.id}
+                      onChange={() => {
+                        setIdPlanPago(plan.id)
+                        setMontoPago(precioTexto(plan.precio))
+                      }}
+                    />
+                    <span className="nuevo-pago-plan-nombre">{plan.nombre}</span>
+                    <span className="nuevo-pago-plan-periodo">{etiquetaPeriodo(plan.periodoVigencia)}</span>
+                    <strong>{precioTexto(plan.precio)}</strong>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label>
+              Monto declarado
+              <input value={montoPago} inputMode="decimal" onChange={(event) => setMontoPago(event.target.value)} />
+            </label>
+            {metodoPago === 'TRANSFERENCIA' && (
+              <>
+                <label>
+                  Número de comprobante
+                  <input value={comprobantePago} maxLength={80} onChange={(event) => setComprobantePago(event.target.value)} />
+                </label>
+                <label>
+                  Recibo de la transferencia
+                  <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setReciboPago(event.target.files?.[0] ?? null)} />
+                </label>
+              </>
+            )}
+            {errorPago && <p className="down">{errorPago}</p>}
+            <div className="actions">
+              {puedeFuncionalidad('validar-suscripciones:registrar-pago') && (
+                <button type="submit" disabled={ocupadoId === detalle.id}>Guardar</button>
+              )}
+              <button type="button" className="ghost" onClick={cerrarRegistroPago}>Cancelar</button>
+            </div>
+          </form>
+        </div>
       )}
       {rechazoPagoId && detalle && (
         <div className="modal-fondo" role="presentation" onClick={cerrarRechazo}>

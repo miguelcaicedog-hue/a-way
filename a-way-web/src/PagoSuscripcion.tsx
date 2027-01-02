@@ -33,6 +33,7 @@ type HistorialPago = {
   periodoVigencia: string
   precio: number
   numeroComprobante: string
+  reciboNombre: string
   montoDeclarado: number
   estadoPago: string
   motivoRechazo: string
@@ -460,12 +461,14 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
                       <dt>Comprobante</dt>
                       <dd className="comprobante-linea">
                         <span>{pago.numeroComprobante || '—'}</span>
-                        <button type="button" className="icono-lupa" aria-label="Ver recibo" onClick={() => void verRecibo(pago)}>
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="11" cy="11" r="6.5" />
-                            <path d="m16 16 4.5 4.5" />
-                          </svg>
-                        </button>
+                        {pago.reciboNombre && (
+                          <button type="button" className="icono-lupa" aria-label="Ver recibo" onClick={() => void verRecibo(pago)}>
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                              <circle cx="11" cy="11" r="6.5" />
+                              <path d="m16 16 4.5 4.5" />
+                            </svg>
+                          </button>
+                        )}
                       </dd>
                     </div>
                     <div><dt>Monto declarado en pago</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>

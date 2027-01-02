@@ -40,13 +40,13 @@ public class PagoSuscripcion {
     private BigDecimal montoDeclarado;
 
     @Basic(fetch = FetchType.LAZY)
-    @Column(nullable = false)
+    @Column
     private byte[] recibo;
 
-    @Column(name = "recibo_tipo", nullable = false, length = 80)
+    @Column(name = "recibo_tipo", length = 80)
     private String reciboTipo;
 
-    @Column(name = "recibo_nombre", nullable = false, length = 255)
+    @Column(name = "recibo_nombre", length = 255)
     private String reciboNombre;
 
     @Column(name = "recibo_validado", nullable = false)

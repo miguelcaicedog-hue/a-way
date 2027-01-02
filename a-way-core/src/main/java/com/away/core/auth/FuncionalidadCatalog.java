@@ -47,6 +47,7 @@ public final class FuncionalidadCatalog {
         items.add(item("validar-suscripciones:validar", "validar-suscripciones", "Proceso", "Validado"));
         items.add(item("validar-suscripciones:rechazar", "validar-suscripciones", "Proceso", "Rechazar"));
         items.add(item("validar-suscripciones:ampliar", "validar-suscripciones", "Proceso", "Ampliar vigencia"));
+        items.add(item("validar-suscripciones:registrar-pago", "validar-suscripciones", "Proceso", "Registrar pago"));
         items.add(item("validar-suscripciones:inactivar", "validar-suscripciones", "Mantenimiento", "Inactivar suscripción"));
         items.add(item("validar-suscripciones:activar", "validar-suscripciones", "Mantenimiento", "Activar"));
         items.add(item("pago-suscripcion:pagar", "pago-suscripcion", "Proceso", "Pagar"));
@@ -385,6 +386,10 @@ public final class FuncionalidadCatalog {
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/ampliar")) {
             return uno("validar-suscripciones:ampliar");
+        }
+        if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/pagos")
+                && !path.equals("/api/suscripciones/mia/pagos")) {
+            return uno("validar-suscripciones:registrar-pago");
         }
         if ("POST".equalsIgnoreCase(method) && path.matches("/api/suscripciones/[^/]+/inactivar")) {
             return uno("validar-suscripciones:inactivar");

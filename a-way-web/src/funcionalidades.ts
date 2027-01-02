@@ -47,6 +47,7 @@ export const FUNCIONALIDADES: Funcionalidad[] = [
   item('validar-suscripciones:validar', 'validar-suscripciones', 'Proceso', 'Validado'),
   item('validar-suscripciones:rechazar', 'validar-suscripciones', 'Proceso', 'Rechazar'),
   item('validar-suscripciones:ampliar', 'validar-suscripciones', 'Proceso', 'Ampliar vigencia'),
+  item('validar-suscripciones:registrar-pago', 'validar-suscripciones', 'Proceso', 'Registrar pago'),
   item('validar-suscripciones:inactivar', 'validar-suscripciones', 'Mantenimiento', 'Inactivar suscripción'),
   item('validar-suscripciones:activar', 'validar-suscripciones', 'Mantenimiento', 'Activar'),
   item('pago-suscripcion:pagar', 'pago-suscripcion', 'Proceso', 'Pagar'),

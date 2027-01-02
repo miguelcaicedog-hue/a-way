@@ -55,6 +55,13 @@ class SuscripcionCatalogoTest {
         assertEquals(List.of("validar-suscripciones:ampliar"),
                 FuncionalidadCatalog.funcionalidadesDeRuta("POST",
                         "/api/suscripciones/22222222-2222-2222-2222-222222222221/ampliar", null));
+        assertEquals(List.of("validar-suscripciones:registrar-pago"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("POST",
+                        "/api/suscripciones/22222222-2222-2222-2222-222222222221/pagos", null));
+        assertEquals(List.of("pago-suscripcion:pagar"),
+                FuncionalidadCatalog.funcionalidadesDeRuta("POST", "/api/suscripciones/mia/pagos", null));
+        assertEquals("Proceso", FuncionalidadCatalog.buscar("validar-suscripciones:registrar-pago").getCategoria());
+        assertEquals("Registrar pago", FuncionalidadCatalog.buscar("validar-suscripciones:registrar-pago").getEtiqueta());
         assertEquals("Proceso", FuncionalidadCatalog.buscar("validar-suscripciones:validar").getCategoria());
         assertEquals("Validado", FuncionalidadCatalog.buscar("validar-suscripciones:validar").getEtiqueta());
         assertEquals("validar-suscripciones", FuncionalidadCatalog.buscar("validar-suscripciones:validar").getOpcion());
@@ -82,6 +89,7 @@ class SuscripcionCatalogoTest {
                 "validar-suscripciones:validar",
                 "validar-suscripciones:rechazar",
                 "validar-suscripciones:ampliar",
+                "validar-suscripciones:registrar-pago",
                 "validar-suscripciones:inactivar",
                 "validar-suscripciones:activar")));
     }

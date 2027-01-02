@@ -142,6 +142,16 @@ public class SuscripcionController {
                 .body(recibo.getContenido());
     }
 
+    @PostMapping(value = "/{id}/pagos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public SuscripcionViews.SuscripcionView registrarPago(@PathVariable UUID id,
+                                                         @RequestParam UUID idPlanSuscripcion,
+                                                         @RequestParam String metodoPago,
+                                                         @RequestParam(required = false) String numeroComprobante,
+                                                         @RequestParam String montoDeclarado,
+                                                         @RequestParam(value = "recibo", required = false) MultipartFile recibo) {
+        return suscripciones.registrarPagoMaster(id, idPlanSuscripcion, metodoPago, numeroComprobante, montoDeclarado, recibo);
+    }
+
     @PostMapping("/{id}/validar")
     public SuscripcionViews.SuscripcionView validar(@PathVariable UUID id) {
         return suscripciones.validar(id);
