@@ -870,6 +870,20 @@ class SuscripcionServiceTest {
         assertEquals("TRX-001", lista.get(0).getNumeroComprobante());
         assertEquals("PENDIENTE", lista.get(0).getEstadoPago());
         assertEquals("Plan mensual", lista.get(0).getNombrePlan());
+        verify(pagos, never()).buscarDeSuscripcion(any(), any());
+    }
+
+    @Test
+    void reciboPagoMioConsultaElArchivoDeLaLiga() {
+        autenticarAdministrativo("ADMINISTRATIVO");
+        when(suscripciones.buscarVigentePorUsuario("admin")).thenReturn(Optional.of(suscripcionMia()));
+        PagoSuscripcion pago = pagoPendiente();
+        when(pagos.buscarDeSuscripcion(SUSCRIPCION_ID, PAGO_ID)).thenReturn(Optional.of(pago));
+
+        SuscripcionViews.ReciboView recibo = service.reciboPagoMio(PAGO_ID);
+
+        assertEquals("recibo.pdf", recibo.getNombre());
+        verify(pagos).buscarDeSuscripcion(SUSCRIPCION_ID, PAGO_ID);
     }
 
     @Test

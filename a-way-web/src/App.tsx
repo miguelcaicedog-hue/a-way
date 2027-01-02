@@ -446,7 +446,7 @@ function App() {
             <div className="login-logo">
               <img src={logoSistema} alt="A-WAY" />
             </div>
-            <h1>Nuevo pago</h1>
+            <h1>Pagos</h1>
             <PagoSuscripcionScreen onSalir={() => void onLogout()} />
           </main>
           </div>

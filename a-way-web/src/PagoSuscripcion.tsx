@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, encabezadoLiga } from './api'
+import { FechaCampo } from './Fecha'
 import { puedeFuncionalidad } from './funcionalidades'
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -101,6 +102,13 @@ function validarRecibo(recibo: File | null) {
   return null
 }
 
+function fechaDia(valor: string) {
+  if (!valor) return ''
+  const fecha = new Date(valor)
+  if (Number.isNaN(fecha.getTime())) return valor.slice(0, 10)
+  return fecha.toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' })
+}
+
 function estadoLiga(mia: Mia) {
   if (mia.pagoPendiente) return { texto: 'Pago en revisión', clase: 'pago-estado pendiente' }
   if (mia.ligaVencida) return { texto: 'Liga vencida', clase: 'pago-estado rechazado' }
@@ -118,6 +126,10 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   const [montoDeclarado, setMontoDeclarado] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [filtroComprobante, setFiltroComprobante] = useState('')
+  const [filtroFechaDesde, setFiltroFechaDesde] = useState('')
+  const [filtroEstado, setFiltroEstado] = useState('')
+  const [reciboVista, setReciboVista] = useState<{ url: string; tipo: string; nombre: string } | null>(null)
 
   function cargar(planActual = idPlan) {
     return Promise.all([
@@ -146,6 +158,41 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   useEffect(() => {
     cargar().catch((reason: Error) => setError(reason.message))
   }, [])
+
+  useEffect(() => {
+    return () => {
+      if (reciboVista) URL.revokeObjectURL(reciboVista.url)
+    }
+  }, [reciboVista])
+
+  function cerrarRecibo() {
+    setReciboVista((actual) => {
+      if (actual) URL.revokeObjectURL(actual.url)
+      return null
+    })
+  }
+
+  async function verRecibo(pago: HistorialPago) {
+    setError(null)
+    try {
+      const response = await fetch(`${apiBase}/api/suscripciones/mia/pagos/${pago.id}/recibo`, {
+        credentials: 'include',
+        headers: encabezadoLiga(),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({ error: 'No se pudo abrir el recibo' }))
+        throw new Error(typeof body.error === 'string' ? body.error : 'No se pudo abrir el recibo')
+      }
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      setReciboVista((actual) => {
+        if (actual) URL.revokeObjectURL(actual.url)
+        return { url, tipo: blob.type || 'application/octet-stream', nombre: 'Recibo' }
+      })
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo abrir el recibo')
+    }
+  }
 
   function elegirPlan(plan: PlanPublico) {
     setIdPlan(plan.id)
@@ -209,6 +256,19 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
   const planElegido = planes.find((plan) => plan.id === idPlan)
   const estado = mia ? estadoLiga(mia) : null
   const puedeEnviar = Boolean(recibo && numeroComprobante.trim() && montoDeclarado.trim())
+  const historialVisible = historial.filter((pago) => {
+    const comprobante = filtroComprobante.trim().toLocaleLowerCase('es')
+    if (comprobante && !(pago.numeroComprobante || '').toLocaleLowerCase('es').includes(comprobante)) {
+      return false
+    }
+    if (filtroFechaDesde && fechaDia(pago.fechaCreacion) < filtroFechaDesde) {
+      return false
+    }
+    if (filtroEstado && pago.estadoPago !== filtroEstado) {
+      return false
+    }
+    return true
+  })
 
   return (
     <section className="catalog nuevo-pago">
@@ -358,11 +418,36 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
       {mia && (
         <section className="nuevo-pago-panel">
           <h2>Historial de pagos</h2>
+          <div className="pagos-filtros">
+            <label>
+              Número de comprobante
+              <input value={filtroComprobante} onChange={(event) => setFiltroComprobante(event.target.value)} />
+            </label>
+            <label>
+              Fecha desde
+              <FechaCampo
+                value={filtroFechaDesde || null}
+                onChange={(fecha) => setFiltroFechaDesde(fecha ?? '')}
+                ariaLabel="Fecha desde"
+              />
+            </label>
+            <label>
+              Estado
+              <select value={filtroEstado} onChange={(event) => setFiltroEstado(event.target.value)}>
+                <option value="">Todos</option>
+                <option value="PENDIENTE">Pendiente</option>
+                <option value="VALIDADO">Validado</option>
+                <option value="RECHAZADO">Rechazado</option>
+              </select>
+            </label>
+          </div>
           {historial.length === 0 ? (
             <p>Todavía no hay pagos registrados.</p>
+          ) : historialVisible.length === 0 ? (
+            <p>No hay pagos con esos filtros.</p>
           ) : (
             <div className="nuevo-pago-historial">
-              {historial.map((pago) => (
+              {historialVisible.map((pago) => (
                 <article key={pago.id} className="nuevo-pago-historial-item">
                   <header>
                     <strong>{pago.nombrePlan}</strong>
@@ -372,7 +457,18 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
                     <div><dt>Fecha</dt><dd>{fechaHoraTexto(pago.fechaCreacion)}</dd></div>
                     <div><dt>Periodo</dt><dd>{etiquetaPeriodo(pago.periodoVigencia)}</dd></div>
                     <div><dt>Precio</dt><dd>{precioTexto(pago.precio)}</dd></div>
-                    <div><dt>Comprobante</dt><dd>{pago.numeroComprobante || '—'}</dd></div>
+                    <div>
+                      <dt>Comprobante</dt>
+                      <dd className="comprobante-linea">
+                        <span>{pago.numeroComprobante || '—'}</span>
+                        <button type="button" className="icono-lupa" aria-label="Ver recibo" onClick={() => void verRecibo(pago)}>
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="11" cy="11" r="6.5" />
+                            <path d="m16 16 4.5 4.5" />
+                          </svg>
+                        </button>
+                      </dd>
+                    </div>
                     <div><dt>Monto</dt><dd>{precioTexto(pago.montoDeclarado)}</dd></div>
                     {pago.motivoRechazo && (
                       <div><dt>Motivo</dt><dd>{pago.motivoRechazo}</dd></div>
@@ -383,6 +479,20 @@ export function PagoSuscripcionScreen({ onSalir }: { onSalir?: () => void }) {
             </div>
           )}
         </section>
+      )}
+
+      {reciboVista && (
+        <div className="modal-fondo" role="presentation" onClick={cerrarRecibo}>
+          <div className="modal recibo-suscripcion" role="dialog" aria-modal="true" aria-labelledby="recibo-pago-titulo" onClick={(event) => event.stopPropagation()}>
+            <h2 id="recibo-pago-titulo">Recibo</h2>
+            {reciboVista.tipo.startsWith('image/') ? (
+              <img src={reciboVista.url} alt="Recibo" />
+            ) : (
+              <iframe title="Recibo" src={reciboVista.url} />
+            )}
+            <button type="button" className="ghost" onClick={cerrarRecibo}>Cerrar</button>
+          </div>
+        </div>
       )}
 
       {!mia && !error && <p>Cargando la suscripción…</p>}

@@ -30,7 +30,7 @@ export const sections = [
   { id: 'usuarios-liga', label: 'Usuarios de la liga', summary: 'Invita asistentes de tu liga con el correo y reenvía el token.' },
   { id: 'planes-suscripcion', label: 'Planes', summary: 'Catálogo de planes de suscripción: nombre, periodo de vigencia y precio. Solo el master.' },
   { id: 'validar-suscripciones', label: 'Validar suscripciones', summary: 'Suscripciones confirmadas: ver el recibo, validarlo y ampliar la vigencia de la liga. Solo el master.' },
-  { id: 'pago-suscripcion', label: 'Nuevo pago', summary: 'Registra un nuevo pago de la suscripción de tu liga. El recibo queda pendiente de validación.' },
+  { id: 'pago-suscripcion', label: 'Pagos', summary: 'Registra un nuevo pago de la suscripción de tu liga. El recibo queda pendiente de validación.' },
   { id: 'reporte-pagos', label: 'Reporte de pagos', summary: 'Consulta los pagos de suscripción con filtros de fecha, liga, estado y periodo. Solo el master.' },
   { id: 'menu-roles', label: 'Menú Roles', summary: 'Opciones del menú habilitadas para cada rol.' },
   { id: 'funcionalidades-roles', label: 'Funcionalidades por rol', summary: 'Acciones de cada opción de menú habilitadas para cada rol.' },

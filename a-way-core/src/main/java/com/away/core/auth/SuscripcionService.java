@@ -406,6 +406,14 @@ public class SuscripcionService {
     }
 
     @Transactional(readOnly = true)
+    public SuscripcionViews.ReciboView reciboPagoMio(UUID idPago) {
+        Suscripcion suscripcion = suscripcionMia(exigirAdministrativo());
+        PagoSuscripcion pago = pagos.buscarDeSuscripcion(suscripcion.getId(), idPago)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El pago no existe"));
+        return new SuscripcionViews.ReciboView(pago.getRecibo(), pago.getReciboTipo(), pago.getReciboNombre());
+    }
+
+    @Transactional(readOnly = true)
     public List<SuscripcionViews.HistorialPagoView> historialPagos() {
         Suscripcion suscripcion = suscripcionMia(exigirAdministrativo());
         List<SuscripcionViews.HistorialPagoView> vista = new ArrayList<SuscripcionViews.HistorialPagoView>();
