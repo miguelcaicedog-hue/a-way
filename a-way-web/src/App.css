@@ -2494,11 +2494,6 @@ button.silbato.boton-penales:disabled {
   box-shadow: 0 0 0 1px #163a5f;
 }
 
-.pago-seleccion {
-  margin: 0 0 0.55rem;
-  color: #163a5f;
-  font-size: 0.9rem;
-}
 
 .detalle-suscripcion dl {
   display: flex;
@@ -2714,7 +2709,7 @@ button.silbato.boton-penales:disabled {
 
 .nuevo-pago-resumen {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.8rem 1rem;
   padding: 1rem 1.1rem;
   border: 1px solid #163a5f;
