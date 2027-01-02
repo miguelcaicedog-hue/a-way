@@ -224,8 +224,8 @@ export function ValidarSuscripcionesScreen({
   const [ocupadoId, setOcupadoId] = useState<string | null>(null)
   const [detalle, setDetalle] = useState<Suscripcion | null>(null)
   const [recibo, setRecibo] = useState<ReciboVista | null>(null)
-  const [motivoRechazo, setMotivoRechazo] = useState('')
-  const [errorRechazo, setErrorRechazo] = useState<string | null>(null)
+  const [motivosRechazo, setMotivosRechazo] = useState<Record<string, string>>({})
+  const [errorRechazo, setErrorRechazo] = useState<{ idPago: string; mensaje: string } | null>(null)
   const [idPagoSeleccionado, setIdPagoSeleccionado] = useState('')
 
   function url(liga: string, cedula: string, correo: string, estado: string) {
@@ -333,15 +333,12 @@ export function ValidarSuscripcionesScreen({
     }
   }
 
-  async function validar(row: Suscripcion) {
+  async function validar(row: Suscripcion, idPago: string) {
     setError(null)
-    if (!idPagoSeleccionado) {
-      setError('Selecciona el recibo que vas a validar')
-      return
-    }
+    setIdPagoSeleccionado(idPago)
     setOcupadoId(row.id)
     try {
-      await api(`/api/suscripciones/${row.id}/pagos/${idPagoSeleccionado}/validar`, { method: 'POST' })
+      await api(`/api/suscripciones/${row.id}/pagos/${idPago}/validar`, { method: 'POST' })
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
       onPendientesCambio?.()
       if (detalle?.id === row.id) await verDetalle(row)
@@ -352,25 +349,26 @@ export function ValidarSuscripcionesScreen({
     }
   }
 
-  async function rechazar(row: Suscripcion) {
+  async function rechazar(row: Suscripcion, idPago: string) {
     setError(null)
     setErrorRechazo(null)
-    const motivo = motivoRechazo.trim()
+    setIdPagoSeleccionado(idPago)
+    const motivo = (motivosRechazo[idPago] ?? '').trim()
     if (!motivo) {
-      setErrorRechazo('El motivo del rechazo es obligatorio')
-      return
-    }
-    if (!idPagoSeleccionado) {
-      setError('Selecciona el recibo que vas a rechazar')
+      setErrorRechazo({ idPago, mensaje: 'El motivo del rechazo es obligatorio' })
       return
     }
     setOcupadoId(row.id)
     try {
-      await api(`/api/suscripciones/${row.id}/pagos/${idPagoSeleccionado}/rechazar`, {
+      await api(`/api/suscripciones/${row.id}/pagos/${idPago}/rechazar`, {
         method: 'POST',
         body: JSON.stringify({ motivo }),
       })
-      setMotivoRechazo('')
+      setMotivosRechazo((actual) => {
+        const siguiente = { ...actual }
+        delete siguiente[idPago]
+        return siguiente
+      })
       setErrorRechazo(null)
       await cargar(filtroLiga, filtroCedula, filtroCorreo, filtroEstado)
       onPendientesCambio?.()
@@ -429,13 +427,7 @@ export function ValidarSuscripcionesScreen({
   }
 
   const nombrePlan = (row: Suscripcion) => planes[row.idPlanSuscripcion] || row.periodoVigencia
-  const pagoSeleccionado = detalle?.pagos.find((pago) => pago.id === idPagoSeleccionado) ?? null
-  const pagoSeleccionadoPendiente = Boolean(
-    detalle
-    && pagoSeleccionado
-    && pagoPendienteRevision(pagoSeleccionado)
-    && (detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO'),
-  )
+  const suscripcionRevisable = Boolean(detalle && (detalle.estado === 'PENDIENTE' || detalle.estado === 'ACTIVO'))
 
   return (
     <section className="catalog">
@@ -563,6 +555,7 @@ export function ValidarSuscripcionesScreen({
                 {detalle.pagos.map((pago) => {
                   const estado = estadoPago(pago)
                   const seleccionado = idPagoSeleccionado === pago.id
+                  const pendienteValidacion = suscripcionRevisable && pagoPendienteRevision(pago)
                   return (
                     <article key={pago.id} className={seleccionado ? 'nuevo-pago-historial-item seleccionado' : 'nuevo-pago-historial-item'}>
                       <header>
@@ -592,11 +585,38 @@ export function ValidarSuscripcionesScreen({
                           <div><dt>Motivo</dt><dd>{pago.motivoRechazo}</dd></div>
                         )}
                       </dl>
-                      {puedeFuncionalidad('validar-suscripciones:recibo') && (
-                        <button type="button" className="ghost" onClick={() => void verReciboPago(detalle, pago)}>
-                          Ver recibo
-                        </button>
-                      )}
+                      <div className="pago-revision">
+                        {puedeFuncionalidad('validar-suscripciones:recibo') && (
+                          <button type="button" className="ghost" onClick={() => void verReciboPago(detalle, pago)}>
+                            Ver recibo
+                          </button>
+                        )}
+                        {pendienteValidacion && puedeFuncionalidad('validar-suscripciones:rechazar') && (
+                          <label>
+                            Motivo del rechazo
+                            <input
+                              value={motivosRechazo[pago.id] ?? ''}
+                              onChange={(event) => {
+                                const valor = event.target.value
+                                setMotivosRechazo((actual) => ({ ...actual, [pago.id]: valor }))
+                                if (valor.trim()) setErrorRechazo(null)
+                              }}
+                              maxLength={500}
+                            />
+                          </label>
+                        )}
+                        {pendienteValidacion && puedeFuncionalidad('validar-suscripciones:validar') && (
+                          <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle, pago.id)}>
+                            Validar recibo
+                          </button>
+                        )}
+                        {pendienteValidacion && puedeFuncionalidad('validar-suscripciones:rechazar') && (
+                          <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void rechazar(detalle, pago.id)}>
+                            Rechazar recibo
+                          </button>
+                        )}
+                      </div>
+                      {errorRechazo?.idPago === pago.id && <p className="down">{errorRechazo.mensaje}</p>}
                     </article>
                   )
                 })}
@@ -605,31 +625,7 @@ export function ValidarSuscripcionesScreen({
           </section>
 
           <div className="detalle-suscripcion-acciones">
-            {pagoSeleccionadoPendiente && puedeFuncionalidad('validar-suscripciones:rechazar') && (
-              <label>
-                Motivo del rechazo
-                <input
-                  value={motivoRechazo}
-                  onChange={(event) => {
-                    setMotivoRechazo(event.target.value)
-                    if (event.target.value.trim()) setErrorRechazo(null)
-                  }}
-                  maxLength={500}
-                />
-              </label>
-            )}
-            {errorRechazo && <p className="down">{errorRechazo}</p>}
             <div className="actions">
-              {pagoSeleccionadoPendiente && puedeFuncionalidad('validar-suscripciones:validar') && (
-                <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void validar(detalle)}>
-                  Validar recibo
-                </button>
-              )}
-              {pagoSeleccionadoPendiente && puedeFuncionalidad('validar-suscripciones:rechazar') && (
-                <button type="button" className="ghost" disabled={ocupadoId === detalle.id} onClick={() => void rechazar(detalle)}>
-                  Rechazar recibo
-                </button>
-              )}
               {detalle.estado === 'ACTIVO' && detalle.reciboValidado && !detalle.vigenciaAmpliada && puedeFuncionalidad('validar-suscripciones:ampliar') && (
                 <button type="button" disabled={ocupadoId === detalle.id} onClick={() => void ampliar(detalle)}>
                   Ampliar vigencia
@@ -645,7 +641,7 @@ export function ValidarSuscripcionesScreen({
                   Activar
                 </button>
               )}
-              <button type="button" className="ghost" onClick={() => { setDetalle(null); setIdPagoSeleccionado(''); setErrorRechazo(null) }}>Cerrar</button>
+              <button type="button" className="ghost" onClick={() => { setDetalle(null); setIdPagoSeleccionado(''); setMotivosRechazo({}); setErrorRechazo(null) }}>Cerrar</button>
             </div>
           </div>
         </section>
