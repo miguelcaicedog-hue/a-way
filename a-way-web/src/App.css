@@ -2423,6 +2423,10 @@ button.silbato.boton-penales:disabled {
   max-height: min(86vh, 44rem);
 }
 
+.modal.registrar-pago {
+  width: min(50.4rem, 100%);
+}
+
 .modal.recibo-suscripcion img,
 .modal.recibo-suscripcion iframe {
   display: block;
